@@ -160,8 +160,11 @@ export default function MerchantScreen() {
   // MVP: se muestra la primera sucursal activa (la mayoría de los comercios del piloto tiene una).
   const branch = merchant.branches[0];
   const fees = branch?.zones.map((z) => z.feeMinor) ?? [];
-  const minOrders = branch?.zones.map((z) => z.minOrderMinor).filter((v) => v > 0) ?? [];
+  const minOrders = branch?.zones.map((z) => z.minOrderMinor) ?? [];
   const minFee = fees.length > 0 ? Math.min(...fees) : null;
+  const hasDelivery = Boolean(branch?.acceptsDelivery && minFee !== null);
+  const minOrder = hasDelivery && minOrders.length ? Math.min(...minOrders) : null;
+  const deliveryEta = hasDelivery ? etaLabel({ prepMinutes: merchant.prepMinutes, acceptsDelivery: true }) : null;
   const currentKey = activeKey ?? sections[0]?.key ?? null;
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -289,6 +292,12 @@ export default function MerchantScreen() {
                 )}
                 {/* Mucho trabajo (ADR 0056): el tiempo de abajo ya trae la demora sumada. */}
                 {branch?.openNow && merchant.delayMinutes != null && <Badge label="Con demora" tone="accent" />}
+                {branch?.acceptsPickup && <Badge label="Retiro disponible" tone="neutral" />}
+                {rating && (
+                  <Text style={[styles.meta, { color: t.muted }]}>
+                    ★ {rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })} ({rating.count})
+                  </Text>
+                )}
                 {category && <Text style={[styles.meta, { color: t.muted }]}>{category.name}</Text>}
               </View>
               {branch && (
@@ -301,27 +310,9 @@ export default function MerchantScreen() {
                     </Text>
                   </View>
                   <View style={[styles.facts, { borderTopColor: t.border }]}>
-                    {rating && (
-                      <Fact
-                        icon="star"
-                        label={`${rating.count} calificaciones`}
-                        value={`${rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })} de 5`}
-                        t={t}
-                      />
-                    )}
-                    {merchant.prepMinutes != null && (
-                      <Fact
-                        icon="clock"
-                        label="Tiempo"
-                        value={etaLabel({ prepMinutes: merchant.prepMinutes, acceptsDelivery: branch.acceptsDelivery && minFee !== null }) ?? ""}
-                        t={t}
-                      />
-                    )}
-                    {branch.acceptsPickup && <Fact icon="pickup" label="Retiro" value="Sin costo" t={t} />}
-                    {branch.acceptsDelivery && minFee !== null && (
-                      <Fact icon="delivery" label="Envío" value={minFee === 0 ? "Gratis" : `desde ${formatARSWhole(minFee)}`} t={t} />
-                    )}
-                    {minOrders.length > 0 && <Fact icon="cart" label="Mínimo" value={formatARSWhole(Math.min(...minOrders))} t={t} />}
+                    <Fact icon="clock" label="Entrega estimada" value={deliveryEta ?? "—"} t={t} />
+                    <Fact icon="delivery" label="Envío" value={!hasDelivery || minFee === null ? "No disponible" : minFee === 0 ? "Gratis" : `Desde ${formatARSWhole(minFee)}`} t={t} />
+                    <Fact icon="cart" label="Compra mínima" value={minOrder === null ? "—" : minOrder === 0 ? "Sin mínimo" : formatARSWhole(minOrder)} t={t} />
                   </View>
                 </>
               )}

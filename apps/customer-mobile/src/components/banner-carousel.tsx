@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { Photo } from "@/components/photo";
@@ -12,6 +12,8 @@ export interface CarouselBanner {
   imageUrl: string;
   title: string;
   merchant: { slug: string; name: string };
+  /** El producto que promociona (ADR 0106); null = el comercio. Una API anterior no lo manda. */
+  productId?: string | null;
 }
 
 /** Impresiones ya contadas en esta sesión de la app: una por banner. */
@@ -23,54 +25,70 @@ function markSeen(id: string | undefined) {
 }
 
 /**
- * Banners de los comercios (ADR 0048): 2:1, con la etiqueta «Publicidad» para que nunca se
- * confundan con contenido de Voyya. Cuenta una impresión cuando el banner se ve y un clic al tocarlo;
+ * Banners de los comercios (ADR 0048): 2:1 y, debajo, qué promociona, quién y «Publicidad», para que
+ * nunca se confundan con contenido de Voyya ni con una promoción. Cuenta una impresión cuando el banner se ve y un clic al tocarlo;
  * el toque queda como origen del próximo pedido en ese comercio (ADR 0050).
  */
-export function BannerCarousel({ banners, onOpen }: { banners: CarouselBanner[]; onOpen: (slug: string) => void }) {
+export function BannerCarousel({ banners, onScreen, onOpen }: { banners: CarouselBanner[]; /** La fila ya llegó a la pantalla al bajar. */ onScreen: boolean; onOpen: (slug: string, productId: string | null) => void }) {
   const t = useTheme();
   const { width } = useWindowDimensions();
   const cardWidth = Math.min(width - space.lg * 2, 560);
   const step = cardWidth + space.sm;
-  // El primero se ve apenas carga; los demás, cuando el carrusel se detiene en ellos.
-  useEffect(() => markSeen(banners[0]?.id), [banners]);
-  const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => markSeen(banners[Math.round(e.nativeEvent.contentOffset.x / step)]?.id);
+  // El que está a la vista cuando la fila llega a la pantalla; los demás, cuando el carrusel se detiene en ellos.
+  const current = useRef(0);
+  useEffect(() => {
+    if (onScreen) markSeen(banners[current.current]?.id);
+  }, [banners, onScreen]);
+  const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    current.current = Math.round(e.nativeEvent.contentOffset.x / step);
+    markSeen(banners[current.current]?.id);
+  };
 
   if (banners.length === 0) return null;
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      snapToInterval={step}
-      decelerationRate="fast"
-      onMomentumScrollEnd={onScrollEnd}
-      contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm, marginTop: space.lg }}
-    >
-      {banners.map((b) => (
-        <Pressable
-          key={b.id}
-          accessibilityRole="button"
-          accessibilityLabel={`Publicidad de ${b.merchant.name}: ${b.title}`}
-          onPress={() => {
-            trackBanner(b.id, "click");
-            rememberSource("BANNER", b.id, b.merchant.slug);
-            onOpen(b.merchant.slug);
-          }}
-          style={[styles.card, { width: cardWidth, backgroundColor: t.surface }]}
-        >
-          <Photo url={b.imageUrl} style={styles.image} />
-          <View style={styles.tag}>
-            <Text style={styles.tagText}>Publicidad</Text>
-          </View>
-        </Pressable>
-      ))}
-    </ScrollView>
+    <View style={styles.section}>
+      <ScrollView
+        scrollEnabled={banners.length > 1}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={step}
+        decelerationRate="fast"
+        onMomentumScrollEnd={onScrollEnd}
+        contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm }}
+      >
+        {banners.map((b) => (
+          <Pressable
+            key={b.id}
+            accessibilityRole="button"
+            accessibilityLabel={`Publicidad de ${b.merchant.name}: ${b.title}`}
+            onPress={() => {
+              trackBanner(b.id, "click");
+              rememberSource("BANNER", b.id, b.merchant.slug);
+              onOpen(b.merchant.slug, b.productId ?? null);
+            }}
+            style={({ pressed }) => ({ width: cardWidth, transform: [{ scale: pressed ? 0.98 : 1 }] })}
+          >
+            <View style={[styles.card, { backgroundColor: t.surface }]}>
+              <Photo url={b.imageUrl} style={styles.image} />
+            </View>
+            <View style={styles.caption}>
+              <Text style={[styles.name, { color: t.text }]} numberOfLines={2}>
+                {b.title === b.merchant.name ? b.title : `${b.title}, en ${b.merchant.name}`}
+              </Text>
+              <Text style={[styles.tagText, { color: t.muted }]}>Publicidad</Text>
+            </View>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  section: { marginTop: space.xl },
   card: { aspectRatio: 2, borderRadius: radius.md, overflow: "hidden" },
   image: { width: "100%", height: "100%" },
-  tag: { position: "absolute", top: space.sm, left: space.sm, backgroundColor: "rgba(0,0,0,0.6)", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  tagText: { color: "#fff", fontSize: 11, fontWeight: "600" },
+  caption: { flexDirection: "row", alignItems: "baseline", gap: space.md, paddingTop: space.sm, paddingHorizontal: 2 },
+  name: { flex: 1, fontSize: 14, fontWeight: "600" },
+  tagText: { fontSize: 13 },
 });
