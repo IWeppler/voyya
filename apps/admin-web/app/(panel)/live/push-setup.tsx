@@ -9,7 +9,7 @@ import { getPushPublicKey, removePushSubscription, savePushSubscription, sendTes
 
 /**
  * Alertas del admin con la pestaña cerrada (Web Push, ADR 0060): pedidos que el comercio no vio en
- * 3 minutos. Cada navegador se activa por separado. En iPhone solo funciona si el panel se agrega
+ * 3 minutos y publicidad para aprobar. Cada navegador se activa por separado. En iPhone solo funciona si el panel se agrega
  * a la pantalla de inicio.
  */
 type State = "loading" | "unsupported" | "unconfigured" | "denied" | "off" | "on";
@@ -98,7 +98,7 @@ export function PushSetup() {
         )}
         {state === "off" && (
           <>
-            <span className="flex-1">Recibí un aviso cuando un comercio no ve un pedido en 3 minutos, aunque la pestaña esté cerrada.</span>
+            <span className="flex-1">Recibí un aviso cuando haya publicidad para aprobar o un comercio no vea un pedido, aunque la pestaña esté cerrada.</span>
             <Button type="button" size="sm" onClick={enable} disabled={pending}>
               {pending ? "Activando…" : "Activar en este dispositivo"}
             </Button>

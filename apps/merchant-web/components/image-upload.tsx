@@ -5,7 +5,7 @@ import { ImagePlus, Trash2 } from "lucide-react";
 import { startTransition, useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { PHOTO_TOO_HEAVY, shrinkPhoto } from "@/lib/shrink-photo";
+import { PHOTO_TOO_HEAVY, productPhotoError, shrinkPhoto } from "@/lib/shrink-photo";
 import { cn } from "@/lib/utils";
 
 /**
@@ -19,7 +19,9 @@ export function ImageUpload({
   upload,
   remove,
   aspect = "square",
+  product = false,
 }: {
+  product?: boolean;
   label: string;
   hint?: string;
   currentUrl: string | null;
@@ -41,7 +43,7 @@ export function ImageUpload({
         <div
           className={cn(
             "flex items-center justify-center overflow-hidden rounded-lg border bg-muted",
-            aspect === "square" ? "size-28" : "h-28 w-72",
+            product ? "h-28 w-35" : aspect === "square" ? "size-28" : "h-28 w-72",
           )}
         >
           {currentUrl ? (
@@ -66,7 +68,9 @@ export function ImageUpload({
                 if (!file) return;
                 setPreparing(true);
                 const light = await shrinkPhoto(file).catch(() => null);
+                const problem = product && light ? await productPhotoError(light) : null;
                 setPreparing(false);
+                if (problem) return setLocalError(problem);
                 if (!light) return setLocalError(PHOTO_TOO_HEAVY);
                 const data = new FormData();
                 data.set("file", light);

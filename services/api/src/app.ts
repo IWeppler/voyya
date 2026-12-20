@@ -227,7 +227,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
     limits: config.limits,
   });
   await app.register(promotionRoutes, { prefix: "/v1", db });
-  await app.register(adsRoutes, { prefix: "/v1", db });
+  await app.register(adsRoutes, { prefix: "/v1", db, payments: payments?.ctx ?? null });
   await app.register(campaignRoutes, { prefix: "/v1", db });
   await app.register(interestRoutes, { prefix: "/v1", db });
   await app.register(ratingRoutes, { prefix: "/v1", db });

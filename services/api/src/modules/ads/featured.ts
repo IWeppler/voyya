@@ -1,23 +1,25 @@
-import { formatARSWhole } from "@pedilo/domain";
-import { and, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { adDurationLabel, AdPlacement, formatARSWhole } from "@pedilo/domain";
+import { and, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
 import { badRequest, conflict, notFound } from "../../lib/errors";
 import { type Actor, recordAudit } from "../audit/service";
 import { chargeAdFee } from "../billing/service";
 import { findActiveCityBySlug, getCity } from "../geography/service";
-import { getMerchantNames, merchantCityIds } from "../merchants/service";
-import { getAdSettings } from "./service";
-import { type FeaturedPlacementRow, featuredPlacements } from "./schema";
+import { getMerchantAccess, getMerchantNames, merchantCityIds } from "../merchants/service";
+import { enqueueAdNotification } from "../notifications/service";
+import { type FeaturedPlacementRow, featuredPlacements, featuredPlacementStats } from "./schema";
+import { adDates, getAdSettings, hoursOf, priceOf, shortWhen } from "./service";
 
 /**
- * «Destacado» en la lista de comercios (ADR 0073). Lo carga el admin con el comercio, la ciudad,
- * desde cuándo y cuántos días; el precio es días × tarifa del día y se cobra en la liquidación.
+ * «Destacado» en la lista de comercios (ADR 0073). Se vende por paquete (ADR 0106): lo compra el
+ * comercio y sale al acreditarse el pago, o lo carga el admin y se cobra en la liquidación.
  */
 
-const DAY_MS = 86_400_000;
+/** Uno sin pagar se deja de mostrar cuando venció su link. */
+const UNPAID_MS = 24 * 60 * 60 * 1000;
 
-export type FeaturedPhase = "SCHEDULED" | "LIVE" | "ENDED" | "CANCELLED";
+export type FeaturedPhase = "AWAITING_PAYMENT" | "SCHEDULED" | "LIVE" | "ENDED" | "CANCELLED";
 
 export interface FeaturedDto {
   id: string;
@@ -26,20 +28,36 @@ export interface FeaturedDto {
   cityId: string;
   startsAt: string;
   endsAt: string;
-  days: number;
+  hours: number;
   priceMinor: number;
   phase: FeaturedPhase;
   cancelledAt: string | null;
+  /** Veces que se mostró y que lo tocaron, entre el inicio y la lista. */
+  impressions: number;
+  clicks: number;
 }
 
 function phaseOf(row: FeaturedPlacementRow, now: Date): FeaturedPhase {
   if (row.cancelledAt) return "CANCELLED";
+  if (row.status === "AWAITING_PAYMENT") return "AWAITING_PAYMENT";
   if (row.endsAt <= now) return "ENDED";
   return row.startsAt <= now ? "LIVE" : "SCHEDULED";
 }
 
 async function toDtos(db: DbOrTx, rows: FeaturedPlacementRow[], now = new Date()): Promise<FeaturedDto[]> {
   const names = await getMerchantNames(db, [...new Set(rows.map((r) => r.merchantId))]);
+  const stats = rows.length
+    ? await db
+        .select({
+          placementId: featuredPlacementStats.placementId,
+          impressions: sql<number>`sum(${featuredPlacementStats.impressions})::int`,
+          clicks: sql<number>`sum(${featuredPlacementStats.clicks})::int`,
+        })
+        .from(featuredPlacementStats)
+        .where(inArray(featuredPlacementStats.placementId, rows.map((r) => r.id)))
+        .groupBy(featuredPlacementStats.placementId)
+    : [];
+  const totals = new Map(stats.map((s) => [s.placementId, s]));
   return rows.map((r) => ({
     id: r.id,
     merchantId: r.merchantId,
@@ -47,29 +65,192 @@ async function toDtos(db: DbOrTx, rows: FeaturedPlacementRow[], now = new Date()
     cityId: r.cityId,
     startsAt: r.startsAt.toISOString(),
     endsAt: r.endsAt.toISOString(),
-    days: Math.round((r.endsAt.getTime() - r.startsAt.getTime()) / DAY_MS),
+    hours: hoursOf(r.startsAt, r.endsAt),
     priceMinor: r.priceMinor,
     phase: phaseOf(r, now),
     cancelledAt: r.cancelledAt?.toISOString() ?? null,
+    impressions: totals.get(r.id)?.impressions ?? 0,
+    clicks: totals.get(r.id)?.clicks ?? 0,
   }));
 }
 
-/** Los últimos, los vigentes y programados primero. */
+/**
+ * Una vista o un toque de un destacado, sumado al lugar que el comercio tiene vigente ahora. Si no
+ * tiene ninguno (venció mientras la persona miraba) no cuenta.
+ */
+export async function trackFeatured(
+  db: Db,
+  merchantId: string,
+  surface: "HOME" | "LIST",
+  kind: "impression" | "click",
+  now = new Date(),
+): Promise<void> {
+  const [live] = await db
+    .select({ id: featuredPlacements.id })
+    .from(featuredPlacements)
+    .where(
+      and(
+        eq(featuredPlacements.merchantId, merchantId),
+        eq(featuredPlacements.status, "ACTIVE"),
+        isNull(featuredPlacements.cancelledAt),
+        lte(featuredPlacements.startsAt, now),
+        gt(featuredPlacements.endsAt, now),
+      ),
+    )
+    .orderBy(desc(featuredPlacements.createdAt))
+    .limit(1);
+  if (!live) return;
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(now);
+  const inc = kind === "impression" ? { impressions: 1, clicks: 0 } : { impressions: 0, clicks: 1 };
+  await db
+    .insert(featuredPlacementStats)
+    .values({ placementId: live.id, day, surface, ...inc })
+    .onConflictDoUpdate({
+      target: [featuredPlacementStats.placementId, featuredPlacementStats.day, featuredPlacementStats.surface],
+      set:
+        kind === "impression"
+          ? { impressions: sql`${featuredPlacementStats.impressions} + 1` }
+          : { clicks: sql`${featuredPlacementStats.clicks} + 1` },
+    });
+}
+
+/** Los últimos, los vigentes y programados primero. Los que no se pagaron no están. */
 export async function listFeatured(db: Db): Promise<FeaturedDto[]> {
-  const rows = await db.select().from(featuredPlacements).orderBy(desc(featuredPlacements.endsAt)).limit(100);
-  const order: Record<FeaturedPhase, number> = { LIVE: 0, SCHEDULED: 1, ENDED: 2, CANCELLED: 3 };
+  const rows = await db
+    .select()
+    .from(featuredPlacements)
+    .where(eq(featuredPlacements.status, "ACTIVE"))
+    .orderBy(desc(featuredPlacements.endsAt))
+    .limit(100);
+  const order: Record<FeaturedPhase, number> = { AWAITING_PAYMENT: 0, LIVE: 0, SCHEDULED: 1, ENDED: 2, CANCELLED: 3 };
   return (await toDtos(db, rows)).sort((a, b) => order[a.phase] - order[b.phase]);
+}
+
+export interface FeaturedInput {
+  cityId: string;
+  hours: number;
+  startsAt?: string | undefined;
+}
+
+export async function loadFeatured(db: DbOrTx, merchantId: string, id: string): Promise<FeaturedPlacementRow> {
+  const [row] = await db.select().from(featuredPlacements).where(and(eq(featuredPlacements.id, id), eq(featuredPlacements.merchantId, merchantId)));
+  if (!row) throw notFound("Destacado");
+  return row;
+}
+
+/** La pantalla del comercio a la que vuelve Mercado Pago. */
+export const featuredPath = (f: Pick<FeaturedPlacementRow, "merchantId" | "id">) => `/m/${f.merchantId}/banners/featured/${f.id}`;
+
+type Dates = Pick<FeaturedPlacementRow, "startsAt" | "endsAt">;
+
+/** Las horas se pagan enteras: si el pago llegó después del inicio, las dos fechas se corren. */
+function datesFrom(f: Dates, from: Date): Dates {
+  const late = Math.max(0, from.getTime() - f.startsAt.getTime());
+  return { startsAt: new Date(f.startsAt.getTime() + late), endsAt: new Date(f.endsAt.getTime() + late) };
+}
+
+/** Los que ya salieron o van a salir y se superponen con esas fechas, en la misma ciudad. */
+const overlappingFeatured = (tx: DbOrTx, cityId: string, { startsAt, endsAt }: Dates) =>
+  tx
+    .select({ merchantId: featuredPlacements.merchantId, endsAt: featuredPlacements.endsAt })
+    .from(featuredPlacements)
+    .where(
+      and(
+        eq(featuredPlacements.cityId, cityId),
+        eq(featuredPlacements.status, "ACTIVE"),
+        isNull(featuredPlacements.cancelledAt),
+        lte(featuredPlacements.startsAt, endsAt),
+        gt(featuredPlacements.endsAt, startsAt),
+      ),
+    );
+
+/** Cupo por ciudad, y uno por comercio a la vez. Lo serializa el bloqueo de la ciudad. */
+export async function assertFeaturedSlot(tx: DbOrTx, f: Dates & { merchantId: string; cityId: string }, now = new Date()): Promise<void> {
+  await tx.execute(sql`SELECT id FROM cities WHERE id = ${f.cityId} FOR UPDATE`);
+  const { maxFeaturedPerCity } = await getAdSettings(tx);
+  const overlapping = await overlappingFeatured(tx, f.cityId, datesFrom(f, now));
+  const mine = overlapping.find((o) => o.merchantId === f.merchantId);
+  if (mine) throw conflict(`El comercio ya está destacado en esas fechas, hasta el ${shortWhen(mine.endsAt)}`, { reason: "ALREADY_FEATURED" });
+  if (overlapping.length >= maxFeaturedPerCity) {
+    const free = overlapping.map((o) => o.endsAt.getTime()).sort((a, z) => a - z)[overlapping.length - maxFeaturedPerCity]!;
+    throw conflict(`No queda lugar para otro destacado en esas fechas. Se libera uno el ${shortWhen(new Date(free))}.`, { reason: "NO_SLOTS" });
+  }
+}
+
+/** Se acreditó el pago. Si mientras tanto quedó destacado por otro pago, este sigue a continuación. */
+export async function activateFeatured(tx: DbOrTx, f: FeaturedPlacementRow, now: Date): Promise<void> {
+  await tx.execute(sql`SELECT id FROM cities WHERE id = ${f.cityId} FOR UPDATE`);
+  const mine = (await overlappingFeatured(tx, f.cityId, datesFrom(f, now))).filter((o) => o.merchantId === f.merchantId);
+  const from = new Date(Math.max(now.getTime(), ...mine.map((o) => o.endsAt.getTime())));
+  const [row] = await tx
+    .update(featuredPlacements)
+    .set({ status: "ACTIVE", ...datesFrom(f, from) })
+    .where(eq(featuredPlacements.id, f.id))
+    .returning();
+  const name = (await getMerchantNames(tx, [f.merchantId])).get(f.merchantId) ?? "Un comercio";
+  const tag = `featured-${f.id}`;
+  await enqueueAdNotification(tx, {
+    kind: "AD_UPDATE",
+    merchantId: f.merchantId,
+    payload: {
+      title: row!.startsAt > now ? "Tu destacado está programado" : "Tu comercio está destacado",
+      body: `Hasta el ${shortWhen(row!.endsAt)}.`,
+      url: featuredPath(f),
+      tag,
+    },
+  });
+  await enqueueAdNotification(tx, {
+    kind: "AD_PUBLISHED",
+    merchantId: f.merchantId,
+    payload: { title: `${name} se destacó en la lista`, body: `${adDurationLabel(hoursOf(f.startsAt, f.endsAt))} · ${formatARSWhole(f.priceMinor)}.`, url: "/ads", tag },
+  });
+}
+
+/** Los del comercio: los que salieron y los que todavía puede pagar. */
+export async function listMerchantFeatured(db: Db, merchantId: string, userId: string, now = new Date()): Promise<FeaturedDto[]> {
+  await getMerchantAccess(db, merchantId, userId);
+  const rows = await db
+    .select()
+    .from(featuredPlacements)
+    .where(
+      and(
+        eq(featuredPlacements.merchantId, merchantId),
+        or(eq(featuredPlacements.status, "ACTIVE"), gt(featuredPlacements.createdAt, new Date(now.getTime() - UNPAID_MS))),
+      ),
+    )
+    .orderBy(desc(featuredPlacements.createdAt))
+    .limit(50);
+  return toDtos(db, rows, now);
+}
+
+export async function getMerchantFeatured(db: Db, merchantId: string, id: string, userId: string): Promise<FeaturedDto> {
+  await getMerchantAccess(db, merchantId, userId);
+  return (await toDtos(db, [await loadFeatured(db, merchantId, id)]))[0]!;
+}
+
+/** El comercio se destaca (ADR 0106). Si ya había elegido lo mismo y no lo pagó, sigue con ese. */
+export async function buyFeatured(db: Db, merchantId: string, input: FeaturedInput, actor: Actor, opts: { payOnline: boolean }): Promise<FeaturedDto> {
+  await getMerchantAccess(db, merchantId, actor.userId, { owner: true });
+  if (!input.startsAt) {
+    const priceMinor = await priceOf(db, AdPlacement.FEATURED, input.hours);
+    const now = new Date();
+    const unpaid = (await listMerchantFeatured(db, merchantId, actor.userId, now)).find(
+      (f) => f.phase === "AWAITING_PAYMENT" && f.cityId === input.cityId && f.hours === input.hours && f.priceMinor === priceMinor && new Date(f.startsAt) <= now,
+    );
+    if (unpaid) return unpaid;
+  }
+  return createFeatured(db, { ...input, merchantId }, actor, { awaitPayment: opts.payOnline });
 }
 
 export async function createFeatured(
   db: Db,
-  input: { merchantId: string; cityId: string; startsAt: string; days: number },
+  input: FeaturedInput & { merchantId: string },
   actor: Actor,
+  /** El que compra el comercio espera el pago; el que carga el admin sale ya y va a la liquidación. */
+  opts: { awaitPayment: boolean } = { awaitPayment: false },
 ): Promise<FeaturedDto> {
-  const startsAt = new Date(input.startsAt);
-  if (Number.isNaN(startsAt.getTime())) throw badRequest("Elegí desde cuándo", { field: "startsAt" });
-  const endsAt = new Date(startsAt.getTime() + input.days * DAY_MS);
-  if (endsAt <= new Date()) throw badRequest("Esas fechas ya pasaron", { field: "startsAt" });
+  const now = new Date();
+  const { startsAt, endsAt } = adDates(input, now);
 
   return db.transaction(async (tx) => {
     const city = await getCity(tx, input.cityId);
@@ -80,33 +261,16 @@ export async function createFeatured(
       throw badRequest("El comercio no tiene sucursal en esa ciudad", { field: "cityId" });
     }
 
-    // Cupo por ciudad: lo serializa el bloqueo de la ciudad.
-    await tx.execute(sql`SELECT id FROM cities WHERE id = ${input.cityId} FOR UPDATE`);
-    const cfg = await getAdSettings(tx);
-    const overlapping = await tx
-      .select({ merchantId: featuredPlacements.merchantId })
-      .from(featuredPlacements)
-      .where(
-        and(
-          eq(featuredPlacements.cityId, input.cityId),
-          isNull(featuredPlacements.cancelledAt),
-          lte(featuredPlacements.startsAt, endsAt),
-          gt(featuredPlacements.endsAt, startsAt),
-        ),
-      );
-    if (overlapping.some((o) => o.merchantId === input.merchantId)) {
-      throw conflict("Ese comercio ya está destacado en esas fechas", { reason: "ALREADY_FEATURED" });
-    }
-    if (overlapping.length >= cfg.maxFeaturedPerCity) {
-      throw conflict(`La ciudad ya tiene ${cfg.maxFeaturedPerCity} destacados en esas fechas`, { reason: "NO_SLOTS" });
-    }
-
-    const priceMinor = input.days * cfg.featuredDailyMinor;
+    await assertFeaturedSlot(tx, { merchantId: input.merchantId, cityId: input.cityId, startsAt, endsAt }, now);
+    const priceMinor = await priceOf(tx, AdPlacement.FEATURED, input.hours);
+    const status = opts.awaitPayment && priceMinor > 0 ? "AWAITING_PAYMENT" : "ACTIVE";
     const [row] = await tx
       .insert(featuredPlacements)
-      .values({ merchantId: input.merchantId, cityId: input.cityId, startsAt, endsAt, priceMinor, createdBy: actor.userId })
+      .values({ merchantId: input.merchantId, cityId: input.cityId, startsAt, endsAt, priceMinor, status, createdBy: actor.userId })
       .returning();
-    await chargeAdFee(tx, input.merchantId, priceMinor, `Destacado en ${city.name} (${input.days} días, ${formatARSWhole(priceMinor)})`, actor.userId);
+    if (status === "ACTIVE") {
+      await chargeAdFee(tx, input.merchantId, priceMinor, `Destacado en ${city.name} (${adDurationLabel(input.hours)}, ${formatARSWhole(priceMinor)})`, actor.userId);
+    }
     await recordAudit(tx, actor, { action: "featured.create", entityType: "featured_placement", entityId: row!.id, after: { ...input, priceMinor } });
     return (await toDtos(tx, [row!]))[0]!;
   });
@@ -136,6 +300,7 @@ export async function featuredMerchantIdsInCity(db: DbOrTx, citySlug: string, me
       and(
         eq(featuredPlacements.cityId, city.id),
         inArray(featuredPlacements.merchantId, merchantIds),
+        eq(featuredPlacements.status, "ACTIVE"),
         isNull(featuredPlacements.cancelledAt),
         lte(featuredPlacements.startsAt, now),
         gt(featuredPlacements.endsAt, now),

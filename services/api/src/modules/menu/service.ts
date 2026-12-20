@@ -765,6 +765,38 @@ export async function listCityOrderableProducts(
   });
 }
 
+/** Tope del índice de búsqueda: alcanza para el catálogo de un pueblo y cuida el peso de la respuesta. */
+export const CITY_PRODUCT_INDEX_LIMIT = 1500;
+
+/**
+ * Productos que se pueden pedir hoy en la ciudad, con o sin foto, para que la app los busque por
+ * nombre con su propia tolerancia a errores de tipeo. Abiertos primero, y hasta el tope.
+ */
+export async function listCityProductIndex(
+  db: DbOrTx,
+  cityMerchants: Array<{ id: string; slug: string; displayName: string; openNow: boolean }>,
+  limit = CITY_PRODUCT_INDEX_LIMIT,
+): Promise<CityProductDto[]> {
+  if (cityMerchants.length === 0) return [];
+  const ordered = [...cityMerchants].sort((a, b) => Number(b.openNow) - Number(a.openNow));
+  const rows = await db
+    .select({ id: products.id })
+    .from(products)
+    .leftJoin(menuSections, eq(menuSections.id, products.sectionId))
+    .where(
+      and(
+        inArray(products.merchantId, ordered.map((m) => m.id)),
+        eq(products.active, true),
+        eq(products.available, true),
+        or(isNull(products.sectionId), eq(menuSections.active, true)),
+      ),
+    )
+    .limit(limit * 2);
+  const found = await listCityOrderableProducts(db, ordered, rows.map((r) => r.id));
+  const rank = new Map(ordered.map((m, index) => [m.slug, index]));
+  return found.sort((a, b) => (rank.get(a.merchant.slug) ?? 0) - (rank.get(b.merchant.slug) ?? 0)).slice(0, limit);
+}
+
 /** Precio de lista de cada producto: el suyo, o el de su variante disponible más barata. */
 async function listPrices(db: DbOrTx, rows: Array<{ id: string; priceMinor: number }>): Promise<Map<string, number>> {
   if (rows.length === 0) return new Map();

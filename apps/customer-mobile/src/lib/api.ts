@@ -133,6 +133,7 @@ export function useCityMerchants(citySlug: string | null, foodTypeId: string | n
       ),
     enabled: citySlug !== null,
     // "Abierto ahora" cambia con la hora: se refresca seguido.
+    refetchInterval: 60 * 1000,
     staleTime: 60 * 1000,
   });
 }
@@ -178,6 +179,20 @@ export function trackBanner(bannerId: string, kind: "impression" | "click") {
   void api.POST("/v1/public/banners/{bannerId}/events", { params: { path: { bannerId } }, body: { kind } }).catch(() => undefined);
 }
 
+const featuredSeen = new Set<string>();
+/**
+ * Vista o toque de un comercio destacado (lo que ve quien paga el lugar). La vista cuenta una sola vez
+ * por comercio y lugar en cada sesión de la app. Si falla no pasa nada: es una métrica.
+ */
+export function trackFeatured(merchantId: string, surface: "HOME" | "LIST", kind: "impression" | "click") {
+  if (kind === "impression") {
+    const key = `${merchantId}:${surface}`;
+    if (featuredSeen.has(key)) return;
+    featuredSeen.add(key);
+  }
+  void api.POST("/v1/public/featured/{merchantId}/events", { params: { path: { merchantId } }, body: { kind, surface } }).catch(() => undefined);
+}
+
 /** Impresión o toque de una oferta de la home. Si falla no pasa nada: es una métrica. */
 export function trackOffer(promotionId: string, kind: "impression" | "click") {
   void api.POST("/v1/public/offers/{promotionId}/events", { params: { path: { promotionId } }, body: { kind } }).catch(() => undefined);
@@ -207,6 +222,16 @@ export function useCityDishes(citySlug: string | null) {
     queryKey: ["city-dishes", citySlug],
     queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/dishes", { params: { path: { citySlug: citySlug! } } })),
     enabled: citySlug !== null,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** Catálogo de la ciudad (hasta 1.500 productos) para que la búsqueda del inicio encuentre cualquier plato. */
+export function useCityProductIndex(citySlug: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["city-product-index", citySlug],
+    queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/product-index", { params: { path: { citySlug: citySlug! } } })),
+    enabled: enabled && citySlug !== null,
     staleTime: 5 * 60 * 1000,
   });
 }

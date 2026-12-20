@@ -33,7 +33,16 @@ export async function fitForUpload(pages: File[]): Promise<File[]> {
   return Promise.all(pages.map(async (page) => (page.size <= budget ? page : jpegFile(await compress(await drawImage(page), budget)))));
 }
 
-const jpegFile = (blob: Blob) => new File([blob], "carta.jpg", { type: "image/jpeg" });
+const jpegFile = (blob: Blob, name = "carta.jpg") => new File([blob], name, { type: "image/jpeg" });
+
+/** Lo que pesa como mucho una foto suelta: sube rápido con datos móviles y entra en el límite de Vercel. */
+const MAX_PHOTO_BYTES = 2_000_000;
+
+/** Una foto del celular (suelen pesar más de 5 MB), achicada antes de subirla. Las livianas quedan igual. */
+export async function shrinkPhoto(file: File): Promise<File> {
+  if (file.size <= MAX_PHOTO_BYTES) return file;
+  return jpegFile(await compress(await drawImage(file), MAX_PHOTO_BYTES), "foto.jpg");
+}
 
 async function toBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));

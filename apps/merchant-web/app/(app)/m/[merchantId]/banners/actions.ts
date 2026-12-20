@@ -1,6 +1,7 @@
 "use server";
 
 import type { Banner } from "@pedilo/api-client";
+import { AdPlacement, AdTarget } from "@pedilo/domain";
 import { errorToFormState, type FormState, formValues, optionalText, text } from "@pedilo/web-utils";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -9,40 +10,108 @@ import { merchantCall, merchantUpload } from "@/lib/api";
 import { localInputToIso } from "@/lib/datetime";
 
 const list = (merchantId: string) => `/m/${merchantId}/banners`;
+const status = (merchantId: string, bannerId: string) => `${list(merchantId)}/${bannerId}/status`;
 
 /**
- * Guarda el borrador (o el rechazado) y, si eligió una imagen, la sube con el encuadre elegido
- * (ADR 0048). No lo envía a revisión: eso es un paso aparte desde la lista.
+ * Crea la publicidad elegida (ADR 0106). Un destacado va directo a pagar. Un banner guarda el
+ * borrador (o el rechazado) con la foto de lo que promociona o una propia, encuadrada. Salvo con «Guardar borrador», lo envía a revisión y sigue en la pantalla de estado,
+ * donde se paga (ADR 0105).
  */
-export async function saveBanner(merchantId: string, bannerId: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
-  const values = formValues(formData);
-  const startsAt = localInputToIso(optionalText(formData, "startsAt"));
-  const endsAt = localInputToIso(optionalText(formData, "endsAt"));
+export async function saveAd(merchantId: string, editingId: string | null, prev: FormState, formData: FormData): Promise<FormState> {
+  // Si el borrador se guardó pero falló la foto o el envío, se sigue con el mismo: sin duplicados.
+  let bannerId = editingId ?? prev.values?.savedId ?? null;
+  const values: Record<string, string> = { ...formValues(formData), ...(bannerId && { savedId: bannerId }) };
+  const later = text(formData, "later") === "1";
+  const startsAt = later ? localInputToIso(optionalText(formData, "startsAt")) : null;
+  const when = { cityId: text(formData, "cityId"), hours: Number(text(formData, "hours")), ...(startsAt && { startsAt }) };
   const fieldErrors: Record<string, string> = {};
-  if (!startsAt) fieldErrors.startsAt = "Elegí desde cuándo.";
-  if (!endsAt) fieldErrors.endsAt = "Elegí hasta cuándo.";
+  if (later && !startsAt) fieldErrors.startsAt = "Elegí cuándo empieza.";
+  if (text(formData, "placement") === AdPlacement.FEATURED && !fieldErrors.startsAt) return buyFeatured(merchantId, when, values);
+
+  const source = text(formData, "imageSource");
   const file = formData.get("file");
-  const hasFile = file instanceof File && file.size > 0;
-  if (!bannerId && !hasFile) fieldErrors.file = "Subí la imagen del banner.";
+  const hasFile = source === "own" && file instanceof File && file.size > 0;
+  if (source === "own" && !hasFile) fieldErrors.file = "Subí la imagen del banner.";
   if (Object.keys(fieldErrors).length > 0) return { message: "Revisá los campos marcados.", fieldErrors, values };
 
-  const body = { cityId: text(formData, "cityId"), title: text(formData, "title"), startsAt: startsAt!, endsAt: endsAt! };
+  const asDraft = text(formData, "intent") === "draft";
+  const target = text(formData, "target") as AdTarget;
+  const body = { ...when, target, targetId: target === AdTarget.MERCHANT ? null : (optionalText(formData, "targetId") ?? null) };
   try {
+    const existing = bannerId;
     const saved = await merchantCall((api) =>
-      bannerId
-        ? api.PUT("/v1/merchants/{merchantId}/banners/{bannerId}", { params: { path: { merchantId, bannerId } }, body })
+      existing
+        ? api.PUT("/v1/merchants/{merchantId}/banners/{bannerId}", { params: { path: { merchantId, bannerId: existing } }, body })
         : api.POST("/v1/merchants/{merchantId}/banners", { params: { path: { merchantId } }, body }),
     );
-    if (hasFile) {
-      const focusX = Number(text(formData, "focusX")) || 50;
-      const focusY = Number(text(formData, "focusY")) || 50;
+    bannerId = saved.id;
+    values.savedId = saved.id;
+    // 0 es un encuadre válido (el borde).
+    const focusOf = (key: string) => Number(optionalText(formData, key) ?? 50);
+    const focusX = focusOf("focusX");
+    const focusY = focusOf("focusY");
+    if (source === "subject") {
+      await merchantCall((api) =>
+        api.PUT("/v1/merchants/{merchantId}/banners/{bannerId}/image/from-subject", {
+          params: { path: { merchantId, bannerId: saved.id } },
+          body: { focusX, focusY },
+        }),
+      );
+    } else if (hasFile) {
       await merchantUpload<Banner>(`/v1/merchants/${merchantId}/banners/${saved.id}/image?focusX=${focusX}&focusY=${focusY}`, file);
+    }
+    if (!asDraft) {
+      await merchantCall((api) => api.POST("/v1/merchants/{merchantId}/banners/{bannerId}/submit", { params: { path: { merchantId, bannerId: saved.id } } }));
     }
   } catch (err) {
     return errorToFormState(err, values);
   }
-  revalidatePath(list(merchantId));
-  redirect(list(merchantId));
+  revalidatePath(list(merchantId), "layout");
+  redirect(asDraft ? list(merchantId) : status(merchantId, bannerId));
+}
+
+/** Destaca el comercio: con cobro en el momento va a Mercado Pago; si no, ya salió. */
+async function buyFeatured(merchantId: string, body: { cityId: string; hours: number; startsAt?: string }, values: Record<string, string>): Promise<FormState> {
+  let url: string;
+  try {
+    const featured = await merchantCall((api) => api.POST("/v1/merchants/{merchantId}/featured", { params: { path: { merchantId } }, body }));
+    url =
+      featured.phase === "AWAITING_PAYMENT"
+        ? (
+            await merchantCall((api) =>
+              api.POST("/v1/merchants/{merchantId}/featured/{featuredId}/checkout", { params: { path: { merchantId, featuredId: featured.id } } }),
+            )
+          ).url
+        : `${list(merchantId)}/featured/${featured.id}`;
+  } catch (err) {
+    return errorToFormState(err, values);
+  }
+  revalidatePath(list(merchantId), "layout");
+  redirect(url);
+}
+
+/** Pide el link de Mercado Pago de un destacado que quedó sin pagar. */
+export async function payFeatured(merchantId: string, featuredId: string): Promise<FormState> {
+  let url: string;
+  try {
+    ({ url } = await merchantCall((api) =>
+      api.POST("/v1/merchants/{merchantId}/featured/{featuredId}/checkout", { params: { path: { merchantId, featuredId } } }),
+    ));
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  redirect(url);
+}
+
+/** Pide el link de Mercado Pago de un banner aprobado y lleva al comercio a pagar. */
+export async function payBanner(merchantId: string, bannerId: string): Promise<FormState> {
+  let url: string;
+  try {
+    ({ url } = await merchantCall((api) => api.POST("/v1/merchants/{merchantId}/banners/{bannerId}/checkout", { params: { path: { merchantId, bannerId } } })));
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  redirect(url);
 }
 
 export async function submitBanner(merchantId: string, bannerId: string): Promise<FormState> {
@@ -51,8 +120,8 @@ export async function submitBanner(merchantId: string, bannerId: string): Promis
   } catch (err) {
     return errorToFormState(err, {});
   }
-  revalidatePath(list(merchantId));
-  return { saved: true };
+  revalidatePath(list(merchantId), "layout");
+  redirect(status(merchantId, bannerId));
 }
 
 export async function pauseBanner(merchantId: string, bannerId: string, paused: boolean): Promise<FormState> {
@@ -63,6 +132,6 @@ export async function pauseBanner(merchantId: string, bannerId: string, paused: 
   } catch (err) {
     return errorToFormState(err, {});
   }
-  revalidatePath(list(merchantId));
+  revalidatePath(list(merchantId), "layout");
   return { saved: true };
 }

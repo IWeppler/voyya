@@ -5,19 +5,20 @@ import { type FormState, initialFormState } from "@pedilo/web-utils";
 import { ImagePlus } from "lucide-react";
 import { type DragEvent, useActionState, useEffect, useRef, useState, useTransition } from "react";
 
+import { AutoRefresh } from "@/components/auto-refresh";
 import { fieldA11y } from "@/components/form-field";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { shrinkPhoto } from "@/lib/menu-images";
 import { cn } from "@/lib/utils";
 
 type Image = { url: string; status: keyof typeof PROMO_IMAGE_STATUS_LABELS; rejectionReason: string | null } | null;
 
 const STATUS_VARIANT = { IN_REVIEW: "secondary", APPROVED: "default", REJECTED: "destructive" } as const;
 const ZONE_PCT = `${PROMO_IMAGE.textZone * 100}%`;
-const MB = Math.round(PROMO_IMAGE.maxBytes / 1024 / 1024);
 
 /**
  * Imagen propia de una oferta para el inicio de la app (ADR 0103). El comercio la diseña como
@@ -56,13 +57,24 @@ export function PromotionImageCard({
     if (state.saved) setPreview(null);
   }
 
-  const pick = (file: File | undefined) => {
+  const latest = useRef<File | undefined>(undefined);
+  const pick = async (picked: File | undefined) => {
     setFileError(null);
-    if (!file) return setPreview(null);
-    if (file.size > PROMO_IMAGE.maxBytes) {
-      setFileError(`La imagen pesa más de ${MB} MB.`);
+    latest.current = picked;
+    if (!picked) return setPreview(null);
+    let file: File;
+    try {
+      file = await shrinkPhoto(picked);
+    } catch {
+      if (latest.current !== picked) return;
+      setFileError("No pudimos abrir la imagen. Usá una JPG, PNG o WebP.");
       return setPreview(null);
     }
+    // Mientras se achicaba eligió otra.
+    if (latest.current !== picked || !fileInput.current) return;
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    fileInput.current.files = transfer.files;
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
@@ -82,7 +94,7 @@ export function PromotionImageCard({
     const files = e.dataTransfer.files;
     if (!files[0] || !fileInput.current) return;
     fileInput.current.files = files;
-    pick(files[0]);
+    void pick(files[0]);
   };
 
   const wide = preview ? preview.width / preview.height > PROMO_IMAGE.aspect : false;
@@ -98,7 +110,7 @@ export function PromotionImageCard({
         </CardTitle>
         <CardDescription className="max-w-[65ch] text-pretty">
           Diseñala como quieras: con tu foto, en Canva o con un diseñador. La franja de abajo la ocupa Voyya con el descuento y el nombre de tu
-          comercio, así que no pongas nada importante ahí. Antes de mostrarse, la revisamos.
+          comercio, así que no pongas nada importante ahí. La revisamos en segundos y aparece sola.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_auto]">
@@ -111,9 +123,12 @@ export function PromotionImageCard({
             </Alert>
           )}
           {image?.status === "IN_REVIEW" && !preview && (
-            <p className="text-sm text-muted-foreground">La estamos revisando. Mientras tanto, la oferta se ve con la foto de tu comercio.</p>
+            <p className="text-sm text-muted-foreground">
+              La estamos revisando. Mientras tanto, la oferta se ve con la foto de tu comercio.
+              <AutoRefresh everyMs={10_000} />
+            </p>
           )}
-          {state.saved && <p className="text-sm font-medium">Imagen enviada. Te avisamos cuando la revisemos.</p>}
+          {state.saved && image?.status !== "APPROVED" && <p className="text-sm font-medium">Imagen enviada. Te avisamos apenas esté.</p>}
 
           <label
             htmlFor="promo-file"
@@ -131,7 +146,7 @@ export function PromotionImageCard({
             <ImagePlus className="size-6 text-muted-foreground" aria-hidden />
             <span className="font-medium">{shownUrl ? "Cambiar la imagen" : "Elegí una imagen o arrastrala acá"}</span>
             <span className="max-w-[46ch] text-xs text-pretty text-muted-foreground">
-              JPG, PNG o WebP de hasta {MB} MB. Se recorta a lo ancho (2 a 1): mínimo {PROMO_IMAGE.minWidth} × {PROMO_IMAGE.minHeight} px, ideal{" "}
+              JPG, PNG o WebP. Se recorta a lo ancho (2 a 1): mínimo {PROMO_IMAGE.minWidth} × {PROMO_IMAGE.minHeight} px, ideal{" "}
               {PROMO_IMAGE.recommendedWidth} × {PROMO_IMAGE.recommendedHeight}.
             </span>
             <input
@@ -141,7 +156,7 @@ export function PromotionImageCard({
               type="file"
               accept="image/jpeg,image/png,image/webp"
               className="sr-only"
-              onChange={(e) => pick(e.target.files?.[0])}
+              onChange={(e) => void pick(e.target.files?.[0])}
             />
           </label>
           {error && (

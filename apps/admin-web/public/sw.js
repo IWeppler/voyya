@@ -16,6 +16,7 @@ self.addEventListener("push", (event) => {
       body: data.body || "Tenés un aviso nuevo.",
       // Mismo tag que el aviso de la página: no se duplica.
       tag: data.tag || "pedilo",
+      ...(data.image && { image: data.image }),
       renotify: true,
       requireInteraction: true,
       data: { url: data.url || "/" },

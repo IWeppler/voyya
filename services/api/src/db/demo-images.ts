@@ -172,12 +172,15 @@ export async function seedDemoImages(db: Db, source: DemoImageSource): Promise<D
     return false;
   }
 
+  const productQueries: Record<string, string> = { ...PRODUCT_QUERIES };
+  for (const m of DEMO_MERCHANTS) for (const s of m.sections ?? []) for (const p of s.products) if (p.photo) productQueries[p.name] = p.photo;
+
   for (const m of DEMO_MERCHANTS) {
     if (m.status === "PENDING_REVIEW") continue;
     const [row] = await db.select().from(merchants).where(eq(merchants.slug, slugify(m.name)));
     if (!row) continue;
     const actor = { userId: devUserId(m.owner), requestId: "seed-demo-images" };
-    const [logoQuery, coverQuery] = MERCHANT_QUERIES[m.name] ?? [m.name, m.name];
+    const [logoQuery, coverQuery] = m.photos ?? MERCHANT_QUERIES[m.name] ?? [m.name, m.name];
 
     if (!row.logoPath) {
       const ok = await attempt(`${m.name} / logo`, async () => {
@@ -211,7 +214,7 @@ export async function seedDemoImages(db: Db, source: DemoImageSource): Promise<D
             if (used) return true;
           }
         }
-        const bytes = await source.photo(PRODUCT_QUERIES[p.name] ?? p.name, { index: 0 });
+        const bytes = await source.photo(productQueries[p.name] ?? p.name, { index: 0 });
         if (bytes) await setProductImage(db, row.id, p.id, bytes, actor);
         return Boolean(bytes);
       });

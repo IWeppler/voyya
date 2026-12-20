@@ -15,7 +15,7 @@ import { and, count, eq, sql } from "drizzle-orm";
 import { slugify } from "../lib/slug";
 import { reviewCourier, registerCourier, getDeliveriesForOrders, acceptOffer, courierUpdateStatus, updateMyCourier, hasCourierProfile, onDeliveryStatusChange } from "../modules/deliveries/service";
 import { addCustomerAddress, saveCustomerProfile, type AuthContext } from "../modules/identity/service";
-import { approveMerchant, createBranch, createZone, registerMerchant, replaceBranchHours, submitMerchant } from "../modules/merchants/service";
+import { approveMerchant, createBranch, createZone, registerMerchant, replaceBranchHours, setHomemade, submitMerchant, updateMerchantProfile } from "../modules/merchants/service";
 import { createProduct, createSection, getPublicMerchantMenu } from "../modules/menu/service";
 import { applyDeliveryEvent, createOrder, requestOrderDelivery, transitionMerchantOrder } from "../modules/orders/service";
 import { createPromotion } from "../modules/promotions/service";
@@ -35,6 +35,7 @@ import {
   type DemoItem,
   type DemoMerchant,
 } from "./demo-data";
+import { EXTRA_MERCHANTS } from "./demo-extra";
 import { categories, cities, customerAddresses, deliveries, merchants, promotions, users } from "./schema";
 
 const TZ_OFFSET = "-03:00";
@@ -109,6 +110,9 @@ export async function seedDemo(db: Db, opts: { orderTokenSecret: string }): Prom
       ["Kioscos", "kioscos", "KIOSK", 20],
       ["Supermercados", "supermercados", "SUPERMARKET", 30],
       ["Emprendedores", "emprendedores", "ENTREPRENEUR", 50],
+      ["Heladerías", "heladerias", "GASTRONOMY", 60],
+      ["Panadería y pastelería", "panaderias", "GASTRONOMY", 70],
+      ["Bebidas", "bebidas", "KIOSK", 80],
     ] as const;
     await db
       .insert(categories)
@@ -129,6 +133,16 @@ export async function seedDemo(db: Db, opts: { orderTokenSecret: string }): Prom
       .where(and(eq(categories.kind, "MERCHANT"), eq(categories.slug, slug)));
     if (!row) throw new Error(`No existe el rubro ${slug}`);
     return row.id;
+  }
+
+  /** Las categorías de producto las carga `seed.ts`: si no está, el producto queda sin categoría. */
+  async function productCategoryId(slug: string | undefined): Promise<string | null> {
+    if (!slug) return null;
+    const [row] = await db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(and(eq(categories.kind, "PRODUCT"), eq(categories.slug, slug)));
+    return row?.id ?? null;
   }
 
   async function menuOf(merchantName: string) {
@@ -200,6 +214,7 @@ export async function seedDemo(db: Db, opts: { orderTokenSecret: string }): Prom
 
     for (const [i, section] of (m.sections ?? []).entries()) {
       const s = await createSection(db, merchant.id, { name: section.name, sortOrder: i * 10 }, owner);
+      const categoryId = await productCategoryId(section.category);
       for (const [j, p] of section.products.entries()) {
         await createProduct(
           db,
@@ -208,6 +223,7 @@ export async function seedDemo(db: Db, opts: { orderTokenSecret: string }): Prom
             name: p.name,
             description: p.description ?? null,
             sectionId: s.id,
+            categoryId,
             priceMinor: pesos(p.price),
             available: p.available ?? true,
             sortOrder: j,
@@ -224,8 +240,14 @@ export async function seedDemo(db: Db, opts: { orderTokenSecret: string }): Prom
       }
     }
 
+    if (m.prep) await updateMerchantProfile(db, merchant.id, { prepMinutes: m.prep }, owner);
     if (m.status !== "DRAFT") await submitMerchant(db, merchant.id, owner);
     if (m.status === "APPROVED") await approveMerchant(db, merchant.id, actor("ignacio"));
+    if (m.homemade) await setHomemade(db, merchant.id, true, actor("ignacio"));
+    // Los de la segunda tanda que no son recién llegados: aprobados hace dos meses, para que no salgan todos como «Nuevo».
+    if (EXTRA_MERCHANTS.includes(m) && !m.recent) {
+      await db.update(merchants).set({ reviewedAt: new Date(Date.now() - 60 * 86_400_000) }).where(eq(merchants.id, merchant.id));
+    }
     return "created";
   }
 
@@ -293,6 +315,7 @@ export async function seedDemo(db: Db, opts: { orderTokenSecret: string }): Prom
           title: p.title,
           discountType: p.discountType,
           value: p.discountType === "FIXED" ? pesos(p.value) : p.value,
+          payQuantity: p.pay ?? null,
           productIds: productIds ?? null,
           minSubtotalMinor: pesos(p.minSubtotal ?? 0),
           maxDiscountMinor: p.maxDiscount ? pesos(p.maxDiscount) : null,

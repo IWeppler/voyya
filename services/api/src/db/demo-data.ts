@@ -5,12 +5,16 @@
  * Precios en pesos (el seed los pasa a centavos). Días: 0 = domingo … 6 = sábado.
  */
 
+import { EXTRA_HISTORY, EXTRA_MERCHANTS, EXTRA_PROMOTIONS } from "./demo-extra";
+
 export type DemoStatus = "APPROVED" | "PENDING_REVIEW" | "DRAFT";
 
 export interface DemoProduct {
   name: string;
   description?: string;
   price: number;
+  /** Búsqueda en inglés para su foto. */
+  photo?: string;
   available?: boolean;
   /** [nombre, precio] — el cliente elige una y su precio reemplaza al del producto. */
   variants?: Array<[string, number]>;
@@ -24,7 +28,7 @@ export interface DemoMerchant {
   legalName: string;
   /** DNI o número base para generar un CUIT válido. */
   taxBase: string;
-  rubro: "gastronomia" | "kioscos" | "supermercados" | "emprendedores";
+  rubro: "gastronomia" | "heladerias" | "panaderias" | "kioscos" | "bebidas" | "supermercados" | "emprendedores";
   city: "tostado" | "galvez";
   status: DemoStatus;
   phone: string;
@@ -39,7 +43,16 @@ export interface DemoMerchant {
     /** [nombre, descripción, costo, pedido mínimo] */
     zones?: Array<[string, string, number, number]>;
   };
-  sections?: Array<{ name: string; products: DemoProduct[] }>;
+  /** `category`: slug de la categoría de producto, para que aparezca al filtrar por tipo de comida. */
+  sections?: Array<{ name: string; category?: string; products: DemoProduct[] }>;
+  /** Minutos de preparación. */
+  prep?: number;
+  /** Sello «Hecho en casa». */
+  homemade?: boolean;
+  /** Recién llegado: aparece en «Nuevos en Voyya». */
+  recent?: boolean;
+  /** Búsquedas en inglés para [logo, portada]. */
+  photos?: [logo: string, cover: string];
 }
 
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
@@ -407,6 +420,7 @@ export const DEMO_MERCHANTS: DemoMerchant[] = [
       },
     ],
   },
+  ...EXTRA_MERCHANTS,
 ];
 
 /** Pedidos de ejemplo para el tablero del comercio "esquina". */
@@ -531,9 +545,11 @@ export interface DemoPromotion {
   kind: "OFFER" | "COUPON";
   code?: string;
   title: string;
-  discountType: "PERCENT" | "FIXED";
-  /** Porcentaje, o monto en pesos. */
+  discountType: "PERCENT" | "FIXED" | "NXM" | "FREE_DELIVERY";
+  /** Porcentaje, monto en pesos, o cuántas se llevan en un N×M. */
   value: number;
+  /** Cuántas se pagan en un N×M. */
+  pay?: number;
   /** Nombres de productos; sin esto aplica a todo el menú. */
   products?: string[];
   minSubtotal?: number;
@@ -561,6 +577,7 @@ export const DEMO_PROMOTIONS: DemoPromotion[] = [
     perCustomerLimit: 1,
   },
   { merchant: "Heladería Polo Norte", kind: "OFFER", title: "15% en todo", discountType: "PERCENT", value: 15, maxDiscount: 3000 },
+  ...EXTRA_PROMOTIONS,
 ];
 
 export type DemoItem = { product: string; variant?: string; options?: Array<[string, number]>; quantity: number; notes?: string };
@@ -755,4 +772,5 @@ export const DEMO_HISTORY: DemoHistoryOrder[] = [
     ],
     end: "COMPLETED",
   },
+  ...EXTRA_HISTORY,
 ];

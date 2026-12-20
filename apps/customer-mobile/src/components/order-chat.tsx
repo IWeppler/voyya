@@ -83,6 +83,7 @@ export function OrderChat({
         keyExtractor={(m) => m.id}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
+        // Sin girarlo acá: la lista invertida ya lo endereza, y otro giro lo deja espejado en Android.
         ListEmptyComponent={
           <View style={styles.empty}>
             <Text style={[styles.emptyText, { color: t.muted }]}>{emptyNote}</Text>
@@ -167,7 +168,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: font.display, fontSize: 18, fontWeight: "800" },
   subtitle: { fontSize: 13 },
   list: { padding: space.lg, gap: space.sm, flexGrow: 1 },
-  empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: space.xl, transform: [{ scaleY: -1 }] },
+  empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: space.xl },
   emptyText: { fontSize: 15, textAlign: "center" },
   row: { maxWidth: "82%", gap: 4 },
   rowMine: { alignSelf: "flex-end", alignItems: "flex-end" },

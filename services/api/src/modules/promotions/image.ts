@@ -1,19 +1,22 @@
-import { PromotionKind } from "@pedilo/domain";
+import { AdReviewKind, PromotionKind } from "@pedilo/domain";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
 import { badRequest, conflict, notFound } from "../../lib/errors";
 import { media, mediaPath, mediaUrl, processBanner } from "../../lib/media";
-import { type Actor, recordAudit } from "../audit/service";
+import { currentReviews, enqueueImageReview, type ImageReviewDto } from "../ad-review/queue";
+import { type Actor, type MaybeActor, recordAudit } from "../audit/service";
 import { merchants } from "../merchants/schema";
-import { getMerchantAccess } from "../merchants/service";
+import { getMerchantAccess, getMerchantNames } from "../merchants/service";
+import { enqueueAdNotification } from "../notifications/service";
 import { type PromotionRow, PromotionImageStatus, promotions } from "./schema";
 import { type PromotionDto, productsOf, toDto } from "./service";
 
 /**
  * Imagen propia de una oferta para la tarjeta del inicio (ADR 0103). El comercio la diseña y la
- * sube; Voyya solo la aprueba o la rechaza con un motivo. Cada imagen nueva vuelve a revisión, y
- * mientras no esté aprobada la tarjeta se ve como siempre. El descuento lo pone la app encima.
+ * sube; Voyya solo la aprueba o la rechaza con un motivo. Cada imagen nueva vuelve a revisión: la
+ * mira la IA y, si está bien, se publica sola; con dudas decide el admin (ADR 0105). Mientras no
+ * esté aprobada la tarjeta se ve como siempre. El descuento lo pone la app encima.
  */
 
 async function dto(db: DbOrTx, row: PromotionRow): Promise<PromotionDto> {
@@ -54,6 +57,7 @@ export async function setPromotionImage(
         .where(eq(promotions.id, promotionId))
         .returning();
       await recordAudit(tx, actor, { action: "promotion.image_submit", entityType: "promotion", entityId: promotionId });
+      await enqueueImageReview(tx, { kind: AdReviewKind.PROMO_IMAGE, subjectId: promotionId, merchantId, imagePath: path });
       return updated!;
     });
   } catch (err) {
@@ -96,6 +100,8 @@ export interface PromotionImageReviewDto {
   submittedAt: string;
   /** El descuento, tal como lo va a poner la app encima. */
   label: string;
+  /** Qué observó la IA (ADR 0105). */
+  review: ImageReviewDto | null;
 }
 
 /** Las que esperan revisión primero (las más viejas arriba); después, las ya revisadas recientes. */
@@ -107,6 +113,7 @@ export async function listPromotionImages(db: Db, status: PromotionImageStatus |
     .where(status ? eq(promotions.imageStatus, status) : sql`${promotions.imageStatus} IS NOT NULL`)
     .orderBy(status === PromotionImageStatus.IN_REVIEW ? asc(promotions.imageSubmittedAt) : desc(promotions.imageSubmittedAt))
     .limit(100);
+  const reviews = await currentReviews(db, rows.map(({ p }) => p));
   return Promise.all(
     rows.map(async ({ p, merchantName }) => ({
       promotionId: p.id,
@@ -117,39 +124,71 @@ export async function listPromotionImages(db: Db, status: PromotionImageStatus |
       rejectionReason: p.imageRejectionReason,
       submittedAt: p.imageSubmittedAt!.toISOString(),
       label: (await dto(db, p)).label,
+      review: reviews.get(p.id) ?? null,
     })),
   );
 }
 
 async function loadForReview(db: DbOrTx, promotionId: string): Promise<PromotionRow> {
   const [row] = await db.select().from(promotions).where(eq(promotions.id, promotionId)).for("update");
-  if (!row || !row.imagePath) throw notFound("Imagen de la promoción");
-  if (row.imageStatus !== PromotionImageStatus.IN_REVIEW) throw conflict("La imagen no está en revisión", { reason: "NOT_IN_REVIEW" });
+  if (!row?.imagePath) throw notFound("Imagen de la promoción");
   return row;
 }
 
-export async function approvePromotionImage(db: Db, promotionId: string, actor: Actor): Promise<PromotionDto> {
+const tagOf = (promotionId: string) => `promo-image-${promotionId}`;
+const notifyMerchant = (tx: DbOrTx, p: PromotionRow, title: string, body: string) =>
+  enqueueAdNotification(tx, {
+    kind: "AD_UPDATE",
+    merchantId: p.merchantId,
+    payload: { title, body, url: `/m/${p.merchantId}/promotions/${p.id}`, tag: tagOf(p.id) },
+  });
+
+/** La aprueba el admin o la revisión automática (`actor.userId` null, que además pasa la imagen que miró). */
+export async function approvePromotionImage(db: Db, promotionId: string, actor: MaybeActor, imagePath?: string): Promise<PromotionDto> {
   return db.transaction(async (tx) => {
-    await loadForReview(tx, promotionId);
+    const p = await loadForReview(tx, promotionId);
+    if (p.imageStatus !== PromotionImageStatus.IN_REVIEW || (imagePath && imagePath !== p.imagePath)) {
+      throw conflict("La imagen no está en revisión", { reason: "NOT_IN_REVIEW" });
+    }
     const [row] = await tx
       .update(promotions)
       .set({ imageStatus: PromotionImageStatus.APPROVED, imageRejectionReason: null, updatedAt: new Date() })
       .where(eq(promotions.id, promotionId))
       .returning();
     await recordAudit(tx, actor, { action: "promotion.image_approve", entityType: "promotion", entityId: promotionId });
+    await notifyMerchant(tx, p, "Tu imagen está aprobada", `Es la de «${p.title}» en el inicio de la app.`);
+    if (!actor.userId) {
+      const name = (await getMerchantNames(tx, [p.merchantId])).get(p.merchantId) ?? "Un comercio";
+      const url = mediaUrl(p.imagePath);
+      await enqueueAdNotification(tx, {
+        kind: "AD_PUBLISHED",
+        merchantId: p.merchantId,
+        payload: {
+          title: `${name} publicó la imagen de una oferta`,
+          body: `«${p.title}». Si algo no va, bajala desde el inicio.`,
+          url: "/#publicado",
+          tag: tagOf(p.id),
+          ...(url?.startsWith("https://") && { image: url }),
+        },
+      });
+    }
     return dto(tx, row!);
   });
 }
 
+/** Rechazar una en revisión o bajar una publicada, con el motivo que lee el comercio. */
 export async function rejectPromotionImage(db: Db, promotionId: string, reason: string, actor: Actor): Promise<PromotionDto> {
   return db.transaction(async (tx) => {
-    await loadForReview(tx, promotionId);
+    const p = await loadForReview(tx, promotionId);
+    if (p.imageStatus === PromotionImageStatus.REJECTED) throw conflict("La imagen ya está rechazada", { reason: "NOT_IN_REVIEW" });
     const [row] = await tx
       .update(promotions)
       .set({ imageStatus: PromotionImageStatus.REJECTED, imageRejectionReason: reason.trim(), updatedAt: new Date() })
       .where(eq(promotions.id, promotionId))
       .returning();
-    await recordAudit(tx, actor, { action: "promotion.image_reject", entityType: "promotion", entityId: promotionId, after: { reason } });
+    await recordAudit(tx, actor, { action: "promotion.image_reject", entityType: "promotion", entityId: promotionId, before: { status: p.imageStatus }, after: { reason } });
+    const wasLive = p.imageStatus === PromotionImageStatus.APPROVED;
+    await notifyMerchant(tx, p, wasLive ? "Bajamos la imagen de tu oferta" : "La imagen de tu oferta necesita un cambio", reason.trim());
     return dto(tx, row!);
   });
 }

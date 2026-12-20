@@ -12,6 +12,7 @@ import { loadConfig } from "../config";
 import { configureMedia, createLocalStorage, createSupabaseStorage } from "../lib/media";
 import { createSupabaseMasterCatalog } from "../modules/master-catalog/client";
 import { createDb } from "./client";
+import { seedDemoAds } from "./demo-ads";
 import { pixabaySource, seedDemoImages } from "./demo-images";
 import { seedDemo } from "./demo-seed";
 
@@ -42,6 +43,9 @@ async function images() {
   const r = await seedDemoImages(db, pixabaySource(pixabayKey, catalog));
   console.log(`  Logos y portadas nuevos: ${r.merchantImages} · Fotos de productos nuevas: ${r.productImages}`);
   if (r.failed.length) console.log(`  Sin foto:\n${r.failed.map((f) => `    - ${f}`).join("\n")}`);
+  const ads = await seedDemoAds(db);
+  console.log(`  Anuncios nuevos: ${ads.banners} · Destacados nuevos: ${ads.featured}`);
+  if (ads.skipped.length) console.log(ads.skipped.map((f) => `    - ${f}`).join("\n"));
 }
 
 try {

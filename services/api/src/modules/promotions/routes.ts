@@ -6,6 +6,7 @@ import type { Db } from "../../db/client";
 import { errorResponses } from "../../lib/errors";
 import { readUpload } from "../../lib/uploads";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
+import { imageReviewSchema } from "../ad-review/queue";
 import { approvePromotionImage, listPromotionImages, rejectPromotionImage, removePromotionImage, setPromotionImage } from "./image";
 import { createPlatformPromotion, listPlatformPromotions, updatePlatformPromotion } from "./platform";
 import { createPromotion, listMerchantPromotions, trackOffer, updatePromotion } from "./service";
@@ -203,6 +204,7 @@ export const promotionRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
               rejectionReason: z.string().nullable(),
               submittedAt: z.string(),
               label: z.string().describe("El descuento que la app pone encima"),
+              review: imageReviewSchema,
             }),
           ),
           ...errorResponses,
@@ -234,8 +236,8 @@ export const promotionRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
       onRequest: requireAdmin,
       schema: {
         tags: ["promotions"],
-        summary: "Rechazar la imagen de una oferta con un motivo",
-        description: "El comercio ve el motivo y sube otra. 409 NOT_IN_REVIEW si no está en revisión.",
+        summary: "Rechazar o bajar la imagen de una oferta con un motivo",
+        description: "En revisión o ya publicada. El comercio ve el motivo y sube otra. 409 NOT_IN_REVIEW si ya está rechazada.",
         security,
         params: z.object({ promotionId: z.uuid() }),
         body: z.object({ reason: z.string().trim().min(5).max(300).describe("Lo ve el comercio") }),

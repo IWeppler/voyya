@@ -10,19 +10,30 @@ import { Input } from "@/components/ui/input";
 
 import { saveAiSettings } from "./ai-actions";
 
-/** Cupo diario de lecturas de carta por comercio (ADR 0075). */
-export function AiSettingsForm({ settings }: { settings: { menuReadsPerDay: number } }) {
+/** Cupos diarios de IA por comercio (ADR 0075 y 0105). */
+export function AiSettingsForm({ settings }: { settings: { menuReadsPerDay: number; adReviewsPerDay: number } }) {
   const [state, formAction] = useActionState<FormState, FormData>(saveAiSettings, initialFormState);
   const error = state.fieldErrors?.menuReadsPerDay;
+  const adsError = state.fieldErrors?.adReviewsPerDay;
   return (
     <form key={formKey(state.values)} action={formAction} className="flex flex-wrap items-end gap-4">
-      <FormField id="menuReadsPerDay" label="Lecturas por día" error={error}>
+      <FormField id="menuReadsPerDay" label="Lecturas de carta por día" error={error}>
         <Input
           {...fieldA11y("menuReadsPerDay", error)}
           type="number"
           min={0}
           max={200}
           defaultValue={state.values?.menuReadsPerDay ?? String(settings.menuReadsPerDay)}
+          className="w-24"
+        />
+      </FormField>
+      <FormField id="adReviewsPerDay" label="Imágenes de publicidad por día" error={adsError}>
+        <Input
+          {...fieldA11y("adReviewsPerDay", adsError)}
+          type="number"
+          min={0}
+          max={200}
+          defaultValue={state.values?.adReviewsPerDay ?? String(settings.adReviewsPerDay)}
           className="w-24"
         />
       </FormField>

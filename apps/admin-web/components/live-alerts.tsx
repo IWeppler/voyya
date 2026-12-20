@@ -12,14 +12,14 @@ const POLL_MS = 15_000;
 const SOUND_KEY = "pedilo-admin-sound";
 
 /**
- * Aviso del navbar (ADR 0060): si hay pedidos que el comercio no vio en 3 minutos, muestra cuántos
- * con un link a «En vivo» y suena una vez por cada pedido nuevo en alerta. El sonido se activa a
- * mano (el navegador no deja sonar sin un toque previo) y queda recordado.
+ * Aviso del navbar (ADR 0060 y 0105): en rojo, los pedidos que el comercio no vio en 3 minutos; al
+ * lado, todo lo que espera una decisión, con un link al inicio. Suena una vez cuando llega un pedido
+ * en alerta o una publicidad para aprobar. El sonido se activa a mano (el navegador no deja sonar sin un toque previo) y queda recordado.
  */
 export function LiveAlerts() {
-  const [alertCount, setAlertCount] = useState(0);
+  const [{ unseenOrders: alertCount, total }, setCounts] = useState({ unseenOrders: 0, total: 0 });
   const sound = useSyncExternalStore(subscribeSound, () => localStorage.getItem(SOUND_KEY) === "on", () => false);
-  const previous = useRef(0);
+  const previous = useRef({ unseenOrders: 0, ads: 0 });
 
   useEffect(() => {
     let stopped = false;
@@ -27,10 +27,11 @@ export function LiveAlerts() {
       try {
         const res = await fetch("/api/live-alerts", { cache: "no-store" });
         if (!res.ok || stopped) return;
-        const { alertCount: next } = (await res.json()) as { alertCount: number };
-        if (next > previous.current && localStorage.getItem(SOUND_KEY) === "on") beep();
+        const next = (await res.json()) as { unseenOrders: number; ads: number; total: number };
+        const isNew = next.unseenOrders > previous.current.unseenOrders || next.ads > previous.current.ads;
+        if (isNew && localStorage.getItem(SOUND_KEY) === "on") beep();
         previous.current = next;
-        setAlertCount(next);
+        setCounts(next);
       } catch {
         // Sin red: se reintenta en la próxima vuelta.
       }
@@ -45,8 +46,8 @@ export function LiveAlerts() {
 
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\) /, "");
-    document.title = alertCount > 0 ? `(${alertCount}) ${base}` : base;
-  }, [alertCount]);
+    document.title = total > 0 ? `(${total}) ${base}` : base;
+  }, [total]);
 
   const toggleSound = () => {
     localStorage.setItem(SOUND_KEY, sound ? "off" : "on");
@@ -63,6 +64,11 @@ export function LiveAlerts() {
         >
           <BellRing className="size-3.5" aria-hidden />
           {alertCount === 1 ? "1 pedido sin ver" : `${alertCount} pedidos sin ver`}
+        </Link>
+      )}
+      {total > alertCount && (
+        <Link href="/" className="rounded-md border px-2.5 py-1 text-xs font-semibold tabular-nums hover:bg-muted">
+          {total - alertCount} <span className="max-sm:sr-only">por resolver</span>
         </Link>
       )}
       <button

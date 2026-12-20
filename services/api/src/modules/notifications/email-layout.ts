@@ -28,7 +28,7 @@ export interface EmailLayoutInput {
 }
 
 /** Sitio público con la política de privacidad y el logo. Cambiarlo cuando esté el dominio propio. */
-const SITE_URL = "https://pedilo-merchant.vercel.app";
+const SITE_URL = "https://comercios-voyya.vercel.app";
 const LOGO_URL = `${SITE_URL}/email/voyya.png`;
 const PRIVACY_URL = `${SITE_URL}/privacidad`;
 const DEFAULT_FOOTER = "Este email es automático. Si necesitás algo, escribile al comercio desde la app.";

@@ -39,6 +39,12 @@ export interface AnalyticsEvents {
   // ── App del cliente ──────────────────────────────────────────────────────────────────────────
   /** Eligió o cambió la ciudad. */
   city_selected: { city_slug: string };
+  /** Un bloque del inicio llegó a la pantalla (una vez por sesión y bloque). */
+  home_block_viewed: { block: "categories" | "your_places" | "featured" };
+  /** Eligió una categoría del inicio (no cuenta soltarla ni «Todo»). */
+  home_category_selected: { kind: "food" | "rubro"; category_slug: string };
+  /** Abrió un comercio desde «Tus lugares»: repitiendo un pedido o desde sus favoritos. */
+  your_place_opened: { merchant_slug: string; source: "reorder" | "favorite" };
   /** Abrió la carta de un comercio. */
   merchant_viewed: { merchant_slug: string; is_open: boolean };
   /** Sumó un producto al carrito, desde la ficha o con el botón rápido de la carta. */

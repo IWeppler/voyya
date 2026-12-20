@@ -1,6 +1,7 @@
 "use client";
 
-import { formatARS } from "@pedilo/domain";
+import type { AdPackage } from "@pedilo/api-client";
+import { adDurationLabel, formatARS } from "@pedilo/domain";
 import { formKey, type FormState, initialFormState } from "@pedilo/web-utils";
 import { useActionState, useState } from "react";
 
@@ -13,25 +14,26 @@ import { Input } from "@/components/ui/input";
 import { createFeatured } from "./actions";
 
 /**
- * Destacar un comercio (ADR 0073): comercio, ciudad, desde cuándo y cuántos días. El precio se ve
- * antes de guardar: días × tarifa del día. Se cobra al guardarlo.
+ * Destacar un comercio (ADR 0073): comercio, ciudad, desde cuándo y qué paquete. El precio se ve
+ * antes de guardar. Se cobra al guardarlo, en su liquidación.
  */
 export function FeaturedForm({
   merchants,
   cities,
-  dailyMinor,
+  packages,
 }: {
   merchants: { id: string; name: string }[];
   cities: { id: string; name: string }[];
-  dailyMinor: number;
+  packages: AdPackage[];
 }) {
   const [state, formAction] = useActionState<FormState, FormData>(createFeatured, initialFormState);
   const v = state.values;
   const err = state.fieldErrors ?? {};
-  const [days, setDays] = useState(v?.days ?? "7");
-  const n = Number(days);
+  const [hours, setHours] = useState(v?.hours ?? String((packages.find((p) => p.recommended) ?? packages[0])?.hours ?? ""));
+  const pack = packages.find((p) => String(p.hours) === hours);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
 
+  if (packages.length === 0) return <p className="text-sm text-muted-foreground">Para destacar un comercio, primero agregá un paquete en «Qué vendés y a cuánto».</p>;
   return (
     <form key={formKey(v)} action={formAction} className="grid gap-4">
       <div className="flex flex-wrap items-end gap-4">
@@ -58,10 +60,16 @@ export function FeaturedForm({
         <FormField id="startsOn" label="Desde" error={err.startsOn}>
           <Input {...fieldA11y("startsOn", err.startsOn)} type="date" min={today} defaultValue={v?.startsOn ?? today} className="w-40" />
         </FormField>
-        <FormField id="days" label="Días" error={err.days}>
-          <Input {...fieldA11y("days", err.days)} type="number" min={1} max={90} value={days} onChange={(e) => setDays(e.target.value)} className="w-20" />
+        <FormField id="hours" label="Por cuánto tiempo" error={err.hours}>
+          <NativeSelect {...fieldA11y("hours", err.hours)} value={hours} onChange={(e) => setHours(e.target.value)} className="w-36">
+            {packages.map((p) => (
+              <option key={p.hours} value={p.hours}>
+                {adDurationLabel(p.hours)}
+              </option>
+            ))}
+          </NativeSelect>
         </FormField>
-        <SubmitButton pendingText="Guardando…">Destacar{Number.isInteger(n) && n > 0 ? ` por ${formatARS(n * dailyMinor)}` : ""}</SubmitButton>
+        <SubmitButton pendingText="Guardando…">Destacar{pack ? ` por ${formatARS(pack.priceMinor)}` : ""}</SubmitButton>
       </div>
       {state.message && (
         <Alert variant="destructive">

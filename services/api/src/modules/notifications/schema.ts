@@ -74,6 +74,12 @@ export const NotificationKind = {
   BILLING_PAUSED: "BILLING_PAUSED",
   /** Al comercio: el repartidor dejó un envío o no pudo entregarlo (ADR 0067). */
   DELIVERY_INCIDENT: "DELIVERY_INCIDENT",
+  /** Al admin: una imagen de publicidad espera su decisión (ADR 0105). */
+  AD_REVIEW: "AD_REVIEW",
+  /** Al admin: se publicó una publicidad sin que la revisara una persona (ADR 0105). */
+  AD_PUBLISHED: "AD_PUBLISHED",
+  /** Al comercio: novedades de su publicidad (ADR 0105). */
+  AD_UPDATE: "AD_UPDATE",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];
 
@@ -164,6 +170,8 @@ export interface PushPayload {
   url: string;
   /** Notificaciones con el mismo tag se reemplazan (evita duplicados con el aviso de la página). */
   tag: string;
+  /** Imagen grande, con URL completa (Web Push). */
+  image?: string;
   /** Canal de Android (Expo Push). Las ofertas van por uno propio, con sonido e importancia máxima. */
   channelId?: string;
   /** Pasada esta hora el aviso ya no sirve (p. ej. la oferta venció): no se manda. */

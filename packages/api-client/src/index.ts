@@ -46,6 +46,8 @@ type JsonOf<T> = T extends { content: { "application/json": infer B } } ? B : ne
 
 export type Me = JsonOf<paths["/v1/me"]["get"]["responses"][200]>;
 export type City = JsonOf<paths["/v1/cities"]["get"]["responses"][200]>[number];
+export type AdSubject = JsonOf<paths["/v1/merchants/{merchantId}/banners/subjects"]["get"]["responses"][200]>[number];
+export type AdPackage = JsonOf<paths["/v1/admin/ads/settings"]["get"]["responses"][200]>["packages"][number];
 export type Banner = JsonOf<paths["/v1/merchants/{merchantId}/banners"]["get"]["responses"][200]>[number];
 export type Promotion = JsonOf<paths["/v1/merchants/{merchantId}/promotions"]["get"]["responses"][200]>[number];
 export type Campaign = JsonOf<paths["/v1/admin/campaigns"]["get"]["responses"][200]>[number];

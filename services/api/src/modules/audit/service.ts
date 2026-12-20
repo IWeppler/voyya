@@ -15,8 +15,11 @@ export interface AuditEntry {
   after?: unknown;
 }
 
+/** Lo que hizo Voyya sola (un worker, un pago que se acreditó): sin usuario. */
+export type MaybeActor = Actor | { userId: null; requestId: string };
+
 /** Registrar SIEMPRE dentro de la misma transacción que la mutación auditada. */
-export async function recordAudit(tx: DbOrTx, actor: Actor, entry: AuditEntry): Promise<void> {
+export async function recordAudit(tx: DbOrTx, actor: MaybeActor, entry: AuditEntry): Promise<void> {
   await tx.insert(auditLogs).values({
     actorUserId: actor.userId,
     requestId: actor.requestId,

@@ -269,3 +269,33 @@ export function nextOpening(
   }
   return null;
 }
+
+/**
+ * Hasta qué hora está abierto, en hora local («Abierto hasta las 00:00»). Une los tramos que se
+ * tocan (11:00–15:00 y 15:00–24:00) y los que cruzan la medianoche. `null` si ahora está cerrado o si
+ * abre sin cortes toda la semana (no hay hora que mostrar). No mira los cierres excepcionales.
+ */
+export function openUntil(ranges: readonly OpeningRange[], timeZone: string, date: Date): string | null {
+  const { weekday, minute } = localWeekdayMinute(date, timeZone);
+  let t = minute;
+  if (!isOpenAt(ranges, weekday, minute)) return null;
+  while (t - minute <= 7 * MINUTES_PER_DAY) {
+    const day = Math.floor(t / MINUTES_PER_DAY);
+    const m = t % MINUTES_PER_DAY;
+    const wd = (weekday + day) % 7;
+    const previous = (wd + 6) % 7;
+    const ends = ranges.flatMap((r) => {
+      const overnight = r.closesAt <= r.opensAt;
+      if (r.weekday === wd) {
+        if (overnight) return m >= r.opensAt ? [(day + 1) * MINUTES_PER_DAY + r.closesAt] : [];
+        return m >= r.opensAt && m < r.closesAt ? [day * MINUTES_PER_DAY + r.closesAt] : [];
+      }
+      return overnight && r.weekday === previous && m < r.closesAt ? [day * MINUTES_PER_DAY + r.closesAt] : [];
+    });
+    if (ends.length === 0) return null;
+    t = Math.max(...ends);
+    const nextDay = Math.floor(t / MINUTES_PER_DAY);
+    if (!isOpenAt(ranges, (weekday + nextDay) % 7, t % MINUTES_PER_DAY)) return formatTime(t % MINUTES_PER_DAY);
+  }
+  return null;
+}

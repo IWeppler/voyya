@@ -5,6 +5,7 @@ import { and, asc, desc, eq, gt, inArray, isNotNull, or, sum } from "drizzle-orm
 
 import type { Db, DbOrTx } from "../../db/client";
 import { conflict, notFound, serviceUnavailable } from "../../lib/errors";
+import { applyAdPayment, isAdPayment } from "../ads/payments";
 import { type Actor, recordAudit } from "../audit/service";
 import { auditLogs } from "../audit/schema";
 import { merchants } from "../merchants/schema";
@@ -308,7 +309,8 @@ async function syncPendingCheckouts(db: Db, ctx: PaymentsContext | null, merchan
 export async function handlePlatformPayment(db: Db, ctx: PaymentsContext, paymentId: string): Promise<string | null> {
   if (!ctx.platformAccessToken) return "Pago desconocido";
   const provider = await ctx.gateway.getPayment(ctx.platformAccessToken, paymentId);
-  return applyBillingPayment(db, provider);
+  // Un banner (ADR 0105) o la cuota y los cargos.
+  return isAdPayment(provider) ? applyAdPayment(db, provider) : applyBillingPayment(db, provider);
 }
 
 // ---------------------------------------------------------------------------

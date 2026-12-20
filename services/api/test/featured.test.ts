@@ -14,8 +14,7 @@ type Body = Record<string, unknown>;
 const req = (method: "GET" | "POST" | "PUT", url: string, opts: { token?: string; payload?: Body } = {}) =>
   ctx.app.inject({ method, url, headers: { ...(opts.token && bearer(opts.token)) }, ...(opts.payload !== undefined && { payload: opts.payload }) });
 
-const feature = (merchantId: string, days = 7, startsAt = new Date(Date.now() - 60_000).toISOString()) =>
-  req("POST", "/v1/admin/featured", { token: admin, payload: { merchantId, cityId, startsAt, days } });
+const feature = (merchantId: string, hours = 168) => req("POST", "/v1/admin/featured", { token: admin, payload: { merchantId, cityId, hours } });
 
 const ranks = async () =>
   new Map(
@@ -50,11 +49,11 @@ beforeAll(async () => {
 afterAll(() => ctx.close());
 
 describe("Destacado en la lista de comercios (ADR 0073)", () => {
-  it("solo el admin lo carga; cobra días × tarifa en la liquidación", async () => {
-    expect((await req("POST", "/v1/admin/featured", { token: owner, payload: { merchantId: ids[0], cityId, startsAt: new Date().toISOString(), days: 7 } })).statusCode).toBe(403);
+  it("solo el admin lo carga; cobra el paquete en la liquidación", async () => {
+    expect((await req("POST", "/v1/admin/featured", { token: owner, payload: { merchantId: ids[0], cityId, hours: 168 } })).statusCode).toBe(403);
     const res = await feature(ids[0]!);
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toMatchObject({ days: 7, priceMinor: 7 * 150_000, phase: "LIVE" });
+    expect(res.json()).toMatchObject({ hours: 168, priceMinor: 7 * 150_000, phase: "LIVE" });
     const fees = await ctx.db.select().from(commissionEntries).where(eq(commissionEntries.merchantId, ids[0]!));
     expect(fees.filter((f) => f.kind === "AD_FEE").map((f) => f.amountMinor)).toEqual([7 * 150_000]);
     expect((await ranks()).get(ids[0]!)).toBe(0);
@@ -81,5 +80,28 @@ describe("Destacado en la lista de comercios (ADR 0073)", () => {
     expect((await ranks()).get(ids[1]!)).toBeNull();
     // Con el lugar libre, entra otro.
     expect((await feature(ids[2]!)).statusCode).toBe(201);
+  });
+});
+
+describe("Medición de los destacados", () => {
+  const event = (merchantId: string, kind: "impression" | "click", surface: "HOME" | "LIST") =>
+    req("POST", `/v1/public/featured/${merchantId}/events`, { payload: { kind, surface } });
+  const stats = async (merchantId: string) =>
+    ((await req("GET", "/v1/admin/featured", { token: admin })).json() as Array<{ merchantId: string; impressions: number; clicks: number }>)
+      .filter((f) => f.merchantId === merchantId)
+      .map(({ impressions, clicks }) => ({ impressions, clicks }));
+
+  it("suma vistas y toques al destacado vigente, del inicio y de la lista", async () => {
+    for (const [kind, surface] of [["impression", "HOME"], ["impression", "HOME"], ["impression", "LIST"], ["click", "LIST"]] as const) {
+      expect((await event(ids[0]!, kind, surface)).statusCode).toBe(204);
+    }
+    expect(await stats(ids[0]!)).toEqual([{ impressions: 3, clicks: 1 }]);
+  });
+
+  it("ignora a un comercio sin destacado vigente y los cuerpos inválidos", async () => {
+    // El de ids[1] se canceló en el test anterior.
+    expect((await event(ids[1]!, "impression", "HOME")).statusCode).toBe(204);
+    expect(await stats(ids[1]!)).toEqual([{ impressions: 0, clicks: 0 }]);
+    expect((await req("POST", `/v1/public/featured/${ids[0]}/events`, { payload: { kind: "click", surface: "OTRO" } })).statusCode).toBe(400);
   });
 });

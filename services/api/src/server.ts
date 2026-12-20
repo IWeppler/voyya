@@ -21,6 +21,9 @@ import { type PaymentsContext, processRefunds, reconcilePayments, renewSellerTok
 import { createSecretBox } from "./lib/secret-box";
 import { deleteAuthUser } from "./lib/supabase-admin";
 import { createSupabaseMasterCatalog } from "./modules/master-catalog/client";
+import { createOpenAiAdReviewer } from "./modules/ad-review/openai-reviewer";
+import { processImageReviews } from "./modules/ad-review/worker";
+import { canPayOnline } from "./modules/ads/payments";
 import { createOpenAiMenuReader } from "./modules/menu-photo/openai-reader";
 import { createPhotonPlaces } from "./modules/places/photon";
 
@@ -66,7 +69,8 @@ if (config.auth.mode === "supabase" && !config.supabaseAdmin) {
 }
 if (!config.places) app.log.warn("Autocompletado de direcciones apagado (PHOTON_URL vacío): el campo queda libre.");
 if (!config.masterCatalog) app.log.warn("Catálogo maestro sin configurar (CATALOGO_MAESTRO_SUPABASE_URL/_PUBLISHABLE_KEY): sin búsqueda en el catálogo.");
-if (!config.openai) app.log.warn("Lectura de cartas apagada (sin OPENAI_API_KEY): «Cargar desde la carta» no aparece.");
+if (!config.openai) app.log.warn("IA apagada (sin OPENAI_API_KEY): «Cargar desde la carta» no aparece y toda la publicidad la aprueba el admin.");
+if (!canPayOnline(paymentsCtx)) app.log.warn("Sin MP_PLATFORM_ACCESS_TOKEN: los banners no se pagan en el momento, van a la liquidación.");
 if (!config.analytics) app.log.warn("PostHog sin configurar (POSTHOG_API_KEY): la API no manda eventos de analítica.");
 if (!mp) app.log.warn("Mercado Pago sin configurar (MP_CLIENT_ID/MP_CLIENT_SECRET/MP_PUBLIC_KEY/MP_TOKEN_ENCRYPTION_KEY): sin pago con tarjeta.");
 else app.log.info({ testMode: mp.testMode, webhook: mp.notificationUrl !== null }, "Mercado Pago habilitado");
@@ -85,6 +89,7 @@ if (!emailSender) app.log.warn("Email sin configurar (RESEND_API_KEY/EMAIL_FROM)
 // mandar avisos, pausar por mora o devolver pagos dos veces sería un problema).
 const workersOff = process.env.WORKERS === "off";
 if (workersOff) app.log.warn("WORKERS=off: sin workers en este proceso.");
+const adReviewer = config.openai ? createOpenAiAdReviewer(config.openai) : null;
 const workers = workersOff ? [] : [
   startIntervalWorker({ name: "order-expiry", intervalMs: config.orders.expirySweepMs, log: app.log, run: () => expireOverdueOrders(db) }),
   startIntervalWorker({
@@ -98,6 +103,13 @@ const workers = workersOff ? [] : [
     intervalMs: config.push.outboxSweepMs,
     log: app.log,
     run: () => processEmailOutbox(db, emailSender, { appUrl: config.email.customerAppUrl }),
+  }),
+  // Publicidad recién enviada (ADR 0105): el comercio está mirando la pantalla, así que va seguido.
+  startIntervalWorker({
+    name: "ad-review",
+    intervalMs: 2_000,
+    log: app.log,
+    run: () => processImageReviews(db, { reviewer: adReviewer, payOnline: canPayOnline(paymentsCtx), timeZone: config.settlement.timeZone }),
   }),
   startIntervalWorker({ name: "unpaid-expiry", intervalMs: 60_000, log: app.log, run: () => expireUnpaidOrders(db) }),
   ...(paymentsCtx

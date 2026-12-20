@@ -35,16 +35,14 @@ const image = (width: number, height: number) =>
     .jpeg()
     .toBuffer();
 
-const DAY = 24 * 60 * 60 * 1000;
 const base = () => `/v1/merchants/${merchantId}/banners`;
 const draft = (over: Body = {}, start = Date.now() - 60_000) =>
   req("POST", base(), {
     token: owner,
     payload: {
       cityId,
-      title: "20% en pizzas todo diciembre",
+      hours: 168,
       startsAt: new Date(start).toISOString(),
-      endsAt: new Date(start + 7 * DAY).toISOString(),
       ...over,
     },
   });
@@ -57,9 +55,11 @@ beforeAll(async () => {
   admin = await ctx.adminToken();
   owner = (await ctx.tokenFor()).token;
   // Tarifa y cupo desde el panel del admin: uno a la vez por ciudad para probar el cupo.
-  expect((await req("PUT", "/v1/admin/ads/settings", { token: owner, payload: { bannerDailyMinor: 1, maxBannersPerCity: 1 } })).statusCode).toBe(403);
-  const settings = await req("PUT", "/v1/admin/ads/settings", { token: admin, payload: { bannerDailyMinor: 200_000, maxBannersPerCity: 1 } });
-  expect(settings.json()).toMatchObject({ bannerDailyMinor: 200_000, maxBannersPerCity: 1 });
+  expect((await req("PUT", "/v1/admin/ads/settings", { token: owner, payload: { maxBannersPerCity: 1 } })).statusCode).toBe(403);
+  const settings = await req("PUT", "/v1/admin/ads/settings", { token: admin, payload: { maxBannersPerCity: 1 } });
+  // Sin mandar paquetes quedan los que había: los primeros salen de la tarifa por día anterior.
+  expect(settings.json()).toMatchObject({ maxBannersPerCity: 1 });
+  expect(settings.json().packages).toContainEqual({ placement: "BANNER", hours: 168, priceMinor: 1_400_000, recommended: false });
   cityId = (await req("POST", "/v1/admin/cities", { token: admin, payload: { name: "Tostado", province: "Santa Fe" } })).json().id;
   otherCityId = (await req("POST", "/v1/admin/cities", { token: admin, payload: { name: "Ceres", province: "Santa Fe" } })).json().id;
   const rubro = (await req("POST", "/v1/admin/categories", { token: admin, payload: { kind: "MERCHANT", name: "Gastronomía" } })).json().id;
@@ -89,12 +89,12 @@ describe("banners (ADR 0048)", () => {
   let bannerId: string;
 
   it("borrador: ciudad propia, imagen 2:1 con resolución mínima", async () => {
-    expect((await req("GET", `${base()}/specs`, { token: owner })).json()).toMatchObject({ minWidth: 720, minHeight: 360, dailyPriceMinor: 200_000 });
+    expect((await req("GET", `${base()}/specs`, { token: owner })).json()).toMatchObject({ minWidth: 720, minHeight: 360 });
     expect((await draft({ cityId: otherCityId })).statusCode).toBe(400);
     const created = await draft();
     expect(created.statusCode).toBe(201);
     bannerId = created.json().id;
-    expect(created.json()).toMatchObject({ status: "DRAFT", phase: "DRAFT", days: 7, priceMinor: 1_400_000 });
+    expect(created.json()).toMatchObject({ status: "DRAFT", phase: "DRAFT", hours: 168, title: "Pizzería Banner", target: "MERCHANT", priceMinor: 1_400_000 });
 
     // Sin imagen no se envía.
     expect((await req("POST", `${base()}/${bannerId}/submit`, { token: owner })).statusCode).toBe(400);
@@ -144,16 +144,17 @@ describe("banners (ADR 0048)", () => {
 
     const edit = await req("PUT", `${base()}/${bannerId}`, {
       token: owner,
-      payload: { cityId, title: "Otro texto", startsAt: new Date().toISOString(), endsAt: new Date(Date.now() + DAY).toISOString() },
+      payload: { cityId, hours: 24 },
     });
     expect(edit.json().error.details.reason).toBe("BANNER_LOCKED");
     expect((await req("POST", `${base()}/${bannerId}/pause`, { token: owner, payload: { paused: true } })).json()).toMatchObject({ phase: "PAUSED" });
     expect(await publicBanners()).toEqual([]);
 
     // La ciudad admite uno a la vez (lo fijó el admin arriba): otro en las mismas fechas no entra.
-    const second = (await draft({ title: "Envío gratis el finde" })).json().id;
+    // Se avisa al enviarlo, antes de revisarlo y de pagar.
+    const second = (await draft()).json().id;
     await upload(`${base()}/${second}/image`, await image(1600, 800));
-    await req("POST", `${base()}/${second}/submit`, { token: owner });
-    expect((await req("POST", `/v1/admin/banners/${second}/approve`, { token: admin })).json().error.details.reason).toBe("NO_SLOTS");
+    const full = await req("POST", `${base()}/${second}/submit`, { token: owner });
+    expect(full.json().error).toMatchObject({ message: expect.stringContaining("Se libera uno el"), details: { reason: "NO_SLOTS" } });
   });
 });

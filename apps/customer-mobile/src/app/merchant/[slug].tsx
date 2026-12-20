@@ -1,5 +1,5 @@
-import type { paths, PublicProduct } from "@pedilo/api-client";
-import { formatARSWhole, rankSearchResults } from "@pedilo/domain";
+import { ApiError, type paths, type PublicProduct } from "@pedilo/api-client";
+import { formatARSWhole, openUntil, parseTime, rankSearchResults } from "@pedilo/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,7 +19,6 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { Text, TextInput } from "@/components/text";
 import { CartBar } from "@/components/cart-bar";
-import { Coupon } from "@/components/coupon";
 import { RubroArt } from "@/components/rubro-art";
 import { Photo } from "@/components/photo";
 import { MerchantSkeleton } from "@/components/skeleton";
@@ -43,6 +42,7 @@ interface MenuSectionData {
   data: PublicProduct[];
 }
 
+const COVER_HEIGHT = 190;
 const BAR_HEIGHT = 52;
 const TABS_HEIGHT = 48;
 
@@ -87,7 +87,7 @@ export default function MerchantScreen() {
   }, [menu.data]);
 
   // Con descuento: los productos con precio de oferta fijo (porcentaje sin mínimo), el mayor ahorro
-  // primero. Sin repetir los que ya están en «Lo más pedido».
+  // primero. Sin repetir los que ya están en «Lo más pedido acá».
   const discounted = useMemo(() => {
     const offers = menu.data?.offers ?? [];
     if (offers.length === 0) return [];
@@ -147,9 +147,26 @@ export default function MerchantScreen() {
     );
   }
   if (menu.isError) {
+    // Un link compartido a un comercio que ya no está (404) no es un problema de conexión.
+    const gone = menu.error instanceof ApiError && menu.error.status === 404;
+    const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: t.background }}>
-        <ErrorState message="No pudimos cargar este comercio." onRetry={() => menu.refetch()} />
+        <StatusBar style="auto" />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Volver"
+          onPress={leave}
+          hitSlop={8}
+          style={[styles.errorBack, { backgroundColor: t.surface }]}
+        >
+          <Icon name="back" size={22} color={t.text} />
+        </Pressable>
+        <ErrorState
+          message={gone ? "Este comercio ya no está en Voyya." : "No pudimos cargar este comercio. Revisá tu conexión."}
+          onRetry={gone ? leave : () => menu.refetch()}
+          retryLabel={gone ? "Ver otros comercios" : undefined}
+        />
       </SafeAreaView>
     );
   }
@@ -159,6 +176,15 @@ export default function MerchantScreen() {
   const icon = categoryIcon(category?.slug);
   // MVP: se muestra la primera sucursal activa (la mayoría de los comercios del piloto tiene una).
   const branch = merchant.branches[0];
+  // «Abierto hasta las 00:00»: sale del horario de la sucursal; si abre las 24 horas, queda «Abierto ahora».
+  const until =
+    branch?.openNow && !merchant.paused
+      ? openUntil(
+          branch.hours.map((h) => ({ weekday: h.weekday, opensAt: parseTime(h.opensAt) ?? 0, closesAt: parseTime(h.closesAt) ?? 0 })),
+          branch.timezone,
+          new Date(),
+        )
+      : null;
   const fees = branch?.zones.map((z) => z.feeMinor) ?? [];
   const minOrders = branch?.zones.map((z) => z.minOrderMinor) ?? [];
   const minFee = fees.length > 0 ? Math.min(...fees) : null;
@@ -169,7 +195,8 @@ export default function MerchantScreen() {
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
-    const next = headerHeight > 0 && y > headerHeight - BAR_HEIGHT - insets.top;
+    // La barra compacta toma el lugar de la portada apenas esta termina de pasar por debajo.
+    const next = y > COVER_HEIGHT - BAR_HEIGHT - insets.top;
     if (next !== compact) setCompact(next);
   };
 
@@ -282,7 +309,7 @@ export default function MerchantScreen() {
                       merchant.paused
                         ? "Pausado por un rato"
                         : branch.openNow
-                          ? "Abierto ahora"
+                          ? until ? `Abierto hasta las ${until}` : "Abierto ahora"
                           : branch.closedToday
                             ? `Cerrado hoy · ${branch.closedToday.reason}`
                             : "Cerrado ahora"
@@ -293,13 +320,18 @@ export default function MerchantScreen() {
                 {/* Mucho trabajo (ADR 0056): el tiempo de abajo ya trae la demora sumada. */}
                 {branch?.openNow && merchant.delayMinutes != null && <Badge label="Con demora" tone="accent" />}
                 {branch?.acceptsPickup && <Badge label="Retiro disponible" tone="neutral" />}
-                {rating && (
-                  <Text style={[styles.meta, { color: t.muted }]}>
-                    ★ {rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })} ({rating.count})
-                  </Text>
-                )}
-                {category && <Text style={[styles.meta, { color: t.muted }]}>{category.name}</Text>}
               </View>
+              {(rating || category) && (
+                <View style={styles.kind}>
+                  {rating && (
+                    <Text style={[styles.rating, { color: t.text }]} accessibilityLabel={`${rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })} estrellas, ${rating.count} calificaciones`}>
+                      <Text style={{ color: t.accent }}>★</Text> {rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })}{" "}
+                      <Text style={[styles.ratingCount, { color: t.muted }]}>({rating.count})</Text>
+                    </Text>
+                  )}
+                  {category && <Text style={[styles.meta, { color: t.muted }]}>{category.name}</Text>}
+                </View>
+              )}
               {branch && (
                 <>
                   <View style={styles.address}>
@@ -318,69 +350,29 @@ export default function MerchantScreen() {
               )}
             </View>
 
-            {/* Ofertas vigentes (ADR 0030) */}
+            {/* Ofertas vigentes (ADR 0030): una tira deslizable; el descuento arriba, a qué aplica y las condiciones abajo */}
             {offers.length > 0 && (
-              <View style={styles.offers}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.offers} contentContainerStyle={styles.offerStrip}>
                 {offers.map((o) => (
-                  // Cupón (ADR 0073): el descuento en el talón; a qué aplica y las condiciones del otro lado.
-                  <View key={o.id} accessible>
-                    <Coupon label={o.label}>
-                      {offerTitleAddsInfo(o.title, o.label) && <Text style={{ color: t.text, fontWeight: "700", fontSize: 15 }}>{o.title}</Text>}
-                      <Text style={{ color: t.text, fontSize: 15, lineHeight: 21 }}>{offerScope(o.productNames)}</Text>
-                      {(o.minSubtotalMinor > 0 || o.maxDiscountMinor) && (
-                        <Text style={[styles.meta, { color: t.muted }]}>
-                          {[
-                            o.minSubtotalMinor > 0 ? `Comprando desde ${formatARSWhole(o.minSubtotalMinor)}` : null,
-                            o.maxDiscountMinor ? `hasta ${formatARSWhole(o.maxDiscountMinor)} de descuento` : null,
-                          ]
-                            .filter(Boolean)
-                            .join(", ")}
-                        </Text>
-                      )}
-                    </Coupon>
+                  <View key={o.id} accessible style={[styles.offer, { borderColor: t.border }]}>
+                    <Text style={[styles.offerLabel, { color: t.accent }]} numberOfLines={1}>{o.label}</Text>
+                    <Text style={{ color: t.text, fontSize: 14, lineHeight: 19 }}>
+                      {offerTitleAddsInfo(o.title, o.label) ? <Text style={{ fontWeight: "700" }}>{o.title}. </Text> : null}
+                      {offerScope(o.productNames)}
+                    </Text>
+                    {(o.minSubtotalMinor > 0 || o.maxDiscountMinor) && (
+                      <Text style={[styles.meta, { color: t.muted }]}>
+                        {[
+                          o.minSubtotalMinor > 0 ? `Comprando desde ${formatARSWhole(o.minSubtotalMinor)}` : null,
+                          o.maxDiscountMinor ? `hasta ${formatARSWhole(o.maxDiscountMinor)} de descuento` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </Text>
+                    )}
                   </View>
                 ))}
-              </View>
-            )}
-
-            {/* Lo más pedido */}
-            {popular.length >= 2 && (
-              <>
-                <Text style={[styles.rowTitle, { color: t.text }]}>Lo más pedido</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tiles}>
-                  {popular.map((p) => (
-                    <ProductTile
-                      key={p.id}
-                      product={p}
-                      offers={offers}
-                      icon={icon}
-                      size={148}
-                      onOpen={() => openProduct(p)}
-                      onAdd={() => addOrOpen(p)}
-                    />
-                  ))}
-                </ScrollView>
-              </>
-            )}
-
-            {/* Con descuento */}
-            {discounted.length >= 2 && (
-              <>
-                <Text style={[styles.rowTitle, { color: t.text }]}>Con descuento</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tiles}>
-                  {discounted.map((p) => (
-                    <ProductTile
-                      key={p.id}
-                      product={p}
-                      offers={offers}
-                      icon={icon}
-                      size={148}
-                      onOpen={() => openProduct(p)}
-                      onAdd={() => addOrOpen(p)}
-                    />
-                  ))}
-                </ScrollView>
-              </>
+              </ScrollView>
             )}
 
             {/* Búsqueda */}
@@ -401,6 +393,47 @@ export default function MerchantScreen() {
             {sections.length > 1 && (
               <SectionTabs sections={sections} activeKey={currentKey} onPress={jumpTo} style={{ marginTop: space.md }} />
             )}
+            {/* Con una búsqueda en curso, las filas no empujan los resultados hacia abajo. */}
+            {/* Lo más pedido en este comercio (distinto de «Lo más pedido» de la ciudad, en el inicio) */}
+            {!query && popular.length >= 2 && (
+              <>
+                <Text style={[styles.rowTitle, { color: t.text }]}>Lo más pedido acá</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tiles}>
+                  {popular.map((p) => (
+                    <ProductTile
+                      key={p.id}
+                      product={p}
+                      offers={offers}
+                      icon={icon}
+                      size={148}
+                      onOpen={() => openProduct(p)}
+                      onAdd={() => addOrOpen(p)}
+                    />
+                  ))}
+                </ScrollView>
+              </>
+            )}
+
+            {/* Con descuento */}
+            {!query && discounted.length >= 2 && (
+              <>
+                <Text style={[styles.rowTitle, { color: t.text }]}>Con descuento</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tiles}>
+                  {discounted.map((p) => (
+                    <ProductTile
+                      key={p.id}
+                      product={p}
+                      offers={offers}
+                      icon={icon}
+                      size={148}
+                      onOpen={() => openProduct(p)}
+                      onAdd={() => addOrOpen(p)}
+                    />
+                  ))}
+                </ScrollView>
+              </>
+            )}
+
           </View>
         }
         ListEmptyComponent={
@@ -643,7 +676,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingBottom: space.xl * 2, flexGrow: 1 },
 
-  cover: { height: 190, alignItems: "center", justifyContent: "center" },
+  cover: { height: COVER_HEIGHT, alignItems: "center", justifyContent: "center" },
   coverArt: {
     width: 120,
     height: 120,
@@ -652,6 +685,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  errorBack: { position: "absolute", top: space.sm, left: space.lg, zIndex: 1, width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   floatingBack: { position: "absolute", left: space.lg, width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   floatingActions: { position: "absolute", right: space.lg, flexDirection: "row", gap: space.sm },
   floatingAction: { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
@@ -660,10 +694,16 @@ const styles = StyleSheet.create({
   // El logo se apoya sobre el borde de la portada; el borde del color del fondo lo recorta.
   logo: { width: 72, height: 72, borderRadius: radius.md, borderWidth: 3, overflow: "hidden", marginTop: -36 - space.lg, marginBottom: space.xs },
   title: { fontFamily: font.display, fontSize: 30, lineHeight: 33, fontWeight: "800", letterSpacing: -0.6 },
-  badges: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  badges: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
   address: { flexDirection: "row", gap: 6, alignItems: "flex-start" },
   meta: { fontSize: 13 },
-  offers: { gap: space.sm, marginTop: space.lg, marginHorizontal: space.lg },
+  kind: { flexDirection: "row", alignItems: "center", gap: space.md },
+  rating: { fontSize: 15, fontWeight: "700" },
+  ratingCount: { fontWeight: "400" },
+  offers: { marginTop: space.lg, flexGrow: 0 },
+  offerStrip: { gap: space.sm, paddingHorizontal: space.lg },
+  offer: { minWidth: 168, maxWidth: 280, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm + 2, gap: 2 },
+  offerLabel: { fontFamily: font.display, fontSize: 19, lineHeight: 23, fontWeight: "800", letterSpacing: -0.3 },
   // Todos en una fila, en columnas iguales: ícono, valor y nombre centrados.
   facts: { flexDirection: "row", gap: space.xs, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md, marginTop: space.xs },
   fact: { flex: 1, alignItems: "center", gap: 4 },

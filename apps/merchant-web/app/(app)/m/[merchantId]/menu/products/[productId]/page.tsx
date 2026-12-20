@@ -39,8 +39,9 @@ async function EditProduct({ params, searchParams }: Pick<Props, "params" | "sea
         </Alert>
       )}
       <ImageUpload
+        product
         label="Foto"
-        hint="Sacala de cerca y con buena luz. Podés subir la foto del celular: la achicamos nosotros."
+        hint="Mínimo 600 × 480 px. Centrá el producto y usá buena luz."
         currentUrl={product.imageUrl}
         upload={uploadProductImage.bind(null, merchantId, product.id)}
         remove={removeProductImage.bind(null, merchantId, product.id)}

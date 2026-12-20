@@ -95,6 +95,8 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0102](0102-buscar-pedidos-desde-el-panel.md) | Buscar pedidos (y todo lo demás) desde el panel de admin | Aceptada |
 | [0103](0103-imagen-propia-en-las-ofertas.md) | Imagen propia en las ofertas del inicio | Aceptada |
 | [0104](0104-campanas-y-momentos-del-inicio.md) | Campañas y momentos del día en el inicio | Aceptada |
+| [0105](0105-publicidad-agil-e-inicio-del-admin.md) | Publicidad ágil e inicio del admin | Aceptada |
+| [0106](0106-paquetes-de-publicidad.md) | Publicidad por paquetes: qué, dónde y cuánto | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

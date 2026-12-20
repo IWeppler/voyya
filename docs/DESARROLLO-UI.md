@@ -38,6 +38,8 @@ Definido en `services/api/src/db/demo-data.ts` (editalo y volvé a correr `npm r
 | Verdulería Doña Rosa | Supermercados | Borrador | Onboarding incompleto | `rosa` |
 | Café Central Gálvez | Gastronomía | Aprobado | Otra ciudad (cambiá a Gálvez en la app) | `cafecentral` |
 
+**Segunda tanda** (`demo-extra.ts`): 13 comercios más de Tostado, abiertos todos los días con horario largo, para ver el inicio de la app lleno: promociones de todos los tipos (2x1, porcentaje, monto, envío gratis), comercios con calificación, «Hecho en casa» y «Nuevos». Con `PIXABAY_API_KEY` se cargan las fotos y, con ellas, 3 anuncios y 2 destacados por 30 días, sin cobro (`demo-ads.ts`).
+
 **Entrar a los paneles:** `npm run dev:token -w @pedilo/api -- --name esquina` y pegás el token en http://localhost:3000. Para el admin: `--name ignacio --admin` en http://localhost:3001.
 
 **Abierto/cerrado:** depende de la hora real. Si querés ver un comercio abierto a cualquier hora, usá el Kiosco 24 hs o cambiá horarios desde el panel del comercio.

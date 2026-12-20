@@ -32,6 +32,15 @@ export function track<E extends AnalyticsEventName>(event: E, properties: Analyt
 // Register before route effects so cold links still emit opening before the first funnel step.
 session.subscribe(() => track("application_opened", { platform: Platform.OS }));
 
+const sentOnce = new Set<string>();
+/** Como `track`, pero una sola vez por sesión de la app y combinación de propiedades (vistas de bloques). */
+export function trackOnce<E extends AnalyticsEventName>(event: E, properties: AnalyticsEvents[E]): void {
+  const key = `${event}:${JSON.stringify(properties)}`;
+  if (sentOnce.has(key)) return;
+  sentOnce.add(key);
+  track(event, properties);
+}
+
 export function onAnalyticsReady(callback: () => void): () => void {
   callback();
   return session.subscribe(callback);

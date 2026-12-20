@@ -7,9 +7,11 @@ import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { DEMO_COURIERS, DEMO_CUSTOMERS, DEMO_HISTORY, DEMO_MERCHANTS, DEMO_ORDERS, DEMO_PROMOTIONS } from "../src/db/demo-data";
+import { seedDemoAds } from "../src/db/demo-ads";
+import { DEMO_BANNERS, DEMO_FEATURED } from "../src/db/demo-extra";
 import { type DemoImageSource, seedDemoImages } from "../src/db/demo-images";
 import { seedDemo } from "../src/db/demo-seed";
-import { deliveries, merchantRatings, merchants, orders, products } from "../src/db/schema";
+import { adCheckouts, deliveries, merchantRatings, merchants, orders, products } from "../src/db/schema";
 import { configureMedia, createLocalStorage } from "../src/lib/media";
 import { createTestContext, type TestContext } from "./helpers";
 
@@ -28,7 +30,7 @@ describe("seed demo", () => {
   });
 
   // Carga toda la demo dos veces: con la suite entera en paralelo pasa de los 20 s por defecto.
-  it("carga todo y es idempotente", { timeout: 60_000 }, async () => {
+  it("carga todo y es idempotente", { timeout: 120_000 }, async () => {
     const first = await seedDemo(ctx.db, { orderTokenSecret: "test-order-token-secret" });
     expect(first).toMatchObject({
       customers: DEMO_CUSTOMERS.length,
@@ -50,8 +52,8 @@ describe("seed demo", () => {
     expect(totalAfter).toBe(total);
   });
 
-  it("completa logos, portadas y fotos de productos (menos los comercios en revisión)", async () => {
-    const png = await sharp({ create: { width: 400, height: 400, channels: 3, background: "#e85d2a" } }).png().toBuffer();
+  it("completa logos, portadas y fotos de productos (menos los comercios en revisión)", { timeout: 120_000 }, async () => {
+    const png = await sharp({ create: { width: 1000, height: 800, channels: 3, background: "#e85d2a" } }).png().toBuffer();
     const queries: string[] = [];
     const source: DemoImageSource = {
       async photo(query) {
@@ -76,5 +78,14 @@ describe("seed demo", () => {
 
     const second = await seedDemoImages(ctx.db, source);
     expect(second).toEqual({ merchantImages: 0, productImages: 0, failed: [] });
+  });
+
+  it("publica anuncios y destacados sin cobrarlos, una sola vez", async () => {
+    expect(await seedDemoAds(ctx.db)).toEqual({ banners: DEMO_BANNERS.length, featured: DEMO_FEATURED.length, skipped: [] });
+    expect(await seedDemoAds(ctx.db)).toEqual({ banners: 0, featured: 0, skipped: [] });
+    const banners = (await ctx.app.inject({ method: "GET", url: "/v1/public/cities/tostado/banners" })).json() as unknown[];
+    expect(banners.length).toBeGreaterThan(0);
+    const [{ n: charged } = { n: 0 }] = await ctx.db.select({ n: count() }).from(adCheckouts);
+    expect(charged).toBe(0);
   });
 });

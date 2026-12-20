@@ -39,3 +39,6 @@ export function closedLabel(m: {
   const opens = m.paused ? "Pausado por un rato" : (opensLabel(m.opensNext) ?? "Cerrado");
   return m.schedulingEnabled ? `${opens} · Programá tu pedido` : opens;
 }
+
+export const PRICE_LABEL: Record<1 | 2 | 3, string> = { 1: "$", 2: "$$", 3: "$$$" };
+export const PRICE_HINT: Record<1 | 2 | 3, string> = { 1: "Económico", 2: "Intermedio", 3: "Para darse un gusto" };

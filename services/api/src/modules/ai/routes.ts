@@ -9,6 +9,7 @@ import { aiUsageReport, getAiSettings, updateAiSettings } from "./service";
 const security = [{ bearerAuth: [] }];
 const settingsSchema = z.object({
   menuReadsPerDay: z.number().int().describe("Lecturas de carta por comercio y por día; 0 = apagada"),
+  adReviewsPerDay: z.number().int().describe("Imágenes de publicidad que revisa la IA por comercio y por día; 0 = las revisa una persona (ADR 0105)"),
   updatedAt: z.string().nullable(),
 });
 const totals = { calls: z.number().int(), failed: z.number().int(), costMicros: z.number().int().describe("Micro-dólares (US$ 1 = 1.000.000)") };
@@ -32,7 +33,7 @@ export const aiRoutes: FastifyPluginAsyncZod<{ db: Db; timeZone: string }> = asy
         tags: ["ai"],
         summary: "Cambiar el cupo de las funciones con IA",
         security,
-        body: z.object({ menuReadsPerDay: z.number().int().min(0).max(200) }),
+        body: z.object({ menuReadsPerDay: z.number().int().min(0).max(200), adReviewsPerDay: z.number().int().min(0).max(200).optional() }),
         response: { 200: settingsSchema, ...errorResponses },
       },
     },

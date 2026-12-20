@@ -6,20 +6,20 @@ import { Button } from "@/components/ui/button";
 
 import { pauseBanner, submitBanner } from "./actions";
 
-/** Enviar a revisión, pausar o reanudar, desde la lista (ADR 0048). */
+/** Publicar (lo manda a revisar), pausar o reanudar, desde la lista (ADR 0048). */
 export function BannerButtons({ merchantId, bannerId, phase }: { merchantId: string; bannerId: string; phase: string }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const run = (fn: () => Promise<{ message?: string | undefined }>) =>
     startTransition(async () => {
       const result = await fn();
-      setError(result.message ?? null);
+      setError(result?.message ?? null);
     });
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {(phase === "DRAFT" || phase === "REJECTED") && (
+      {phase === "DRAFT" && (
         <Button size="sm" disabled={pending} onClick={() => run(() => submitBanner(merchantId, bannerId))}>
-          Enviar a revisión
+          Publicar
         </Button>
       )}
       {(phase === "LIVE" || phase === "SCHEDULED") && (

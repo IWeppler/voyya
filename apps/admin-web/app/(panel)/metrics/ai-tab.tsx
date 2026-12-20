@@ -30,8 +30,8 @@ export async function AiTab({ query, month }: TabProps) {
 
       <KpiRow>
         <Kpi label="Gasto del mes" value={cost(report.costMicros)} hint="En dólares" />
-        <Kpi label="Lecturas de cartas" value={num(report.calls)} hint="Para cargar el menú desde una foto" />
-        <Kpi label="Con error" value={num(report.failed)} hint="No se pudo leer la carta" />
+        <Kpi label="Usos" value={num(report.calls)} hint="Cartas leídas e imágenes de publicidad revisadas" />
+        <Kpi label="Con error" value={num(report.failed)} hint="La IA no pudo responder" />
         <Kpi label="Comercios que la usaron" value={num(report.byMerchant.length)} hint="En el mes" />
       </KpiRow>
 
@@ -43,7 +43,7 @@ export async function AiTab({ query, month }: TabProps) {
             <TableHeader>
               <TableRow>
                 <TableHead>Comercio</TableHead>
-                <TableHead className="text-right">Lecturas</TableHead>
+                <TableHead className="text-right">Usos</TableHead>
                 <TableHead className="text-right">Con error</TableHead>
                 <TableHead className="text-right max-md:hidden">Tokens de entrada</TableHead>
                 <TableHead className="text-right max-md:hidden">Tokens de salida</TableHead>
@@ -68,7 +68,7 @@ export async function AiTab({ query, month }: TabProps) {
 
       <Section
         title="Cuánto puede usar cada comercio"
-        description="Lecturas por comercio y por día. «Leer con más detalle» usa 3. Con 0, el botón no aparece en el panel del comercio."
+        description="Por comercio y por día. «Leer con más detalle» usa 3 lecturas; con 0, el botón no aparece en el panel del comercio. Con 0 imágenes de publicidad, las aprobás todas vos."
       >
         <AiSettingsForm settings={settings} />
       </Section>

@@ -16,6 +16,8 @@ primary_region = "gru"
   TRUST_PROXY_HOPS = "1"
   DB_POOL_MAX = "5"
   API_PUBLIC_URL = "https://pedilo.fly.dev"
+  # A dónde vuelve el comercio después de pagar en Mercado Pago.
+  MERCHANT_PANEL_URL = "https://comercios-voyya.vercel.app"
 
 [http_service]
   internal_port = 4000

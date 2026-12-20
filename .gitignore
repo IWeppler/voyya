@@ -51,7 +51,8 @@ web-build/
 *.mobileprovision
 android/
 ios/
-**/google-services.json
+# Credenciales de Firebase: también las copias descargadas («google-services (1).json»).
+**/google-services*.json
 **/firebase-service-account*.json
 **/*firebase-adminsdk*.json
 

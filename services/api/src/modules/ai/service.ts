@@ -10,20 +10,21 @@ import { type AiFeature, aiSettings, aiUsage } from "./schema";
 
 export interface AiSettingsDto {
   menuReadsPerDay: number;
+  adReviewsPerDay: number;
   updatedAt: string | null;
 }
 
-const DEFAULT_SETTINGS = { menuReadsPerDay: 10 } as const;
+const DEFAULT_SETTINGS = { menuReadsPerDay: 10, adReviewsPerDay: 20 } as const;
 
 export async function getAiSettings(db: DbOrTx): Promise<AiSettingsDto> {
   const [row] = await db.select().from(aiSettings).where(eq(aiSettings.id, 1));
-  return row ? { menuReadsPerDay: row.menuReadsPerDay, updatedAt: row.updatedAt.toISOString() } : { ...DEFAULT_SETTINGS, updatedAt: null };
+  return row ? { menuReadsPerDay: row.menuReadsPerDay, adReviewsPerDay: row.adReviewsPerDay, updatedAt: row.updatedAt.toISOString() } : { ...DEFAULT_SETTINGS, updatedAt: null };
 }
 
-export async function updateAiSettings(db: Db, input: { menuReadsPerDay: number }, actor: Actor): Promise<AiSettingsDto> {
+export async function updateAiSettings(db: Db, input: { menuReadsPerDay: number; adReviewsPerDay?: number | undefined }, actor: Actor): Promise<AiSettingsDto> {
   return db.transaction(async (tx) => {
     const before = await getAiSettings(tx);
-    const values = { ...input, updatedBy: actor.userId, updatedAt: new Date() };
+    const values = { menuReadsPerDay: input.menuReadsPerDay, adReviewsPerDay: input.adReviewsPerDay ?? before.adReviewsPerDay, updatedBy: actor.userId, updatedAt: new Date() };
     await tx.insert(aiSettings).values({ id: 1, ...values }).onConflictDoUpdate({ target: aiSettings.id, set: values });
     await recordAudit(tx, actor, { action: "ai_settings.update", entityType: "ai_settings", entityId: "global", before, after: input });
     return getAiSettings(tx);
@@ -51,7 +52,7 @@ export async function aiUnitsLeft(db: DbOrTx, merchantId: string, feature: AiFea
  */
 export async function reserveAiUsage(
   tx: Tx,
-  input: { merchantId: string; feature: AiFeature; units: number; perDay: number; timeZone: string; actorUserId: string },
+  input: { merchantId: string; feature: AiFeature; units: number; perDay: number; timeZone: string; actorUserId: string | null },
 ): Promise<{ id: string; left: number }> {
   const left = await aiUnitsLeft(tx, input.merchantId, input.feature, input.perDay, input.timeZone);
   if (left < input.units) {

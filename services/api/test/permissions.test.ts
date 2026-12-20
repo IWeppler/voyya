@@ -41,6 +41,7 @@ const things = (n: number) => ({
   ratingId: uuid("9", n),
   // Ya no quedan letras sueltas: dos alternadas.
   campaignId: `abababab-0000-4000-8000-${String(n).padStart(12, "0")}`,
+  featuredId: `acacacac-0000-4000-8000-${String(n).padStart(12, "0")}`,
   /** Las rutas de administración nombran `id` a comercios, ciudades y rubros. */
   id: uuid("a", n),
 });
@@ -132,8 +133,6 @@ async function sweep(list: typeof routes, ids: Record<string, string>, token: st
   return wrong;
 }
 
-/** Las medidas y la tarifa de un banner son iguales para todos: no es información de un comercio. */
-const sameForAll = { "GET /v1/merchants/{merchantId}/banners/specs": [200] };
 /** Quitar de mi equipo a quien no está no cambia nada: responde mi equipo. */
 const noop = { "DELETE /v1/merchants/{merchantId}/couriers/{courierId}": [200] };
 /** Las ofertas son de toda la ciudad: rechazar una solo la esconde para uno, y tomar una ya tomada da conflicto. */
@@ -201,6 +200,7 @@ beforeAll(async () => {
     await run(`insert into claims(id,order_id,merchant_id,order_code,reason,description,status,merchant_due_at) values('${t.claimId}','${t.orderId}','${t.merchantId}','P','QUALITY','Frío','OPEN',now())`);
     await run(`insert into promotions(id,merchant_id,kind,title,discount_type,value) values('${t.promotionId}','${t.merchantId}','OFFER','Promo','PERCENT',10)`);
     await run(`insert into ad_banners(id,merchant_id,city_id,title,starts_at,ends_at) values('${t.bannerId}','${t.merchantId}','${uuid("0", 1)}','Banner',now(),now()+interval '5 days')`);
+    await run(`insert into featured_placements(id,merchant_id,city_id,starts_at,ends_at,price_minor) values('${t.featuredId}','${t.merchantId}','${uuid("0", 1)}',now(),now()+interval '5 days',100)`);
     await run(`insert into campaigns(id,city_id,name,title,starts_at,ends_at) values('${t.campaignId}','${uuid("0", 1)}','Camp','Camp',now(),now()+interval '5 days')`);
     await run(`insert into settlements(id,merchant_id,period_start,period_end,total_minor,entry_count,due_at) values('${t.settlementId}','${t.merchantId}',date_trunc('week',now())-interval '7 days',date_trunc('week',now()),100,1,now()+interval '10 days')`);
   }
@@ -219,7 +219,7 @@ describe("permisos de todas las rutas del contrato", () => {
   });
 
   it("el dueño de otro comercio, un cliente o un repartidor no entran al comercio", async () => {
-    for (const who of ["ownerB", "customerA", "courierA"] as const) expect({ who, wrong: await sweep(merchantRoutes, A, tokens[who], [403, 404], { ...unconfigured, ...sameForAll }) }).toEqual({ who, wrong: [] });
+    for (const who of ["ownerB", "customerA", "courierA"] as const) expect({ who, wrong: await sweep(merchantRoutes, A, tokens[who], [403, 404]) }).toEqual({ who, wrong: [] });
   });
 
   it("desde mi comercio no toco lo de otro (sus ids en la dirección)", async () => {

@@ -9,6 +9,7 @@ import { couriersReport } from "./couriers";
 import { customersReport, operationsReport } from "./insights";
 import { adminLiveBoard } from "./live";
 import { merchantMarketingReport, merchantProductsReport, merchantSalesReport } from "./merchant";
+import { adminPending, adminToday } from "./overview";
 import { addDays, daysBetween, localToday, salesReport } from "./sales";
 import { merchantEarnings } from "./service";
 import { trustReport } from "./trust";
@@ -48,6 +49,12 @@ const liveBoardSchema = z.object({
   webhookErrors: z.array(
     z.object({ id: z.uuid(), topic: z.string(), dataId: z.string(), error: z.string().nullable(), createdAt: z.string() }),
   ),
+});
+
+const dayTotalsSchema = z.object({
+  orders: z.number().int().describe("Pedidos completados"),
+  salesMinor: z.number().int().describe("Productos vendidos, sin envío ni tarifa de servicio"),
+  incomeMinor: z.number().int().describe("Para Voyya: tarifa de servicio, cuotas y publicidad"),
 });
 
 const totalsSchema = z.object({
@@ -480,6 +487,48 @@ export const reportRoutes: FastifyPluginAsyncZod<{ db: Db; timeZone: string }> =
       },
     },
     () => adminLiveBoard(db),
+  );
+
+  app.get(
+    "/admin/pending",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["reports"],
+        summary: "Lo que espera una decisión del admin",
+        description: "Cuánto hay de cada cosa, para el inicio y el aviso del menú. No cuenta lo que todavía está mirando la IA (ADR 0105).",
+        security: [{ bearerAuth: [] }],
+        response: {
+          200: z.object({
+            unseenOrders: z.number().int(),
+            blockedRefunds: z.number().int(),
+            webhookErrors: z.number().int(),
+            claims: z.number().int(),
+            ads: z.number().int(),
+            merchants: z.number().int(),
+            couriers: z.number().int(),
+            total: z.number().int(),
+          }),
+          ...errorResponses,
+        },
+      },
+    },
+    () => adminPending(db),
+  );
+
+  app.get(
+    "/admin/today",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["reports"],
+        summary: "Cómo viene el día",
+        description: "Hoy contra el mismo día de la semana pasada hasta la misma hora (ADR 0105).",
+        security: [{ bearerAuth: [] }],
+        response: { 200: z.object({ date: z.string(), today: dayTotalsSchema, lastWeek: dayTotalsSchema }), ...errorResponses },
+      },
+    },
+    () => adminToday(db, timeZone),
   );
 
   /** Período del reporte: sin fechas, los últimos 30 días hasta hoy. */

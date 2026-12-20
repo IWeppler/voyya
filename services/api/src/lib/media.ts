@@ -108,6 +108,12 @@ export const media = {
   read: (path: string) => storage.read?.(path) ?? Promise.resolve(null),
   canServe: () => Boolean(storage.read),
 };
+/** El archivo guardado: del disco o, en Supabase, de su URL pública. Null si no está. */
+export async function mediaBytes(path: string): Promise<Buffer | null> {
+  if (storage.read) return storage.read(path);
+  const res = await fetch(storage.url(path), { signal: AbortSignal.timeout(15_000) });
+  return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+}
 /** URL pública de una foto guardada (o null). */
 export const mediaUrl = (path: string | null | undefined): string | null => (path ? storage.url(path) : null);
 

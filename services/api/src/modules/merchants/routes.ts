@@ -8,7 +8,7 @@ import { readUpload, uploadDescription } from "../../lib/uploads";
 import { idParamsSchema, nameSchema, nonEmptyPatch } from "../../lib/schemas";
 import { listPublicCategories } from "../catalog/service";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
-import { listCityDishes, listCityOrderableProducts, merchantIdsSellingCategory, merchantPriceLevels } from "../menu/service";
+import { listCityDishes, listCityOrderableProducts, listCityProductIndex, merchantIdsSellingCategory, merchantPriceLevels } from "../menu/service";
 import { POPULAR_PRODUCTS, popularCityProductCounts } from "../orders/service";
 import { publicOfferSchema } from "../promotions/routes";
 import { featuredMerchantIdsInCity } from "../ads/featured";
@@ -737,6 +737,22 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       return listCityDishes(db, merchants.filter((m) => m.food && m.openNow), request.query.limit);
     },
   );
+
+  app.get("/public/cities/:citySlug/product-index", {
+    config: { cacheSeconds: 60 },
+    schema: {
+      tags: ["merchants"], summary: "Productos de la ciudad para la búsqueda del inicio",
+      description: "Productos públicos y disponibles de los comercios aprobados con sucursal en la ciudad, de cualquier rubro, con o sin foto. Los de comercios abiertos primero; hasta 1.500. La app los filtra por nombre. 404 si la ciudad no existe.",
+      params: z.object({ citySlug: z.string().min(1).max(100) }),
+      response: { 200: z.array(z.object({ productId: z.uuid(), name: z.string(), imageUrl: z.string().nullable(),
+        fromPriceMinor: z.number().int(),
+        merchant: z.object({ slug: z.string(), name: z.string(), openNow: z.boolean() }) })), 404: errorResponses[404] },
+    },
+  }, async (request) => {
+    const merchants = await listApprovedMerchantsInCity(db, request.params.citySlug);
+    if (!merchants) throw notFound("Ciudad");
+    return listCityProductIndex(db, merchants);
+  });
 
   app.get("/public/cities/:citySlug/popular-products", {
     config: { cacheSeconds: 30 },

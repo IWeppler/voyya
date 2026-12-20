@@ -16,7 +16,7 @@ export const MERCHANT_ALERT_TOPICS: ReadonlyArray<{ topic: MerchantAlertTopic; l
   { topic: "CHAT", label: "Mensajes", hint: "Cuando te escribe un cliente o un repartidor." },
   { topic: "DELIVERY", label: "Problemas con el reparto", hint: "Si un repartidor deja un envío o no pudo entregarlo." },
   { topic: "CLAIMS", label: "Reclamos", hint: "Reclamos nuevos y sus novedades." },
-  { topic: "ACCOUNT", label: "Tu cuenta", hint: "Si el comercio se pausa por un pago pendiente." },
+  { topic: "ACCOUNT", label: "Tu cuenta", hint: "Si se pausa por un pago pendiente y las novedades de tu publicidad." },
 ];
 
 const TOPIC_OF_KIND: Record<string, MerchantAlertTopic> = {
@@ -27,6 +27,7 @@ const TOPIC_OF_KIND: Record<string, MerchantAlertTopic> = {
   CLAIM_OPENED: "CLAIMS",
   CLAIM_UPDATE: "CLAIMS",
   BILLING_PAUSED: "ACCOUNT",
+  AD_UPDATE: "ACCOUNT",
 };
 
 /** Tema de un aviso al comercio; null = no se puede apagar (p. ej. la prueba). */

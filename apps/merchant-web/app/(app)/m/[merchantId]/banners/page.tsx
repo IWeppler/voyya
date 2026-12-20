@@ -1,4 +1,4 @@
-import { formatARS } from "@pedilo/domain";
+import { adDurationLabel, formatARS } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -11,17 +11,20 @@ import { Card, CardContent } from "@/components/ui/card";
 import { merchantCall } from "@/lib/api";
 
 import { BannerButtons } from "./banner-buttons";
+import { PayButton } from "./pay-button";
 
 type Props = PageProps<"/m/[merchantId]/banners">;
 
 const PHASE: Record<string, { label: string; tone: "default" | "secondary" | "outline" | "destructive" }> = {
   DRAFT: { label: "Borrador", tone: "outline" },
   IN_REVIEW: { label: "En revisión", tone: "secondary" },
-  REJECTED: { label: "Rechazado", tone: "destructive" },
+  AWAITING_PAYMENT: { label: "Falta pagar", tone: "default" },
+  REJECTED: { label: "Necesita un cambio", tone: "destructive" },
   SCHEDULED: { label: "Programado", tone: "secondary" },
   LIVE: { label: "Activo", tone: "default" },
   PAUSED: { label: "Pausado", tone: "outline" },
   ENDED: { label: "Terminado", tone: "outline" },
+  CANCELLED: { label: "Dado de baja", tone: "outline" },
 };
 
 // Todo dentro de <Suspense>: con Cache Components, leer `params` afuera rompe el build.
@@ -39,38 +42,67 @@ async function Content({ params }: Pick<Props, "params">) {
     <>
       <PageHeader
         title="Publicidad"
-        description="Banners en la pantalla principal de la app, con la etiqueta «Publicidad». Los revisa el equipo de Voyya antes de publicarlos."
+        description="Mostrá tu comercio, un producto o una oferta en el inicio de la app, o aparecé entre los primeros de la lista."
         actions={
           <Link href={`/m/${merchantId}/banners/new`} className={buttonVariants()}>
-            Nuevo banner
+            Crear publicidad
           </Link>
         }
       />
       <Suspense fallback={<TableSkeleton rows={3} />}>
-        <Banners merchantId={merchantId} />
+        <Ads merchantId={merchantId} />
       </Suspense>
     </>
   );
 }
 
-async function Banners({ merchantId }: { merchantId: string }) {
-  const banners = await merchantCall((api) => api.GET("/v1/merchants/{merchantId}/banners", { params: { path: { merchantId } } }), {
-    notFoundOn404: true,
-  });
-  if (banners.length === 0) {
+async function Ads({ merchantId }: { merchantId: string }) {
+  const [banners, featured] = await Promise.all([
+    merchantCall((api) => api.GET("/v1/merchants/{merchantId}/banners", { params: { path: { merchantId } } }), { notFoundOn404: true }),
+    merchantCall((api) => api.GET("/v1/merchants/{merchantId}/featured", { params: { path: { merchantId } } })),
+  ]);
+  if (banners.length === 0 && featured.length === 0) {
     return (
       <Card>
         <CardContent className="py-8 text-center text-sm text-muted-foreground">
-          Todavía no tenés banners. Subí una foto de tu comercio o tus productos y te mostramos cómo queda.
+          Todavía no hiciste publicidad. Elegí qué querés promocionar y te mostramos cómo queda y cuánto sale.
         </CardContent>
       </Card>
     );
   }
   return (
     <div className="grid gap-4">
+      {featured.map((f) => {
+        const phase = PHASE[f.phase]!;
+        return (
+          <Card key={f.id}>
+            <CardContent className="grid gap-1.5 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">Destacado en la lista</span>
+                <Badge variant={phase.tone}>{phase.label}</Badge>
+              </div>
+              <p className="text-muted-foreground">
+                {adDurationLabel(f.hours)} · {formatARS(f.priceMinor)}
+                {f.phase !== "AWAITING_PAYMENT" && ` · ${formatDateTime(f.startsAt)} → ${formatDateTime(f.endsAt)}`}
+              </p>
+              {f.phase !== "AWAITING_PAYMENT" && f.phase !== "SCHEDULED" && (
+                <p className="text-muted-foreground">
+                  {f.impressions} vistas · {f.clicks} toques
+                  {f.impressions > 0 && ` (${((f.clicks / f.impressions) * 100).toFixed(1)}%)`}
+                </p>
+              )}
+              {f.phase === "AWAITING_PAYMENT" && (
+                <div className="mt-1">
+                  <PayButton size="sm" featured merchantId={merchantId} id={f.id} label={`Pagar ${formatARS(f.priceMinor)}`} />
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        );
+      })}
       {banners.map((b) => {
         const phase = PHASE[b.phase]!;
-        const editable = b.status === "DRAFT" || b.status === "REJECTED";
+        const editable = b.status === "DRAFT" || b.status === "REJECTED" || b.status === "AWAITING_PAYMENT";
         return (
           <Card key={b.id}>
             <CardContent className="flex flex-col gap-4 sm:flex-row">
@@ -84,7 +116,9 @@ async function Banners({ merchantId }: { merchantId: string }) {
                   <Badge variant={phase.tone}>{phase.label}</Badge>
                 </div>
                 <p className="text-muted-foreground">
-                  {formatDateTime(b.startsAt)} → {formatDateTime(b.endsAt)} · {b.days} {b.days === 1 ? "día" : "días"} · {formatARS(b.priceMinor)}
+                  Banner · {adDurationLabel(b.hours)} · {formatARS(b.priceMinor)}
+                  {/* Antes de salir las fechas todavía se pueden correr: mostrarlas confunde. */}
+                  {b.status === "APPROVED" && ` · ${formatDateTime(b.startsAt)} → ${formatDateTime(b.endsAt)}`}
                 </p>
                 {b.status === "APPROVED" && (
                   <p className="text-muted-foreground">
@@ -94,6 +128,14 @@ async function Banners({ merchantId }: { merchantId: string }) {
                 )}
                 {b.status === "REJECTED" && b.rejectionReason && <p className="text-destructive">Motivo: {b.rejectionReason}</p>}
                 <div className="mt-1 flex flex-wrap items-center gap-2">
+                  {b.phase === "AWAITING_PAYMENT" && (
+                    <PayButton size="sm" merchantId={merchantId} id={b.id} label={`Pagar ${formatARS(b.dueMinor)}`} />
+                  )}
+                  {b.phase === "IN_REVIEW" && (
+                    <Link href={`/m/${merchantId}/banners/${b.id}/status`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                      Ver cómo va
+                    </Link>
+                  )}
                   {editable && (
                     <Link href={`/m/${merchantId}/banners/${b.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
                       Editar

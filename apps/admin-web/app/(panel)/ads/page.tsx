@@ -1,4 +1,4 @@
-import { formatARS, PROMO_IMAGE } from "@pedilo/domain";
+import { adDurationLabel, formatARS } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -10,17 +10,23 @@ import { Card, CardContent } from "@/components/ui/card";
 import { adminCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
+import { AiOpinion, BannerPreview, PromoPreview } from "./ad-preview";
 import { FeaturedCancel } from "./featured-cancel";
 import { FeaturedForm } from "./featured-form";
 import { ReviewButtons } from "./review-buttons";
 import { AdSettingsForm } from "./settings-form";
 
-const TABS = ["IN_REVIEW", "APPROVED", "REJECTED"] as const;
+const IMAGE_TABS = ["IN_REVIEW", "APPROVED", "REJECTED"] as const;
+type ImageTab = (typeof IMAGE_TABS)[number];
+const TABS = ["IN_REVIEW", "AWAITING_PAYMENT", "APPROVED", "REJECTED"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { IN_REVIEW: "Por revisar", APPROVED: "Aprobados", REJECTED: "Rechazados" };
+const TAB_LABEL: Record<Tab, string> = { IN_REVIEW: "Por revisar", AWAITING_PAYMENT: "Esperan el pago", APPROVED: "Publicados", REJECTED: "Rechazados" };
+
+const AD_TARGET_LABEL = { MERCHANT: "Promociona el comercio", PRODUCT: "Promociona un producto", OFFER: "Promociona una oferta" } as const;
 
 const PHASE_LABEL: Record<string, string> = {
   IN_REVIEW: "En revisión",
+  AWAITING_PAYMENT: "Espera el pago",
   REJECTED: "Rechazado",
   SCHEDULED: "Programado",
   LIVE: "Activo",
@@ -34,6 +40,7 @@ const ACTION_LABEL: Record<string, string> = {
   SUBMITTED: "Enviado a revisión",
   APPROVED: "Aprobado",
   REJECTED: "Rechazado",
+  PAID: "Pagado",
   PAUSED: "Pausado",
   RESUMED: "Reanudado",
 };
@@ -43,14 +50,14 @@ export default function AdsPage({ searchParams }: PageProps<"/ads">) {
     <>
       <PageHeader
         title="Publicidad"
-        description="Banners de los comercios y destacados en la lista. Aprobar un banner o cargar un destacado lo publica entre sus fechas y carga el cobro en la liquidación."
+        description="La IA revisa cada imagen: si está bien sigue sola, y si tiene dudas la decidís vos acá o en el inicio. El comercio paga el banner con Mercado Pago y se publica."
       />
       <Card>
         <CardContent className="grid gap-3">
           <div>
-            <h2 className="font-medium">Tarifa y cupo</h2>
+            <h2 className="font-medium">Qué vendés y a cuánto</h2>
             <p className="text-sm text-muted-foreground">
-              El precio es días × precio por día. El de un banner se fija al enviarlo a revisión y se cobra al aprobarlo; el de un destacado, al cargarlo.
+              Los paquetes que ve el comercio al crear una publicidad. Los paga con Mercado Pago antes de salir.
             </p>
           </div>
           <Suspense fallback={<TableSkeleton rows={1} />}>
@@ -63,7 +70,8 @@ export default function AdsPage({ searchParams }: PageProps<"/ads">) {
           <div>
             <h2 className="font-medium">Destacados en la lista de comercios</h2>
             <p className="text-sm text-muted-foreground">
-              El comercio va en los primeros lugares de la lista de su ciudad, con la etiqueta «Publicidad». Solo se muestra mientras está abierto.
+              El comercio va en los primeros lugares de la lista de su ciudad, con la etiqueta «Publicidad», mientras está abierto. Lo compra desde su panel, o lo
+              cargás vos acá y se suma a su liquidación.
             </p>
           </div>
           <Suspense fallback={<TableSkeleton rows={2} />}>
@@ -109,7 +117,7 @@ async function FeaturedSection() {
       <FeaturedForm
         merchants={merchants.map((m) => ({ id: m.id, name: m.displayName })).sort((a, b) => a.name.localeCompare(b.name, "es"))}
         cities={cities.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name }))}
-        dailyMinor={settings.featuredDailyMinor}
+        packages={settings.packages.filter((p) => p.placement === "FEATURED")}
       />
       {featured.length > 0 && (
         <ul className="divide-y rounded-lg border text-sm">
@@ -121,9 +129,12 @@ async function FeaturedSection() {
                   <Badge variant={f.phase === "LIVE" ? "secondary" : "outline"}>{FEATURED_PHASE[f.phase] ?? f.phase}</Badge>
                 </div>
                 <span className="text-muted-foreground">
-                  {cityName.get(f.cityId) ?? "—"} · {formatDateTime(f.startsAt)} → {formatDateTime(f.endsAt)} · {f.days} {f.days === 1 ? "día" : "días"} ·{" "}
+                  {cityName.get(f.cityId) ?? "—"} · {formatDateTime(f.startsAt)} → {formatDateTime(f.endsAt)} · {adDurationLabel(f.hours)} ·{" "}
                   {formatARS(f.priceMinor)}
                 </span>
+                {f.phase !== "AWAITING_PAYMENT" && f.phase !== "SCHEDULED" && (
+                  <span className="text-muted-foreground">{f.impressions} vistas · {f.clicks} toques</span>
+                )}
               </div>
               {(f.phase === "LIVE" || f.phase === "SCHEDULED") && <FeaturedCancel id={f.id} />}
             </li>
@@ -136,14 +147,13 @@ async function FeaturedSection() {
 
 async function PromoImagesSection({ searchParams }: { searchParams: PageProps<"/ads">["searchParams"] }) {
   const raw = (await searchParams).images;
-  const status: Tab = TABS.includes(raw as Tab) ? (raw as Tab) : "IN_REVIEW";
+  const status: ImageTab = IMAGE_TABS.includes(raw as ImageTab) ? (raw as ImageTab) : "IN_REVIEW";
   const images = await adminCall((api) => api.GET("/v1/admin/promotion-images", { params: { query: { status } } }));
-  const zone = `${PROMO_IMAGE.textZone * 100}%`;
 
   return (
     <div className="grid gap-4">
       <nav className="flex flex-wrap gap-1 rounded-lg bg-muted p-1 sm:w-fit" aria-label="Estado de las imágenes">
-        {TABS.map((tab) => (
+        {IMAGE_TABS.map((tab) => (
           <Link
             key={tab}
             href={`/ads?images=${tab}`}
@@ -164,16 +174,7 @@ async function PromoImagesSection({ searchParams }: { searchParams: PageProps<"/
       {images.map((p) => (
         <Card key={p.promotionId}>
           <CardContent className="grid gap-4 lg:grid-cols-[22rem_1fr]">
-            {/* Como en la app: la imagen 2:1 y el descuento en la franja de abajo, marcada. */}
-            <div className="relative aspect-[2/1] w-full overflow-hidden rounded-xl border bg-muted">
-              {/* eslint-disable-next-line @next/next/no-img-element -- imagen de la API */}
-              <img src={p.imageUrl} alt={`Imagen de la oferta «${p.title}»`} className="size-full object-cover" />
-              <div className="absolute inset-x-0 bottom-0 flex flex-col justify-end bg-gradient-to-b from-black/0 via-black/55 to-black/80 px-4 pb-3" style={{ height: `calc(${zone} + 1.5rem)` }}>
-                <p className="truncate text-2xl leading-tight font-extrabold tracking-tight text-white">{p.label}</p>
-                <p className="truncate text-[13px] font-semibold text-white/90">{p.merchant.name}</p>
-              </div>
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 border-t-2 border-dashed border-white/80" style={{ height: zone }} />
-            </div>
+            <PromoPreview imageUrl={p.imageUrl} title={p.title} label={p.label} merchantName={p.merchant.name} />
             <div className="grid content-start gap-1.5 text-sm">
               <Link href={`/merchants/${p.merchant.id}`} className="font-medium underline-offset-2 hover:underline">
                 {p.merchant.name}
@@ -183,9 +184,10 @@ async function PromoImagesSection({ searchParams }: { searchParams: PageProps<"/
               </p>
               <p className="text-muted-foreground">Enviada el {formatDateTime(p.submittedAt)}</p>
               {p.rejectionReason && <p className="text-destructive">Motivo: {p.rejectionReason}</p>}
-              {p.status === "IN_REVIEW" && (
+              <AiOpinion review={p.review} />
+              {p.status !== "REJECTED" && (
                 <div className="mt-2">
-                  <ReviewButtons bannerId={p.promotionId} kind="promo" />
+                  <ReviewButtons key={p.status} id={p.promotionId} kind="promo" issues={p.review?.issues ?? []} live={p.status === "APPROVED"} />
                 </div>
               )}
             </div>
@@ -228,22 +230,17 @@ async function AdsSection({ searchParams }: { searchParams: PageProps<"/ads">["s
       {banners.map((b) => (
         <Card key={b.id}>
           <CardContent className="grid gap-4 lg:grid-cols-[22rem_1fr]">
-            {/* Vista previa como en la app: 2:1 con la etiqueta «Publicidad». */}
-            <div className="relative aspect-[2/1] w-full overflow-hidden rounded-xl border bg-muted">
-              {/* eslint-disable-next-line @next/next/no-img-element -- imagen de la API */}
-              {b.imageUrl && <img src={b.imageUrl} alt={b.title} className="size-full object-cover" />}
-              <span className="absolute top-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">Publicidad</span>
-            </div>
+            <BannerPreview imageUrl={b.imageUrl} title={b.title} />
             <div className="grid content-start gap-1.5 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{b.merchantName}</span>
                 <Badge variant="outline">{PHASE_LABEL[b.phase] ?? b.phase}</Badge>
               </div>
               <p>
-                «{b.title}» · Home de {cityName.get(b.cityId) ?? "—"}
+                {AD_TARGET_LABEL[b.target]}: {b.title} · Inicio de {cityName.get(b.cityId) ?? "—"}
               </p>
               <p className="text-muted-foreground">
-                {formatDateTime(b.startsAt)} → {formatDateTime(b.endsAt)} · {b.days} {b.days === 1 ? "día" : "días"} · {formatARS(b.priceMinor)}
+                {formatDateTime(b.startsAt)} → {formatDateTime(b.endsAt)} · {adDurationLabel(b.hours)} · {formatARS(b.priceMinor)}
               </p>
               {b.status === "APPROVED" && (
                 <p className="text-muted-foreground">
@@ -262,9 +259,10 @@ async function AdsSection({ searchParams }: { searchParams: PageProps<"/ads">["s
                   ))}
                 </ul>
               </details>
-              {b.status === "IN_REVIEW" && (
+              <AiOpinion review={b.review} />
+              {(b.status === "IN_REVIEW" || b.status === "AWAITING_PAYMENT" || (b.status === "APPROVED" && b.phase !== "ENDED")) && (
                 <div className="mt-2">
-                  <ReviewButtons bannerId={b.id} />
+                  <ReviewButtons key={b.status} id={b.id} kind="banner" issues={b.review?.issues ?? []} live={b.status !== "IN_REVIEW"} />
                 </div>
               )}
             </div>

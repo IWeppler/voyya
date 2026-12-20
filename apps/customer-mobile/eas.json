@@ -12,7 +12,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://pedilo-merchant.vercel.app/privacidad"
+        "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://comercios-voyya.vercel.app/privacidad"
       }
     },
     "production": {
@@ -22,7 +22,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://pedilo-merchant.vercel.app/privacidad"
+        "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://comercios-voyya.vercel.app/privacidad"
       }
     }
   },

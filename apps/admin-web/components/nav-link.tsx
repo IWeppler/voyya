@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BadgePercent, Ban, Bike, ChartColumn, Flag, Megaphone, MessageSquare, MessageSquareWarning, Receipt, Settings, Store, Users, type LucideIcon } from "lucide-react";
+import { Activity, BadgePercent, Ban, Bike, ChartColumn, Flag, House, Image as ImageIcon, Megaphone, MessageSquare, MessageSquareWarning, Receipt, Settings, Store, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -8,6 +8,7 @@ import { isInSection, SETTINGS_SECTIONS } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
 const NAV_GROUPS: { label: string | null; items: { href: string; label: string; icon: LucideIcon; sections?: string[] }[] }[] = [
+  { label: null, items: [{ href: "/", label: "Inicio", icon: House }] },
   {
     label: "Decidir",
     items: [
@@ -28,6 +29,7 @@ const NAV_GROUPS: { label: string | null; items: { href: string; label: string; 
   {
     label: "Marketing",
     items: [
+      { href: "/ads", label: "Publicidad", icon: ImageIcon },
       { href: "/campaigns", label: "Campañas", icon: Megaphone },
       { href: "/promotions", label: "Promos de Voyya", icon: BadgePercent },
     ],
@@ -76,7 +78,7 @@ function NavList({ isActive }: { isActive: (href: string) => boolean }) {
   return (
     <nav aria-label="Secciones" className="grid gap-4">
       {NAV_GROUPS.map((group) => (
-        <div key={group.label ?? "more"} role="group" aria-label={group.label ?? "Más"} className="grid gap-0.5">
+        <div key={group.label ?? group.items[0]!.href} role="group" aria-label={group.label ?? group.items[0]!.label} className="grid gap-0.5">
           {group.label && (
             <p aria-hidden className="px-3 pb-1 text-xs text-muted-foreground md:group-data-[collapsed=true]/sidebar:hidden">
               {group.label}

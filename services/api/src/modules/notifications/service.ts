@@ -200,6 +200,18 @@ export async function enqueueNotification(
   }
 }
 
+/** Aviso sobre la publicidad de un comercio (ADR 0105), para el admin o para el comercio. En la transacción del hecho. */
+export async function enqueueAdNotification(
+  tx: DbOrTx,
+  n: { kind: "AD_REVIEW" | "AD_PUBLISHED" | "AD_UPDATE"; merchantId: string; payload: PushPayload },
+): Promise<void> {
+  const audience = n.kind === NotificationKind.AD_UPDATE ? NotificationAudience.MERCHANT : NotificationAudience.ADMIN;
+  // El mismo hecho puede avisar a los dos: cada uno reemplaza solo los suyos.
+  const payload = audience === NotificationAudience.ADMIN ? { ...n.payload, tag: `admin-${n.payload.tag}` } : n.payload;
+  await skipPendingNotifications(tx, payload.tag, "Hay un aviso más nuevo");
+  await tx.insert(notificationOutbox).values({ ...n, payload, audience });
+}
+
 /**
  * Aviso a los navegadores del comercio sobre un envío, que puede no tener pedido (ADR 0067).
  * Reemplaza al aviso pendiente con el mismo tag. El tablero ya se refresca con el cambio del reparto.

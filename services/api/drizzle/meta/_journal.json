@@ -568,6 +568,27 @@
       "when": 1797629395292,
       "tag": "0080_campanas",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1797680891302,
+      "tag": "0081_publicidad_agil",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797697913326,
+      "tag": "0082_paquetes_de_publicidad",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1797785840045,
+      "tag": "0083_medicion_de_destacados",
+      "breakpoints": true
     }
   ]
 }

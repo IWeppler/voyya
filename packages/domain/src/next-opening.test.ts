@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nextOpening } from "./schedule";
+import { nextOpening, openUntil } from "./schedule";
 
 const TZ = "America/Argentina/Buenos_Aires";
 // Lunes a sábado 11:00–14:00 y 20:00–00:30 (cruza la medianoche). Domingo cerrado.
@@ -31,5 +31,26 @@ describe("nextOpening (ADR 0029)", () => {
     const vacaciones = [{ startsOn: "2026-11-30", endsOn: "2026-12-20", reason: "Vacaciones" }];
     expect(nextOpening(ranges, vacaciones, TZ, at("2026-11-30T08:00:00"))).toBeNull();
     expect(nextOpening([], [], TZ, at("2026-11-30T08:00:00"))).toBeNull();
+  });
+});
+
+describe("openUntil", () => {
+  const tz = "America/Argentina/Buenos_Aires";
+  // 2026-01-07 es miércoles; las 15:00 de Buenos Aires son las 18:00 UTC.
+  const atTime = (hhmm: string) => new Date(`2026-01-07T${hhmm}:00-03:00`);
+  const daily = (opensAt: number, closesAt: number) => Array.from({ length: 7 }, (_, weekday) => ({ weekday, opensAt, closesAt }));
+
+  it("devuelve la hora en que cierra el tramo de ahora, con 24:00 como 00:00", () => {
+    expect(openUntil(daily(660, 1440), tz, atTime("15:00"))).toBe("00:00");
+    expect(openUntil(daily(660, 900), tz, atTime("12:30"))).toBe("15:00");
+  });
+  it("une tramos que se tocan y los que cruzan la medianoche", () => {
+    expect(openUntil([...daily(660, 900), ...daily(900, 1440)], tz, atTime("12:00"))).toBe("00:00");
+    expect(openUntil(daily(1200, 60), tz, atTime("22:00"))).toBe("01:00");
+    expect(openUntil(daily(1200, 60), tz, atTime("00:30"))).toBe("01:00");
+  });
+  it("no devuelve nada si está cerrado o si abre las 24 horas toda la semana", () => {
+    expect(openUntil(daily(660, 900), tz, atTime("16:00"))).toBeNull();
+    expect(openUntil(daily(0, 1440), tz, atTime("10:00"))).toBeNull();
   });
 });

@@ -162,3 +162,27 @@ describe("Lo más pedido por ciudad", () => {
     finally { await ctx.db.update(cities).set({ active: true }).where(eq(cities.id, otherCityId)); }
   });
 });
+
+describe("Catálogo de la ciudad para buscar", () => {
+  type Indexed = { productId: string; name: string; imageUrl: string | null; fromPriceMinor: number; merchant: { slug: string; openNow: boolean } };
+  const index = async (slug: string) => {
+    const response = await request("GET", `/v1/public/cities/${slug}/product-index`);
+    expect(response.statusCode).toBe(200);
+    return response.json() as Indexed[];
+  };
+  it("lists orderable products with or without photo, from every approved merchant in the city", async () => {
+    const list = await index("tostado");
+    expect(list.find((p) => p.productId === burgerId)).toMatchObject({ imageUrl: null, fromPriceMinor: 150000, merchant: { openNow: true } });
+    expect(list.find((p) => p.productId === variantId)).toMatchObject({ fromPriceMinor: 250000 });
+    expect(new Set(list.map((p) => p.productId)).size).toBe(list.length);
+  });
+  it("leaves out hidden, unavailable and unpublished products", async () => {
+    const names = (await index("tostado")).map((p) => p.name);
+    expect(names.some((name) => /^(Producto oculto|Todas las variantes|Popular pero no publicado)/.test(name))).toBe(false);
+  });
+  it("does not mix cities and answers 404 for an unknown one", async () => {
+    expect((await index("galvez")).map((p) => p.merchant.slug)).toEqual(expect.arrayContaining([expect.any(String)]));
+    expect((await index("galvez")).some((p) => p.productId === burgerId)).toBe(false);
+    expect((await request("GET", "/v1/public/cities/no-existe/product-index")).statusCode).toBe(404);
+  });
+});

@@ -45,3 +45,20 @@ function encode(bitmap: ImageBitmap, scale: number, type: "image/webp" | "image/
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   return new Promise((resolve) => canvas.toBlob(resolve, type, 0.9));
 }
+
+/** La tarjeta de inicio recorta a 5:4. Validamos la foto final, también si ya venía comprimida. */
+export async function productPhotoError(file: File): Promise<string | null> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return image.naturalWidth >= 600 && image.naturalHeight >= 480
+      ? null
+      : "La foto es chica. Elegí una de al menos 600 × 480 px, con el producto centrado.";
+  } catch {
+    return "No pudimos leer la foto. Probá con un archivo JPG, PNG o WebP.";
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
