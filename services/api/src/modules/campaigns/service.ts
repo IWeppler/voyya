@@ -24,6 +24,7 @@ import { listCityOrderableProducts } from "../menu/service";
 import { merchants } from "../merchants/schema";
 import { type CityMerchantDto, listApprovedMerchantsInCity } from "../merchants/service";
 import { orders } from "../orders/schema";
+import type { EventChannel } from "../../lib/event-channel";
 import { type CampaignRow, campaigns, campaignStats, homeDayparts } from "./schema";
 
 /**
@@ -56,6 +57,9 @@ export interface CampaignInput {
 
 export interface CampaignStatsDto {
   impressions: number;
+  /** La parte de vistas y toques que vino de la web (ADR 0108). */
+  webImpressions: number;
+  webClicks: number;
   clicks: number;
   adds: number;
   orders: number;
@@ -86,7 +90,7 @@ export interface CampaignDto {
   stats: CampaignStatsDto;
 }
 
-const EMPTY_STATS: CampaignStatsDto = { impressions: 0, clicks: 0, adds: 0, orders: 0, newCustomers: 0, salesMinor: 0, discountMinor: 0 };
+const EMPTY_STATS: CampaignStatsDto = { impressions: 0, clicks: 0, adds: 0, webImpressions: 0, webClicks: 0, orders: 0, newCustomers: 0, salesMinor: 0, discountMinor: 0 };
 
 function toDto(row: CampaignRow, stats: CampaignStatsDto | undefined, now: Date): CampaignDto {
   return {
@@ -122,6 +126,8 @@ async function statsOf(db: DbOrTx, ids: string[]): Promise<Map<string, CampaignS
       impressions: sql<number>`coalesce(sum(${campaignStats.impressions}), 0)`.mapWith(Number),
       clicks: sql<number>`coalesce(sum(${campaignStats.clicks}), 0)`.mapWith(Number),
       adds: sql<number>`coalesce(sum(${campaignStats.adds}), 0)`.mapWith(Number),
+      webImpressions: sql<number>`coalesce(sum(${campaignStats.webImpressions}), 0)`.mapWith(Number),
+      webClicks: sql<number>`coalesce(sum(${campaignStats.webClicks}), 0)`.mapWith(Number),
     })
     .from(campaignStats)
     .where(inArray(campaignStats.campaignId, ids))
@@ -461,15 +467,26 @@ export async function cityMoment(db: Db, citySlug: string, now = new Date()): Pr
   return { kind: "DAYPART", campaignId: null, daypart: part.key, title: part.title, subtitle: null, imageUrl: null, sponsorName: null, products: list, merchants: [] };
 }
 
-export async function trackCampaign(db: Db, id: string, kind: "impression" | "click" | "add", now = new Date()): Promise<void> {
+export async function trackCampaign(
+  db: Db,
+  id: string,
+  kind: "impression" | "click" | "add",
+  channel: EventChannel = "APP",
+  now = new Date(),
+): Promise<void> {
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(now);
   const [exists] = await db.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.id, id));
   if (!exists) return;
   const column = kind === "impression" ? "impressions" : kind === "click" ? "clicks" : "adds";
+  const webColumn = kind === "impression" ? "webImpressions" : kind === "click" ? "webClicks" : "webAdds";
+  const web = channel === "WEB" ? 1 : 0;
   await db
     .insert(campaignStats)
-    .values({ campaignId: id, day, [column]: 1 })
-    .onConflictDoUpdate({ target: [campaignStats.campaignId, campaignStats.day], set: { [column]: sql`${campaignStats[column]} + 1` } });
+    .values({ campaignId: id, day, [column]: 1, [webColumn]: web })
+    .onConflictDoUpdate({
+      target: [campaignStats.campaignId, campaignStats.day],
+      set: { [column]: sql`${campaignStats[column]} + 1`, [webColumn]: sql`${campaignStats[webColumn]} + ${web}` },
+    });
 }
 
 /** La campaña existe (para atribuirle un pedido, ADR 0050): el pedido es del comercio que tocó el cliente. */

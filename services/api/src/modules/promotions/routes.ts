@@ -3,6 +3,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { Db } from "../../db/client";
+import { eventChannelSchema } from "../../lib/event-channel";
 import { errorResponses } from "../../lib/errors";
 import { readUpload } from "../../lib/uploads";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
@@ -308,12 +309,12 @@ export const promotionRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
         summary: "Registrar una impresión o un clic de una oferta de la home",
         description: "Contador por día, como los banners. Si la oferta no existe no pasa nada: es una métrica.",
         params: z.object({ promotionId: z.uuid() }),
-        body: z.object({ kind: z.enum(["impression", "click"]) }),
+        body: z.object({ kind: z.enum(["impression", "click"]), channel: eventChannelSchema }),
         response: { 204: z.null() },
       },
     },
     async (request, reply) => {
-      await trackOffer(db, request.params.promotionId, request.body.kind);
+      await trackOffer(db, request.params.promotionId, request.body.kind, request.body.channel);
       return reply.code(204).send(null);
     },
   );

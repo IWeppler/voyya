@@ -7,21 +7,24 @@ import { type Actor, recordAudit } from "../audit/service";
 import { type CourierAnswers, type CustomerAnswers, interestSignups, type InterestSignupRow, type MerchantAnswers, surveyResponses } from "./schema";
 
 export type InterestInput = {
-  name: string;
+  name?: string | undefined;
   contact: string;
-  city: string;
-  promoOptIn: boolean;
+  city?: string | undefined;
+  promoOptIn?: boolean | undefined;
   source?: string | null | undefined;
   /** Campo que una persona no ve: si viene con algo, lo llenó un bot. */
   trap?: string | undefined;
 } & (
-  | { audience: "CUSTOMER"; answers: CustomerAnswers }
+  | { audience: "CUSTOMER"; answers?: CustomerAnswers | undefined }
   | { audience: "MERCHANT"; answers: MerchantAnswers }
   | { audience: "COURIER"; answers: CourierAnswers }
 );
 
 export async function saveInterest(db: Db, input: InterestInput, now = new Date()): Promise<void> {
-  if (!input.trap) await upsertSignup(db, input, { now });
+  if (input.trap) return;
+  // El aviso corto (solo contacto) no pisa lo que ya había contestado.
+  const answers = input.answers ?? ({} as CustomerAnswers);
+  await upsertSignup(db, { ...input, answers }, { now, keepAnswers: !input.answers });
 }
 
 /** Desde un cuestionario (`keepAnswers`): si ya estaba anotada, no toca lo que dejó en el formulario corto. */

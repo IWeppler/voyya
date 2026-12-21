@@ -3254,6 +3254,12 @@
                                           "availability"
                                         ],
                                         "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {},
+                                        "additionalProperties": false,
+                                        "description": "Solo dejó el contacto (aviso corto, ADR 0108)"
                                       }
                                     ]
                                   },
@@ -8402,7 +8408,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -9515,7 +9522,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -10381,7 +10389,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -11608,7 +11617,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -12429,7 +12439,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -13239,7 +13250,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -14046,7 +14058,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -14844,7 +14857,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -19103,6 +19117,102 @@
         }
       }
     },
+    "/v1/public/cities/{citySlug}/coming-merchants": {
+      "get": {
+        "summary": "Comercios que se suman: todos los aprobados de la ciudad (web antes de abrir)",
+        "tags": [
+          "merchants"
+        ],
+        "description": "404 si la ciudad no existe o está inactiva.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "citySlug",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "slug": {
+                        "type": "string"
+                      },
+                      "displayName": {
+                        "type": "string"
+                      },
+                      "categoryId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "logoUrl": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "displayName",
+                      "categoryId",
+                      "logoUrl"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/public/cities/{citySlug}/offers": {
       "get": {
         "summary": "Ofertas vigentes de los comercios de la ciudad (banner del inicio)",
@@ -20614,7 +20724,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -21970,7 +22081,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -22821,7 +22933,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -23654,7 +23767,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -24785,7 +24899,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -25618,7 +25733,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -26471,7 +26587,8 @@
                                 "enum": [
                                   "NO_ACTIVE_BRANCH",
                                   "BRANCH_WITHOUT_HOURS",
-                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                  "BRANCH_WITHOUT_FULFILLMENT",
+                                  "NO_PRODUCTS"
                                 ]
                               },
                               "branchId": {
@@ -48492,6 +48609,12 @@
                                           "availability"
                                         ],
                                         "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {},
+                                        "additionalProperties": false,
+                                        "description": "Solo dejó el contacto (aviso corto, ADR 0108)"
                                       }
                                     ]
                                   },
@@ -48576,6 +48699,10 @@
                           "contactPhone": {
                             "type": "string"
                           },
+                          "freeSpot": {
+                            "type": "boolean",
+                            "description": "Entró entre los 10 primeros de la encuesta: no paga la cuota por 3 meses (ADR 0107)"
+                          },
                           "situation": {
                             "type": "string",
                             "enum": [
@@ -48655,6 +48782,7 @@
                           "category",
                           "phone",
                           "contactPhone",
+                          "freeSpot",
                           "situation",
                           "missingCard",
                           "fee",
@@ -78732,6 +78860,15 @@
                       "impression",
                       "click"
                     ]
+                  },
+                  "channel": {
+                    "default": "APP",
+                    "description": "WEB: la web pública (ADR 0108)",
+                    "type": "string",
+                    "enum": [
+                      "APP",
+                      "WEB"
+                    ]
                   }
                 },
                 "required": [
@@ -79556,6 +79693,18 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "webImpressions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esas vistas, las de la web"
+                    },
+                    "webClicks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esos toques, los de la web"
+                    },
                     "clicks": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -79626,6 +79775,8 @@
                     "dueMinor",
                     "paused",
                     "impressions",
+                    "webImpressions",
+                    "webClicks",
                     "clicks",
                     "events",
                     "reviewer",
@@ -80050,6 +80201,18 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "webImpressions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esas vistas, las de la web"
+                    },
+                    "webClicks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esos toques, los de la web"
+                    },
                     "clicks": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -80120,6 +80283,8 @@
                     "dueMinor",
                     "paused",
                     "impressions",
+                    "webImpressions",
+                    "webClicks",
                     "clicks",
                     "events",
                     "reviewer",
@@ -80782,6 +80947,18 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "webImpressions": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "De esas vistas, las de la web"
+                      },
+                      "webClicks": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "De esos toques, los de la web"
+                      },
                       "clicks": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -80852,6 +81029,8 @@
                       "dueMinor",
                       "paused",
                       "impressions",
+                      "webImpressions",
+                      "webClicks",
                       "clicks",
                       "events",
                       "reviewer",
@@ -81267,6 +81446,18 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "webImpressions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esas vistas, las de la web"
+                    },
+                    "webClicks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esos toques, los de la web"
+                    },
                     "clicks": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -81337,6 +81528,8 @@
                     "dueMinor",
                     "paused",
                     "impressions",
+                    "webImpressions",
+                    "webClicks",
                     "clicks",
                     "events",
                     "reviewer",
@@ -81729,6 +81922,18 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "webImpressions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esas vistas, las de la web"
+                    },
+                    "webClicks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esos toques, los de la web"
+                    },
                     "clicks": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -81799,6 +82004,8 @@
                     "dueMinor",
                     "paused",
                     "impressions",
+                    "webImpressions",
+                    "webClicks",
                     "clicks",
                     "events",
                     "reviewer",
@@ -82193,6 +82400,18 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "webImpressions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esas vistas, las de la web"
+                    },
+                    "webClicks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esos toques, los de la web"
+                    },
                     "clicks": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -82263,6 +82482,8 @@
                     "dueMinor",
                     "paused",
                     "impressions",
+                    "webImpressions",
+                    "webClicks",
                     "clicks",
                     "events",
                     "reviewer",
@@ -82632,6 +82853,18 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "webImpressions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esas vistas, las de la web"
+                    },
+                    "webClicks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esos toques, los de la web"
+                    },
                     "clicks": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -82702,6 +82935,8 @@
                     "dueMinor",
                     "paused",
                     "impressions",
+                    "webImpressions",
+                    "webClicks",
                     "clicks",
                     "events",
                     "reviewer",
@@ -83090,6 +83325,18 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "webImpressions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esas vistas, las de la web"
+                    },
+                    "webClicks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esos toques, los de la web"
+                    },
                     "clicks": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -83160,6 +83407,8 @@
                     "dueMinor",
                     "paused",
                     "impressions",
+                    "webImpressions",
+                    "webClicks",
                     "clicks",
                     "events",
                     "reviewer",
@@ -83466,6 +83715,18 @@
                         "maximum": 9007199254740991,
                         "description": "Veces que se mostró, entre el inicio y la lista"
                       },
+                      "webImpressions": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "De esas vistas, las de la web"
+                      },
+                      "webClicks": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "De esos toques, los de la web"
+                      },
                       "clicks": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -83485,6 +83746,8 @@
                       "phase",
                       "cancelledAt",
                       "impressions",
+                      "webImpressions",
+                      "webClicks",
                       "clicks"
                     ],
                     "additionalProperties": false
@@ -83819,6 +84082,18 @@
                       "maximum": 9007199254740991,
                       "description": "Veces que se mostró, entre el inicio y la lista"
                     },
+                    "webImpressions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esas vistas, las de la web"
+                    },
+                    "webClicks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esos toques, los de la web"
+                    },
                     "clicks": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -83838,6 +84113,8 @@
                     "phase",
                     "cancelledAt",
                     "impressions",
+                    "webImpressions",
+                    "webClicks",
                     "clicks"
                   ],
                   "additionalProperties": false
@@ -84163,6 +84440,18 @@
                       "maximum": 9007199254740991,
                       "description": "Veces que se mostró, entre el inicio y la lista"
                     },
+                    "webImpressions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esas vistas, las de la web"
+                    },
+                    "webClicks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esos toques, los de la web"
+                    },
                     "clicks": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -84182,6 +84471,8 @@
                     "phase",
                     "cancelledAt",
                     "impressions",
+                    "webImpressions",
+                    "webClicks",
                     "clicks"
                   ],
                   "additionalProperties": false
@@ -85418,6 +85709,18 @@
                         "maximum": 9007199254740991,
                         "description": "Veces que se mostró, entre el inicio y la lista"
                       },
+                      "webImpressions": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "De esas vistas, las de la web"
+                      },
+                      "webClicks": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "De esos toques, los de la web"
+                      },
                       "clicks": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -85437,6 +85740,8 @@
                       "phase",
                       "cancelledAt",
                       "impressions",
+                      "webImpressions",
+                      "webClicks",
                       "clicks"
                     ],
                     "additionalProperties": false
@@ -85765,6 +86070,18 @@
                       "maximum": 9007199254740991,
                       "description": "Veces que se mostró, entre el inicio y la lista"
                     },
+                    "webImpressions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esas vistas, las de la web"
+                    },
+                    "webClicks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esos toques, los de la web"
+                    },
                     "clicks": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -85784,6 +86101,8 @@
                     "phase",
                     "cancelledAt",
                     "impressions",
+                    "webImpressions",
+                    "webClicks",
                     "clicks"
                   ],
                   "additionalProperties": false
@@ -86085,6 +86404,18 @@
                       "maximum": 9007199254740991,
                       "description": "Veces que se mostró, entre el inicio y la lista"
                     },
+                    "webImpressions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esas vistas, las de la web"
+                    },
+                    "webClicks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esos toques, los de la web"
+                    },
                     "clicks": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -86104,6 +86435,8 @@
                     "phase",
                     "cancelledAt",
                     "impressions",
+                    "webImpressions",
+                    "webClicks",
                     "clicks"
                   ],
                   "additionalProperties": false
@@ -86468,6 +86801,18 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "webImpressions": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "De esas vistas, las de la web"
+                      },
+                      "webClicks": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "De esos toques, los de la web"
+                      },
                       "clicks": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -86586,6 +86931,8 @@
                       "dueMinor",
                       "paused",
                       "impressions",
+                      "webImpressions",
+                      "webClicks",
                       "clicks",
                       "events",
                       "reviewer",
@@ -86948,6 +87295,18 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "webImpressions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esas vistas, las de la web"
+                    },
+                    "webClicks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esos toques, los de la web"
+                    },
                     "clicks": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -87018,6 +87377,8 @@
                     "dueMinor",
                     "paused",
                     "impressions",
+                    "webImpressions",
+                    "webClicks",
                     "clicks",
                     "events",
                     "reviewer",
@@ -87398,6 +87759,18 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "webImpressions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esas vistas, las de la web"
+                    },
+                    "webClicks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "De esos toques, los de la web"
+                    },
                     "clicks": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -87468,6 +87841,8 @@
                     "dueMinor",
                     "paused",
                     "impressions",
+                    "webImpressions",
+                    "webClicks",
                     "clicks",
                     "events",
                     "reviewer",
@@ -87832,6 +88207,15 @@
                       "HOME",
                       "LIST"
                     ]
+                  },
+                  "channel": {
+                    "default": "APP",
+                    "description": "WEB: la web pública (ADR 0108)",
+                    "type": "string",
+                    "enum": [
+                      "APP",
+                      "WEB"
+                    ]
                   }
                 },
                 "required": [
@@ -87879,6 +88263,15 @@
                     "enum": [
                       "impression",
                       "click"
+                    ]
+                  },
+                  "channel": {
+                    "default": "APP",
+                    "description": "WEB: la web pública (ADR 0108)",
+                    "type": "string",
+                    "enum": [
+                      "APP",
+                      "WEB"
                     ]
                   }
                 },
@@ -88170,6 +88563,15 @@
                       "click",
                       "add"
                     ]
+                  },
+                  "channel": {
+                    "default": "APP",
+                    "description": "WEB: la web pública (ADR 0108)",
+                    "type": "string",
+                    "enum": [
+                      "APP",
+                      "WEB"
+                    ]
                   }
                 },
                 "required": [
@@ -88354,6 +88756,18 @@
                             "maximum": 9007199254740991,
                             "description": "Veces que se vio en el inicio"
                           },
+                          "webImpressions": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "De esas vistas, las de la web"
+                          },
+                          "webClicks": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "De esos toques, los de la web"
+                          },
                           "clicks": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -88393,6 +88807,8 @@
                         },
                         "required": [
                           "impressions",
+                          "webImpressions",
+                          "webClicks",
                           "clicks",
                           "adds",
                           "orders",
@@ -88913,6 +89329,18 @@
                           "maximum": 9007199254740991,
                           "description": "Veces que se vio en el inicio"
                         },
+                        "webImpressions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "De esas vistas, las de la web"
+                        },
+                        "webClicks": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "De esos toques, los de la web"
+                        },
                         "clicks": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -88952,6 +89380,8 @@
                       },
                       "required": [
                         "impressions",
+                        "webImpressions",
+                        "webClicks",
                         "clicks",
                         "adds",
                         "orders",
@@ -89348,6 +89778,18 @@
                           "maximum": 9007199254740991,
                           "description": "Veces que se vio en el inicio"
                         },
+                        "webImpressions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "De esas vistas, las de la web"
+                        },
+                        "webClicks": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "De esos toques, los de la web"
+                        },
                         "clicks": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -89387,6 +89829,8 @@
                       },
                       "required": [
                         "impressions",
+                        "webImpressions",
+                        "webClicks",
                         "clicks",
                         "adds",
                         "orders",
@@ -89918,6 +90362,18 @@
                           "maximum": 9007199254740991,
                           "description": "Veces que se vio en el inicio"
                         },
+                        "webImpressions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "De esas vistas, las de la web"
+                        },
+                        "webClicks": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "De esos toques, los de la web"
+                        },
                         "clicks": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -89957,6 +90413,8 @@
                       },
                       "required": [
                         "impressions",
+                        "webImpressions",
+                        "webClicks",
                         "clicks",
                         "adds",
                         "orders",
@@ -90604,6 +91062,18 @@
                           "maximum": 9007199254740991,
                           "description": "Veces que se vio en el inicio"
                         },
+                        "webImpressions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "De esas vistas, las de la web"
+                        },
+                        "webClicks": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "De esos toques, los de la web"
+                        },
                         "clicks": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -90643,6 +91113,8 @@
                       },
                       "required": [
                         "impressions",
+                        "webImpressions",
+                        "webClicks",
                         "clicks",
                         "adds",
                         "orders",
@@ -91062,6 +91534,18 @@
                           "maximum": 9007199254740991,
                           "description": "Veces que se vio en el inicio"
                         },
+                        "webImpressions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "De esas vistas, las de la web"
+                        },
+                        "webClicks": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "De esos toques, los de la web"
+                        },
                         "clicks": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -91101,6 +91585,8 @@
                       },
                       "required": [
                         "impressions",
+                        "webImpressions",
+                        "webClicks",
                         "clicks",
                         "adds",
                         "orders",
@@ -91495,6 +91981,18 @@
                           "maximum": 9007199254740991,
                           "description": "Veces que se vio en el inicio"
                         },
+                        "webImpressions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "De esas vistas, las de la web"
+                        },
+                        "webClicks": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "De esos toques, los de la web"
+                        },
                         "clicks": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -91534,6 +92032,8 @@
                       },
                       "required": [
                         "impressions",
+                        "webImpressions",
+                        "webClicks",
                         "clicks",
                         "adds",
                         "orders",
@@ -92794,11 +93294,7 @@
                     },
                     "required": [
                       "audience",
-                      "name",
-                      "contact",
-                      "city",
-                      "promoOptIn",
-                      "answers"
+                      "contact"
                     ]
                   },
                   {
@@ -93230,7 +93726,7 @@
         "tags": [
           "interest"
         ],
-        "description": "El contacto es opcional. 400 INVALID_ANSWERS o INVALID_CONTACT.",
+        "description": "El contacto es opcional, salvo para el cliente que pidió que le avisen y el comercio que eligió un próximo paso. 400 INVALID_ANSWERS, INVALID_CONTACT o CONTACT_REQUIRED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -93323,10 +93819,499 @@
                       "enum": [
                         true
                       ]
+                    },
+                    "position": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Qué número de cliente es. Solo desde el 20"
+                    },
+                    "freeSpot": {
+                      "type": "boolean",
+                      "description": "Si el comercio entró entre los lugares sin cuota"
                     }
                   },
                   "required": [
-                    "ok"
+                    "ok",
+                    "position",
+                    "freeSpot"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/survey-spots": {
+      "get": {
+        "summary": "Lugares sin cuota que quedan para comercios",
+        "tags": [
+          "interest"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "spotsLeft": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "spotsLeft"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/survey-count": {
+      "get": {
+        "summary": "Cuántos vecinos ya se anotaron",
+        "tags": [
+          "interest"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "customers": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "customers"
                   ],
                   "additionalProperties": false
                 }
@@ -93658,6 +94643,28 @@
                             "additionalProperties": false
                           },
                           "description": "Sin decir quién los escribió"
+                        },
+                        "wantedMerchants": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Comercios que los clientes quieren encontrar, del más nombrado al menos. Vacío para comercios y repartidores"
                         }
                       },
                       "required": [
@@ -93665,7 +94672,8 @@
                         "questions",
                         "merchantsLosing",
                         "lostPerMonthMinor",
-                        "comments"
+                        "comments",
+                        "wantedMerchants"
                       ],
                       "additionalProperties": false
                     },
@@ -93767,6 +94775,28 @@
                             "additionalProperties": false
                           },
                           "description": "Sin decir quién los escribió"
+                        },
+                        "wantedMerchants": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Comercios que los clientes quieren encontrar, del más nombrado al menos. Vacío para comercios y repartidores"
                         }
                       },
                       "required": [
@@ -93774,7 +94804,8 @@
                         "questions",
                         "merchantsLosing",
                         "lostPerMonthMinor",
-                        "comments"
+                        "comments",
+                        "wantedMerchants"
                       ],
                       "additionalProperties": false
                     },
@@ -93876,6 +94907,28 @@
                             "additionalProperties": false
                           },
                           "description": "Sin decir quién los escribió"
+                        },
+                        "wantedMerchants": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Comercios que los clientes quieren encontrar, del más nombrado al menos. Vacío para comercios y repartidores"
                         }
                       },
                       "required": [
@@ -93883,7 +94936,8 @@
                         "questions",
                         "merchantsLosing",
                         "lostPerMonthMinor",
-                        "comments"
+                        "comments",
+                        "wantedMerchants"
                       ],
                       "additionalProperties": false
                     }
@@ -94347,6 +95401,12 @@
                                   "availability"
                                 ],
                                 "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {},
+                                "additionalProperties": false,
+                                "description": "Solo dejó el contacto (aviso corto, ADR 0108)"
                               }
                             ]
                           },
@@ -99413,6 +100473,931 @@
         "responses": {
           "204": {
             "description": "Default Response"
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/site-info": {
+      "get": {
+        "summary": "Contacto y tiendas de la web",
+        "tags": [
+          "site"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "contactEmail": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 254,
+                          "format": "email",
+                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "contactPhone": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\+?[0-9 ()-]{6,30}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "playStoreUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 300,
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null: la web dice «Muy pronto»"
+                    },
+                    "appStoreUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 300,
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null: la web dice «Muy pronto en iPhone»"
+                    }
+                  },
+                  "required": [
+                    "contactEmail",
+                    "contactPhone",
+                    "playStoreUrl",
+                    "appStoreUrl"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/site-info": {
+      "get": {
+        "summary": "Contacto y tiendas de la web",
+        "tags": [
+          "site"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "contactEmail": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 254,
+                          "format": "email",
+                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "contactPhone": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\+?[0-9 ()-]{6,30}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "playStoreUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 300,
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null: la web dice «Muy pronto»"
+                    },
+                    "appStoreUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 300,
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null: la web dice «Muy pronto en iPhone»"
+                    }
+                  },
+                  "required": [
+                    "contactEmail",
+                    "contactPhone",
+                    "playStoreUrl",
+                    "appStoreUrl"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Cambiar contacto y tiendas de la web",
+        "tags": [
+          "site"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contactEmail": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 254,
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "contactPhone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\+?[0-9 ()-]{6,30}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "playStoreUrl": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300,
+                        "format": "uri"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Null: la web dice «Muy pronto»"
+                  },
+                  "appStoreUrl": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300,
+                        "format": "uri"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Null: la web dice «Muy pronto en iPhone»"
+                  }
+                },
+                "required": [
+                  "contactEmail",
+                  "contactPhone",
+                  "playStoreUrl",
+                  "appStoreUrl"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "contactEmail": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 254,
+                          "format": "email",
+                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "contactPhone": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\+?[0-9 ()-]{6,30}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "playStoreUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 300,
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null: la web dice «Muy pronto»"
+                    },
+                    "appStoreUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 300,
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null: la web dice «Muy pronto en iPhone»"
+                    }
+                  },
+                  "required": [
+                    "contactEmail",
+                    "contactPhone",
+                    "playStoreUrl",
+                    "appStoreUrl"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           },
           "400": {
             "description": "Error con forma estable (ADR 0005)",

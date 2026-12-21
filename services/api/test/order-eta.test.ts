@@ -54,8 +54,10 @@ beforeAll(async () => {
   ).json().id;
   const allDay = Array.from({ length: 7 }, (_, weekday) => ({ weekday, opensAt: "00:00", closesAt: "24:00" }));
   await req("PUT", `/v1/merchants/${merchantId}/branches/${branchId}/hours`, { token: owner, payload: { ranges: allDay } });
+  const removePlaceholder = await ctx.placeholderProduct(merchantId);
   await req("POST", `/v1/merchants/${merchantId}/submit`, { token: owner });
   await req("POST", `/v1/admin/merchants/${merchantId}/approve`, { token: admin });
+  await removePlaceholder();
   await req("PATCH", `/v1/merchants/${merchantId}`, { token: owner, payload: { prepMinutes: 20 } });
   productId = (
     await req("POST", `/v1/merchants/${merchantId}/menu/products`, { token: owner, payload: { name: "Pollo", priceMinor: 1_000_000, variants: [], modifierGroups: [] } })

@@ -43,8 +43,10 @@ const approvedMerchant = async (name: string, cityId: string, rubro: string, ran
   ).json().id;
   const allDay = Array.from({ length: 7 }, (_, weekday) => ({ weekday, opensAt: "00:00", closesAt: "24:00" }));
   await req("PUT", `/v1/merchants/${id}/branches/${branchId}/hours`, { token: owner, payload: { ranges: ranges ?? allDay } });
+  const removePlaceholder = await ctx.placeholderProduct(id);
   await req("POST", `/v1/merchants/${id}/submit`, { token: owner });
   await req("POST", `/v1/admin/merchants/${id}/approve`, { token: admin });
+  await removePlaceholder();
   return id;
 };
 

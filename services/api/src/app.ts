@@ -55,6 +55,7 @@ import { orderRoutes } from "./modules/orders/routes";
 import { promotionRoutes } from "./modules/promotions/routes";
 import { adsRoutes } from "./modules/ads/routes";
 import { campaignRoutes } from "./modules/campaigns/routes";
+import { siteInfoRoutes } from "./modules/site-info/routes";
 import { ratingRoutes } from "./modules/ratings/routes";
 import { reportRoutes } from "./modules/reports/routes";
 import { DEFAULT_SETTLEMENT_CONFIG } from "./modules/billing/settlements";
@@ -230,6 +231,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
   await app.register(adsRoutes, { prefix: "/v1", db, payments: payments?.ctx ?? null });
   await app.register(campaignRoutes, { prefix: "/v1", db });
   await app.register(interestRoutes, { prefix: "/v1", db });
+  await app.register(siteInfoRoutes, { prefix: "/v1", db });
   await app.register(ratingRoutes, { prefix: "/v1", db });
   await app.register(claimRoutes, { prefix: "/v1", db, orderTokenSecret: config.orderTokenSecret });
   await app.register(chatRoutes, { prefix: "/v1", db, orderTokenSecret: config.orderTokenSecret });

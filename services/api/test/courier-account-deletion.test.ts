@@ -58,8 +58,10 @@ beforeAll(async () => {
   ).json().id;
   const ranges = Array.from({ length: 7 }, (_, weekday) => ({ weekday, opensAt: "00:00", closesAt: "24:00" }));
   await req("PUT", `/v1/merchants/${merchantId}/branches/${branchId}/hours`, owner, { ranges });
+  const removePlaceholder = await ctx.placeholderProduct(merchantId);
   await req("POST", `/v1/merchants/${merchantId}/submit`, owner);
   await req("POST", `/v1/admin/merchants/${merchantId}/approve`, admin);
+  await removePlaceholder();
   const productId = (await req("POST", `/v1/merchants/${merchantId}/menu/products`, owner, { name: "Pizza", priceMinor: 900000, variants: [], modifierGroups: [] })).json().id;
   const order = await req("POST", "/v1/public/orders", buyer, { merchantSlug: "pizzeria-bajas", branchId, fulfillmentType: "PICKUP", items: [{ productId, modifiers: [], quantity: 1 }] }, { "idempotency-key": randomUUID() });
   expect(order.statusCode).toBe(201);

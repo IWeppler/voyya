@@ -1,0 +1,16 @@
+import { sql } from "drizzle-orm";
+import { check, pgTable, smallint, text, timestamp } from "drizzle-orm/pg-core";
+
+/** Contacto y tiendas que muestra la web (ADR 0108). Una sola fila, editable en el superadmin. */
+export const siteInfo = pgTable(
+  "site_info",
+  {
+    id: smallint("id").primaryKey().default(1),
+    contactEmail: text("contact_email"),
+    contactPhone: text("contact_phone"),
+    playStoreUrl: text("play_store_url"),
+    appStoreUrl: text("app_store_url"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("site_info_single_row", sql`${t.id} = 1`)],
+);

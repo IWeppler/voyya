@@ -709,6 +709,15 @@ export async function setProductAvailability(
  * Comercios que venden algo de esa categoría de producto (o de su rama): productos activos y no
  * pausados. Lo usa el filtro por tipo de comida del inicio de la app (ADR 0027).
  */
+/** Productos activos y disponibles del comercio: sin ninguno no se puede aprobar (ADR 0108). */
+export async function countAvailableProducts(db: DbOrTx, merchantId: string): Promise<number> {
+  const rows = await db
+    .select({ id: products.id })
+    .from(products)
+    .where(and(eq(products.merchantId, merchantId), eq(products.active, true), eq(products.available, true)));
+  return rows.length;
+}
+
 export async function merchantIdsSellingCategory(db: DbOrTx, ...categoryIds: string[]): Promise<string[]> {
   const branch = await categoryBranchIds(db, ...categoryIds);
   if (branch.length === 0) return [];

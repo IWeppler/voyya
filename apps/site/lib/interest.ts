@@ -54,7 +54,33 @@ const api = createApiClient({ baseUrl: API_URL });
 
 /** null = se guardó; si no, el mensaje para mostrar. */
 export const sendInterest = (body: InterestBody) => send(() => unwrap(api.POST("/v1/public/interest", { body })));
-export const sendSurvey = (body: SurveyBody) => send(() => unwrap(api.POST("/v1/public/surveys", { body })));
+
+/** Lo que se le muestra al terminar el cuestionario (ADR 0107). */
+export interface SurveyOutcome {
+  /** Qué número de vecino es. Solo desde el 20. */
+  position: number | null;
+  /** Si el comercio entró entre los lugares sin cuota. */
+  freeSpot: boolean;
+}
+
+/** El resultado, o el mensaje para mostrar si no se guardó. */
+export async function sendSurvey(body: SurveyBody): Promise<{ outcome: SurveyOutcome } | { problem: string }> {
+  let outcome: SurveyOutcome = { position: null, freeSpot: false };
+  const problem = await send(async () => {
+    const { position, freeSpot } = await unwrap(api.POST("/v1/public/surveys", { body }));
+    outcome = { position, freeSpot };
+  });
+  return problem ? { problem } : { outcome };
+}
+
+/** Lugares sin cuota que quedan para comercios. Si no se puede saber, no se muestra nada. */
+export async function freeSpotsLeft(): Promise<number | null> {
+  try {
+    return (await unwrap(api.GET("/v1/public/survey-spots"))).spotsLeft;
+  } catch {
+    return null;
+  }
+}
 
 async function send(call: () => Promise<unknown>): Promise<string | null> {
   try {

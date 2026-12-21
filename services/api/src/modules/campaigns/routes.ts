@@ -3,6 +3,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { Db } from "../../db/client";
+import { eventChannelSchema } from "../../lib/event-channel";
 import { errorResponses, notFound } from "../../lib/errors";
 import { readUpload } from "../../lib/uploads";
 import { authOf, requireAdmin } from "../identity/auth-plugin";
@@ -28,6 +29,8 @@ const daypartKey = z.enum([DaypartKey.BREAKFAST, DaypartKey.LUNCH, DaypartKey.SN
 
 const statsSchema = z.object({
   impressions: z.number().int().describe("Veces que se vio en el inicio"),
+  webImpressions: z.number().int().describe("De esas vistas, las de la web"),
+  webClicks: z.number().int().describe("De esos toques, los de la web"),
   clicks: z.number().int().describe("Toques en un producto o comercio de la campaña"),
   adds: z.number().int().describe("Productos agregados al carrito desde la campaña"),
   orders: z.number().int().describe("Pedidos completados que trajo (ADR 0050)"),
@@ -145,12 +148,12 @@ export const campaignRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         tags: ["campaigns"],
         summary: "Registrar una vista, un toque o un producto agregado",
         params: idParams,
-        body: z.object({ kind: z.enum(["impression", "click", "add"]) }),
+        body: z.object({ kind: z.enum(["impression", "click", "add"]), channel: eventChannelSchema }),
         response: { 204: z.null() },
       },
     },
     async (request, reply) => {
-      await trackCampaign(db, request.params.campaignId, request.body.kind);
+      await trackCampaign(db, request.params.campaignId, request.body.kind, request.body.channel);
       return reply.code(204).send(null);
     },
   );

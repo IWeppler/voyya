@@ -4,6 +4,7 @@ import { and, count, eq, gte, inArray } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import { categories } from "../catalog/schema";
 import { listContactsOf } from "../interest/service";
+import { freeSpotPhones } from "../interest/surveys";
 import { merchants } from "../merchants/schema";
 import { getListingSettings } from "../merchants/service";
 import { orders } from "../orders/schema";
@@ -22,11 +23,13 @@ const SALES_DAYS = 30;
  * y todavía no se registraron (ADR 0091). Arriba lo que pide atención: revisiones y deudas.
  */
 export async function listMerchantDirectory(db: Db, now = new Date()) {
-  const [shops, contacts, { requireCardPayment }] = await Promise.all([
+  const [shops, contacts, { requireCardPayment }, freePhones] = await Promise.all([
     db.select({ merchant: merchants, category: categories.name }).from(merchants).leftJoin(categories, eq(categories.id, merchants.categoryId)),
     listContactsOf(db, "MERCHANT"),
     getListingSettings(db),
+    freeSpotPhones(db),
   ]);
+  const freeSpot = (phone: string | null) => phone !== null && freePhones.has(phone);
   const [debts, fees, sold, unsettledMinor] = await Promise.all([
     merchantDebts(db, shops.map((s) => s.merchant.id), now),
     currentFees(db, now),
@@ -51,6 +54,7 @@ export async function listMerchantDirectory(db: Db, now = new Date()) {
       category,
       phone: toArgentineMobile(m.contactPhone),
       contactPhone: m.contactPhone,
+      freeSpot: freeSpot(toArgentineMobile(m.contactPhone)),
       situation,
       missingCard,
       orders30d: ordersOf.get(m.id) ?? 0,
@@ -71,6 +75,7 @@ export async function listMerchantDirectory(db: Db, now = new Date()) {
       category: null,
       phone: contact.phone,
       contactPhone: contact.phone ?? "",
+      freeSpot: freeSpot(contact.phone),
       situation: "INTERESTED" as MerchantSituation,
       missingCard: false,
       orders30d: 0,

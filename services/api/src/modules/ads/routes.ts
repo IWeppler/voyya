@@ -3,6 +3,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { Db } from "../../db/client";
+import { eventChannelSchema } from "../../lib/event-channel";
 import { errorResponses, errorResponseSchema, notFound } from "../../lib/errors";
 import { readUpload } from "../../lib/uploads";
 import { imageReviewSchema } from "../ad-review/queue";
@@ -65,6 +66,8 @@ const bannerSchema = z.object({
   dueMinor: z.number().int().describe("Lo que falta pagar para publicarlo (ADR 0105)"),
   paused: z.boolean(),
   impressions: z.number().int(),
+  webImpressions: z.number().int().describe("De esas vistas, las de la web"),
+  webClicks: z.number().int().describe("De esos toques, los de la web"),
   clicks: z.number().int(),
   events: z.array(z.object({ action: z.string(), reason: z.string().nullable(), createdAt: z.string() })).describe("Historial de moderación"),
   reviewer: z.enum(["AUTO", "PERSON"]).nullable().describe("En revisión: AUTO la mira la IA (segundos); PERSON, alguien de Voyya"),
@@ -93,6 +96,8 @@ const featuredSchema = z.object({
   phase: z.enum(["AWAITING_PAYMENT", "SCHEDULED", "LIVE", "ENDED", "CANCELLED"]),
   cancelledAt: z.string().nullable(),
   impressions: z.number().int().describe("Veces que se mostró, entre el inicio y la lista"),
+  webImpressions: z.number().int().describe("De esas vistas, las de la web"),
+  webClicks: z.number().int().describe("De esos toques, los de la web"),
   clicks: z.number().int().describe("Veces que lo tocaron"),
 });
 const featuredBody = z.object({
@@ -557,12 +562,12 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; payments: PaymentsContex
         summary: "Registrar una vista o un toque de un comercio destacado",
         description: "Se suma al destacado que el comercio tiene vigente; si no tiene ninguno, se ignora.",
         params: z.object({ merchantId: z.uuid() }),
-        body: z.object({ kind: z.enum(["impression", "click"]), surface: z.enum(["HOME", "LIST"]) }),
+        body: z.object({ kind: z.enum(["impression", "click"]), surface: z.enum(["HOME", "LIST"]), channel: eventChannelSchema }),
         response: { 204: z.null() },
       },
     },
     async (request, reply) => {
-      await trackFeatured(db, request.params.merchantId, request.body.surface, request.body.kind);
+      await trackFeatured(db, request.params.merchantId, request.body.surface, request.body.kind, request.body.channel);
       return reply.code(204).send(null);
     },
   );
@@ -576,12 +581,12 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; payments: PaymentsContex
         tags: ["ads"],
         summary: "Registrar una impresión o un clic",
         params: z.object({ bannerId: z.uuid() }),
-        body: z.object({ kind: z.enum(["impression", "click"]) }),
+        body: z.object({ kind: z.enum(["impression", "click"]), channel: eventChannelSchema }),
         response: { 204: z.null() },
       },
     },
     async (request, reply) => {
-      await trackBanner(db, request.params.bannerId, request.body.kind);
+      await trackBanner(db, request.params.bannerId, request.body.kind, request.body.channel);
       return reply.code(204).send(null);
     },
   );

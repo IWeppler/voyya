@@ -50,6 +50,15 @@ const NONE = "NONE";
 const ordered = (a: SurveyAnswers) => a.orders30d !== NONE;
 const sells = (a: SurveyAnswers) => a.weeklyOrders !== NONE;
 
+/** Rangos de cuota mensual para el comercio (ADR 0107): se suman en un gráfico; el texto libre, no. */
+export const MONTHLY_FEE_LABELS = {
+  NONE: "No pagaría",
+  UP_TO_10: "Hasta $10.000",
+  FROM_10_TO_20: "Entre $10.000 y $20.000",
+  FROM_20_TO_40: "Entre $20.000 y $40.000",
+  OVER_40: "Más de $40.000",
+} as const;
+
 const PERSON_NAME: TextQuestion = { type: "text", key: "personName", label: "Tu nombre", max: 80, optional: true };
 /** Farmacias no sumamos por ahora: quien tenga una la escribe en «Otra cosa». */
 const { PHARMACY: _, ...withoutPharmacy } = INTEREST_CATEGORY_LABELS;
@@ -151,6 +160,8 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           max: 300,
           optional: true,
         },
+        // Texto libre: el admin junta los que nombran al mismo comercio, para contárselo cuando lo visite.
+        { type: "text", key: "wantedMerchant", label: "¿Qué comercio te gustaría encontrar en Voyya?", title: "Qué comercios quieren encontrar", max: 80, optional: true },
       ],
     },
     {
@@ -178,6 +189,14 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
       id: "contact",
       questions: [
         { type: "choice", key: "phoneOs", label: "¿Qué celular tenés?", title: "Qué celular tienen", options: { ANDROID: "Android", IPHONE: "iPhone", UNSURE: "No sé" }, max: 1 },
+        {
+          type: "choice",
+          key: "notify",
+          label: "¿Te avisamos cuando Voyya abra en Tostado?",
+          title: "Quieren que les avisemos cuando abra",
+          options: { YES: "Sí, avisame", NO: "No, gracias" },
+          max: 1,
+        },
         PERSON_NAME,
       ],
     },
@@ -318,7 +337,15 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           options: { FIXED: "Un fijo por mes", COMMISSION: "Una comisión por pedido", MIX: "Un fijo bajo más comisión", UNSURE: "No sé, depende" },
           max: 1,
         },
-        { type: "text", key: "fairPrice", label: "¿Cuánto te parecería justo?", title: "Cuánto les parecería justo", hint: "Un monto, un porcentaje o lo que se te ocurra", max: 300, optional: true },
+        {
+          type: "choice",
+          key: "monthlyFee",
+          label: "¿Cuánto te parecería justo pagar por mes?",
+          title: "Cuánto pagarían por mes",
+          hint: "Sumando todo lo que pagarías en el mes",
+          options: MONTHLY_FEE_LABELS,
+          max: 1,
+        },
       ],
     },
     {
@@ -337,6 +364,23 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
     },
   ],
 };
+
+/**
+ * Si el contacto es obligatorio (ADR 0107): el cliente que pidió que le avisemos y el comercio que quiere un próximo paso
+ * tienen que dejar a dónde escribirles. Los demás pueden dejarlo vacío.
+ */
+export function contactRequired(audience: SurveyAudience, a: SurveyAnswers): boolean {
+  return audience === "CUSTOMER" ? a.notify === "YES" : a.nextStep !== undefined && a.nextStep !== "NOTHING";
+}
+
+/** Desde cuántos clientes se les dice qué número de vecino son: con pocos, el número juega en contra. */
+export const CUSTOMER_COUNT_FROM = 20;
+/** Los primeros 10 comercios que completan y dejan celular no pagan la cuota por 3 meses (ADR 0107). */
+export const FREE_MERCHANT_SPOTS = 10;
+export const FREE_MONTHS = 3;
+/** El contador que ven arranca en 5, no en 10. Llega a 0 con 5 comercios; los 10 primeros igual tienen su lugar. */
+const SHOWN_SPOTS = 5;
+export const freeSpotsLeft = (taken: number) => Math.max(0, SHOWN_SPOTS - taken);
 
 /** Las pantallas y preguntas que corresponden según lo contestado hasta ahora. */
 export const surveyScreens = (audience: SurveyAudience, answers: SurveyAnswers): SurveyScreen[] =>

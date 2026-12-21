@@ -14,6 +14,7 @@ import {
   MerchantStatus,
   normalizeCuit,
   type OnboardingProblem,
+  OnboardingIssue,
   onboardingProblems,
   type OpeningRange,
   parseTime,
@@ -31,6 +32,7 @@ import { categories } from "../catalog/schema";
 import { getCategory } from "../catalog/service";
 import { activeSurcharges, findActiveCityBySlug, getCity, surchargedFee } from "../geography/service";
 import { getUserSummaries } from "../identity/service";
+import { countAvailableProducts } from "../menu/service";
 import {
   branchClosures,
   type BranchClosureRow,
@@ -460,6 +462,7 @@ async function loadDetail(db: DbOrTx, merchant: MerchantRow): Promise<MerchantDe
       acceptsDelivery: b.acceptsDelivery,
       activeZonesCount: b.zones.filter((z) => z.active).length,
     })),
+    await countAvailableProducts(db, merchant.id),
   );
   const strikes = (await activeStrikes(db, [merchant.id])).get(merchant.id) ?? [];
   return { ...toMerchantDto(merchant), branches: branchDtos, onboarding: { ready: problems.length === 0, problems }, strikes };
@@ -1386,6 +1389,22 @@ export async function listBranchIdsInCity(db: DbOrTx, citySlug: string, merchant
 }
 
 /**
+ * «Comercios que se suman» (ADR 0108): todos los aprobados de la ciudad, puedan vender ya o no
+ * (antes de abrir puede faltarles Mercado Pago). `null` si la ciudad no existe o está inactiva.
+ */
+export async function listComingMerchants(db: Db, citySlug: string) {
+  const city = await findActiveCityBySlug(db, citySlug);
+  if (!city) return null;
+  const rows = await db
+    .selectDistinct({ slug: merchants.slug, displayName: merchants.displayName, categoryId: merchants.categoryId, logoPath: merchants.logoPath })
+    .from(merchants)
+    .innerJoin(branches, and(eq(branches.merchantId, merchants.id), eq(branches.cityId, city.id), eq(branches.active, true)))
+    .where(eq(merchants.status, MerchantStatus.APPROVED))
+    .orderBy(asc(merchants.displayName));
+  return rows.map(({ logoPath, ...m }) => ({ ...m, logoUrl: mediaUrl(logoPath) }));
+}
+
+/**
  * Comercios aprobados con al menos una sucursal activa en la ciudad. Abiertos primero,
  * después por nombre. `null` si la ciudad no existe o está inactiva.
  */
@@ -1545,6 +1564,13 @@ async function review(
       throw conflict("Solo se pueden aprobar o rechazar comercios en revisión", {
         reason: "INVALID_STATUS",
         status: current.status,
+      });
+    }
+    // Pudo borrar o pausar sus productos mientras estaba en revisión (ADR 0108).
+    if (to === MerchantStatus.APPROVED && (await countAvailableProducts(tx, merchantId)) === 0) {
+      throw conflict("El comercio no tiene productos disponibles cargados", {
+        reason: "ONBOARDING_INCOMPLETE",
+        problems: [{ issue: OnboardingIssue.NO_PRODUCTS }],
       });
     }
     await tx

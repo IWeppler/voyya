@@ -34,8 +34,10 @@ async function shop(name: string, taxId: string, city: string, approve = true): 
   expect(branch.statusCode).toBe(201);
   await request("PUT", `/v1/merchants/${merchant.id}/branches/${branch.json().id}/hours`, owner, { ranges: Array.from({ length: 7 }, (_, weekday) => ({ weekday, opensAt: "00:00", closesAt: "24:00" })) });
   if (approve) {
+    const removePlaceholder = await ctx.placeholderProduct(merchant.id);
     expect((await request("POST", `/v1/merchants/${merchant.id}/submit`, owner)).statusCode).toBe(200);
     expect((await request("POST", `/v1/admin/merchants/${merchant.id}/approve`, admin)).statusCode).toBe(200);
+    await removePlaceholder();
   }
   return { ...merchant, owner, branchId: branch.json().id };
 }

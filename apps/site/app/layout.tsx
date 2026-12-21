@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Hanken_Grotesk } from "next/font/google";
 
+import { StoreLinks } from "@/components/store-links";
 import { SITE_URL } from "@/lib/config";
+import { getSiteInfo } from "@/lib/site-info";
 
 import "./globals.css";
 
@@ -17,14 +19,17 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#ffffff" };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const { playStoreUrl, appStoreUrl } = await getSiteInfo();
   return (
     <html lang="es-AR" className={`${display.variable} ${text.variable}`}>
       <body>
         <a className="skip" href="#contenido">
           Ir al contenido
         </a>
-        {children}
+        <StoreLinks playStoreUrl={playStoreUrl} appStoreUrl={appStoreUrl}>
+          {children}
+        </StoreLinks>
       </body>
     </html>
   );

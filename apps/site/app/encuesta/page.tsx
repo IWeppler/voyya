@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
 import { RememberSource } from "@/components/remember-source";
 import merchant from "@/images/almacen.webp";
 import customer from "@/images/comida-hamburguesa.webp";
+import { surveyMetadata } from "@/lib/survey-metadata";
 
-export const metadata: Metadata = { title: "Contanos cómo pedís o vendés", description: "Unas preguntas cortas para armar Voyya con la gente de Tostado." };
+export const metadata = surveyMetadata("Contanos cómo pedís o vendés", "Unas preguntas cortas para armar Voyya con la gente de Tostado.", "/encuesta");
 
 export default function SurveyStartPage() {
   return (

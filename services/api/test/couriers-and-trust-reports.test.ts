@@ -95,8 +95,10 @@ beforeAll(async () => {
   zoneId = (
     await req("POST", `/v1/merchants/${merchantId}/branches/${branchId}/zones`, { token: owner, payload: { name: "Barrio Norte", feeMinor: 150000 } })
   ).json().id;
+  const removePlaceholder = await ctx.placeholderProduct(merchantId);
   await req("POST", `/v1/merchants/${merchantId}/submit`, { token: owner });
   await req("POST", `/v1/admin/merchants/${merchantId}/approve`, { token: admin });
+  await removePlaceholder();
   productId = (
     await req("POST", `/v1/merchants/${merchantId}/menu/products`, {
       token: owner,

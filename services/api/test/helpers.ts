@@ -24,6 +24,11 @@ export interface TestContext {
   adminToken(): Promise<string>;
   /** Token de un cliente registrado (con perfil): el único que puede hacer pedidos (ADR 0026). */
   customerToken(profile?: { displayName?: string; phone?: string }): Promise<string>;
+  /**
+   * Un producto de relleno para poder enviar y aprobar un comercio (ADR 0108). Devuelve cómo
+   * sacarlo, así no cambia el catálogo que arma cada test.
+   */
+  placeholderProduct(merchantId: string): Promise<() => Promise<void>>;
   close(): Promise<void>;
 }
 
@@ -90,6 +95,15 @@ export async function createTestContext(
         .insert(schema.customerProfiles)
         .values({ userId, displayName: profile.displayName ?? "Ana", phone: profile.phone ?? "3491 555-123" });
       return token;
+    },
+    async placeholderProduct(merchantId) {
+      const [row] = await db
+        .insert(schema.products)
+        .values({ merchantId, name: "Relleno", priceMinor: 100 })
+        .returning({ id: schema.products.id });
+      return async () => {
+        await db.delete(schema.products).where(eq(schema.products.id, row!.id));
+      };
     },
     async close() {
       await app.close();

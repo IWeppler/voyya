@@ -394,8 +394,10 @@ describe("menú público", () => {
     await req("PUT", `/v1/merchants/${merchantId}/branches/${branch.id}/hours`, owner, {
       ranges: [{ weekday: 5, opensAt: "20:00", closesAt: "01:00" }],
     });
+    const removePlaceholder = await ctx.placeholderProduct(merchantId);
     await req("POST", `/v1/merchants/${merchantId}/submit`, owner);
     expect((await req("POST", `/v1/admin/merchants/${merchantId}/approve`, admin)).statusCode).toBe(200);
+    await removePlaceholder();
 
     // Una sección oculta con un producto, y un producto archivado.
     const hidden = (await req("POST", `${menuUrl()}/sections`, owner, { name: "Ocultos", active: false })).json();

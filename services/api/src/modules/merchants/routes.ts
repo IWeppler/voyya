@@ -25,6 +25,7 @@ import {
   getMerchantForAdmin,
   getMerchantForMember,
   listApprovedMerchantsInCity,
+  listComingMerchants,
   listBranchIdsInCity,
   listMerchantsForAdmin,
   listMyMerchants,
@@ -667,6 +668,28 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         freeDelivery: freeDelivery.has(m.id),
         featuredRank: featuredRank.get(m.id) ?? null,
       }));
+    },
+  );
+
+  app.get(
+    "/public/cities/:citySlug/coming-merchants",
+    {
+      config: { cacheSeconds: 60 },
+      schema: {
+        tags: ["merchants"],
+        summary: "Comercios que se suman: todos los aprobados de la ciudad (web antes de abrir)",
+        description: "404 si la ciudad no existe o está inactiva.",
+        params: z.object({ citySlug: z.string().min(1).max(100) }),
+        response: {
+          200: z.array(z.object({ slug: z.string(), displayName: z.string(), categoryId: z.uuid(), logoUrl: z.string().nullable() })),
+          404: errorResponses[404],
+        },
+      },
+    },
+    async (request) => {
+      const list = await listComingMerchants(db, request.params.citySlug);
+      if (!list) throw notFound("Ciudad");
+      return list;
     },
   );
 

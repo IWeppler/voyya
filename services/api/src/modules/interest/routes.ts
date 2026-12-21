@@ -23,7 +23,7 @@ import { deleteInterest, listContacts, saveInterest } from "./service";
 import { addLaunchExpense, decideLaunchStage, deleteLaunchExpense, getLaunchPlan, launchPlanReport, merchantSetup, saveLaunchPlan } from "./launch-plan";
 import { interestResults, resultTotals } from "./results";
 import { createSponsorLink, listSponsorLinks, revokeSponsorLink, sponsorReport } from "./sponsors";
-import { saveSurvey } from "./surveys";
+import { customerCount, freeSpots, saveSurvey } from "./surveys";
 
 const security = [{ bearerAuth: [] }];
 const keysOf = <K extends string>(labels: Record<K, string>) => z.enum(Object.keys(labels) as [K, ...K[]]);
@@ -56,6 +56,9 @@ const resultTotalsSchema = {
 const adminResults = z.object({
   ...resultTotalsSchema,
   comments: z.array(z.object({ question: z.enum(["fairPrice", "dependsOn", "doubts"]), texts: z.array(z.string()) })).describe("Sin decir quién los escribió"),
+  wantedMerchants: z
+    .array(z.object({ name: z.string(), count: int }))
+    .describe("Comercios que los clientes quieren encontrar, del más nombrado al menos. Vacío para comercios y repartidores"),
 });
 const sharedResults = z.object(resultTotalsSchema).describe("Sin preguntas con menos de 5 respuestas");
 
@@ -151,7 +154,7 @@ export const contactSchema = z.object({
   email: z.string().nullable(),
   city: z.string().nullable(),
   source: z.string().nullable(),
-  answers: z.union([customerAnswers, merchantAnswers, courierAnswers]),
+  answers: z.union([customerAnswers, merchantAnswers, courierAnswers, z.strictObject({}).describe("Solo dejó el contacto (aviso corto, ADR 0108)")]),
   survey: surveyAnswers.nullable().describe("Lo que contestó en el cuestionario"),
   promoOptIn: z.boolean(),
   createdAt: z.string(),
@@ -167,7 +170,8 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         summary: "Dejar los datos en la web",
         description: "La respuesta es siempre la misma: no dice si la persona ya estaba anotada. 400 INVALID_CONTACT.",
         body: z.discriminatedUnion("audience", [
-          z.object({ audience: z.literal("CUSTOMER"), ...common, answers: customerAnswers }),
+          // El aviso de la web antes de abrir pide solo el celular o el email (ADR 0108).
+          z.object({ audience: z.literal("CUSTOMER"), ...common, name: common.name.optional(), city: common.city.optional(), promoOptIn: common.promoOptIn.optional(), answers: customerAnswers.optional() }),
           z.object({ audience: z.literal("MERCHANT"), ...common, answers: merchantAnswers }),
           z.object({ audience: z.literal("COURIER"), ...common, answers: courierAnswers }),
         ]),
@@ -187,7 +191,8 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       schema: {
         tags: ["interest"],
         summary: "Contestar un cuestionario",
-        description: "El contacto es opcional. 400 INVALID_ANSWERS o INVALID_CONTACT.",
+        description:
+          "El contacto es opcional, salvo para el cliente que pidió que le avisen y el comercio que eligió un próximo paso. 400 INVALID_ANSWERS, INVALID_CONTACT o CONTACT_REQUIRED.",
         body: z.object({
           audience: surveyAudience,
           answers: surveyAnswers,
@@ -195,13 +200,46 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
           source: common.source,
           trap: common.trap,
         }),
-        response: { 201: z.object({ ok: z.literal(true) }), ...errorResponses },
+        response: {
+          201: z.object({
+            ok: z.literal(true),
+            position: int.nullable().describe("Qué número de cliente es. Solo desde el 20"),
+            freeSpot: z.boolean().describe("Si el comercio entró entre los lugares sin cuota"),
+          }),
+          ...errorResponses,
+        },
       },
     },
     async (request, reply) => {
-      await saveSurvey(db, request.body);
-      return reply.code(201).send({ ok: true as const });
+      const outcome = await saveSurvey(db, request.body);
+      return reply.code(201).send({ ok: true as const, ...outcome });
     },
+  );
+
+  app.get(
+    "/public/survey-spots",
+    {
+      config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["interest"],
+        summary: "Lugares sin cuota que quedan para comercios",
+        response: { 200: z.object({ spotsLeft: int }), ...errorResponses },
+      },
+    },
+    async () => ({ spotsLeft: await freeSpots(db) }),
+  );
+
+  app.get(
+    "/public/survey-count",
+    {
+      config: { rateLimit: { max: 60, timeWindow: "1 minute" }, cacheSeconds: 60 },
+      schema: {
+        tags: ["interest"],
+        summary: "Cuántos vecinos ya se anotaron",
+        response: { 200: z.object({ customers: int }), ...errorResponses },
+      },
+    },
+    async () => ({ customers: await customerCount(db) }),
   );
 
   app.get(

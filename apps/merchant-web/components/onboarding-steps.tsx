@@ -20,6 +20,7 @@ export function OnboardingSteps({ merchant }: { merchant: MerchantDetail }) {
       done: !noLocation && !issues.has("BRANCH_WITHOUT_FULFILLMENT"),
       href: `${local}#zonas`,
     },
+    { label: "Menú con al menos un producto disponible", done: !issues.has("NO_PRODUCTS"), href: `/m/${merchant.id}/menu` },
   ];
 
   return (

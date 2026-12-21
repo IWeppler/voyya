@@ -49,30 +49,30 @@ describe("estado del comercio", () => {
 
 describe("checklist de onboarding", () => {
   it("sin sucursales activas", () => {
-    expect(onboardingProblems([])).toEqual([{ issue: OnboardingIssue.NO_ACTIVE_BRANCH }]);
-    expect(onboardingProblems([branch({ active: false })])).toEqual([{ issue: OnboardingIssue.NO_ACTIVE_BRANCH }]);
+    expect(onboardingProblems([], 1)).toEqual([{ issue: OnboardingIssue.NO_ACTIVE_BRANCH }]);
+    expect(onboardingProblems([branch({ active: false })], 1)).toEqual([{ issue: OnboardingIssue.NO_ACTIVE_BRANCH }]);
   });
 
   it("sucursal completa con retiro → listo", () => {
-    expect(onboardingProblems([branch()])).toEqual([]);
+    expect(onboardingProblems([branch()], 1)).toEqual([]);
   });
 
   it("sin horarios", () => {
-    expect(onboardingProblems([branch({ hoursCount: 0 })])).toEqual([
+    expect(onboardingProblems([branch({ hoursCount: 0 })], 1)).toEqual([
       { issue: OnboardingIssue.BRANCH_WITHOUT_HOURS, branchId: "b1" },
     ]);
   });
 
   it("envío sin zonas y sin retiro no alcanza; con una zona activa sí", () => {
     const noZones = branch({ acceptsPickup: false, acceptsDelivery: true, activeZonesCount: 0 });
-    expect(onboardingProblems([noZones])).toEqual([
+    expect(onboardingProblems([noZones], 1)).toEqual([
       { issue: OnboardingIssue.BRANCH_WITHOUT_FULFILLMENT, branchId: "b1" },
     ]);
-    expect(onboardingProblems([{ ...noZones, activeZonesCount: 1 }])).toEqual([]);
+    expect(onboardingProblems([{ ...noZones, activeZonesCount: 1 }], 1)).toEqual([]);
   });
 
   it("las sucursales inactivas no cuentan", () => {
-    expect(onboardingProblems([branch(), branch({ id: "b2", active: false, hoursCount: 0 })])).toEqual([]);
+    expect(onboardingProblems([branch(), branch({ id: "b2", active: false, hoursCount: 0 })], 1)).toEqual([]);
   });
 });
 

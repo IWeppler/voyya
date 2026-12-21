@@ -1,7 +1,7 @@
 "use client";
 
 import type { DirectoryMerchant } from "@pedilo/api-client";
-import { formatARS, INTEREST_CATEGORY_LABELS, localArgentinePhone } from "@pedilo/domain";
+import { formatARS, FREE_MERCHANT_SPOTS, FREE_MONTHS, INTEREST_CATEGORY_LABELS, localArgentinePhone } from "@pedilo/domain";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -39,6 +39,12 @@ export function MerchantsTable({ items }: { items: DirectoryMerchant[] }) {
             const { contact, merchantId } = m;
             const category = m.category ?? (contact && "businessName" in contact.answers ? INTEREST_CATEGORY_LABELS[contact.answers.category] : null);
             const situation = <Badge variant={SITUATIONS[m.situation].variant}>{SITUATIONS[m.situation].label}</Badge>;
+            // Entró entre los 10 primeros de la encuesta (ADR 0107).
+            const freeSpot = m.freeSpot && (
+              <Badge variant="outline" title={`Entró entre los primeros ${FREE_MERCHANT_SPOTS} de la encuesta`}>
+                Sin cuota {FREE_MONTHS} meses
+              </Badge>
+            );
             return (
               <TableRow key={merchantId ?? contact?.id} className="relative">
                 <TableCell className="w-full max-w-0 py-2 pl-4">
@@ -62,9 +68,17 @@ export function MerchantsTable({ items }: { items: DirectoryMerchant[] }) {
                   <p className="truncate text-xs text-muted-foreground tabular-nums">
                     {[category, localArgentinePhone(m.phone) || m.contactPhone].filter(Boolean).join(" · ")}
                   </p>
-                  <div className="mt-1 sm:hidden">{situation}</div>
+                  <div className="mt-1 flex flex-wrap gap-1 sm:hidden">
+                    {situation}
+                    {freeSpot}
+                  </div>
                 </TableCell>
-                <TableCell className="max-sm:hidden">{situation}</TableCell>
+                <TableCell className="max-sm:hidden">
+                  <div className="flex flex-wrap gap-1">
+                    {situation}
+                    {freeSpot}
+                  </div>
+                </TableCell>
                 <TableCell className="max-lg:hidden">
                   {m.fee?.amountMinor === 0 ? (
                     "Sin cargo"

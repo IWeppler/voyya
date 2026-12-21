@@ -46,6 +46,8 @@ export const OnboardingIssue = {
   BRANCH_WITHOUT_HOURS: "BRANCH_WITHOUT_HOURS",
   /** Una sucursal activa no acepta retiro ni tiene envío con al menos una zona activa. */
   BRANCH_WITHOUT_FULFILLMENT: "BRANCH_WITHOUT_FULFILLMENT",
+  /** No tiene ningún producto activo y disponible (ADR 0108). */
+  NO_PRODUCTS: "NO_PRODUCTS",
 } as const;
 export type OnboardingIssue = (typeof OnboardingIssue)[keyof typeof OnboardingIssue];
 
@@ -65,11 +67,13 @@ export interface OnboardingProblem {
 
 /**
  * Qué falta para poder enviar el comercio a revisión. Lista vacía = listo.
- * Cada sucursal activa debe tener horarios y al menos una forma de entrega.
+ * Cada sucursal activa debe tener horarios y al menos una forma de entrega, y el comercio
+ * al menos un producto disponible.
  */
-export function onboardingProblems(branches: readonly BranchReadiness[]): OnboardingProblem[] {
+export function onboardingProblems(branches: readonly BranchReadiness[], availableProducts: number): OnboardingProblem[] {
+  const catalog: OnboardingProblem[] = availableProducts > 0 ? [] : [{ issue: OnboardingIssue.NO_PRODUCTS }];
   const active = branches.filter((b) => b.active);
-  if (active.length === 0) return [{ issue: OnboardingIssue.NO_ACTIVE_BRANCH }];
+  if (active.length === 0) return [{ issue: OnboardingIssue.NO_ACTIVE_BRANCH }, ...catalog];
 
   const problems: OnboardingProblem[] = [];
   for (const b of active) {
@@ -79,5 +83,5 @@ export function onboardingProblems(branches: readonly BranchReadiness[]): Onboar
       problems.push({ issue: OnboardingIssue.BRANCH_WITHOUT_FULFILLMENT, branchId: b.id });
     }
   }
-  return problems;
+  return [...problems, ...catalog];
 }

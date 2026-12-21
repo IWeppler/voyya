@@ -3,6 +3,7 @@ export const SETTINGS_SECTIONS = [
   { href: "/cities", label: "Ciudades" },
   { href: "/categories", label: "Categorías" },
   { href: "/fees", label: "Tarifas" },
+  { href: "/web", label: "Web" },
 ] as const;
 
 /** `pathname` es esa sección o una página de adentro. */

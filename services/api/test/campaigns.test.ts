@@ -36,8 +36,10 @@ const merchant = async (name: string, rubro: string) => {
   ).json().id as string;
   const allDay = Array.from({ length: 7 }, (_, weekday) => ({ weekday, opensAt: "00:00", closesAt: "24:00" }));
   await req("PUT", `/v1/merchants/${id}/branches/${branch}/hours`, { token: owner, payload: { ranges: allDay } });
+  const removePlaceholder = await ctx.placeholderProduct(id);
   await req("POST", `/v1/merchants/${id}/submit`, { token: owner });
   await req("POST", `/v1/admin/merchants/${id}/approve`, { token: admin });
+  await removePlaceholder();
   return { id, branch };
 };
 
@@ -172,7 +174,7 @@ describe("campañas del inicio (ADR 0104)", () => {
     await ctx.db.update(orders).set({ status: "PICKED_UP" }).where(eq(orders.id, row!.id));
 
     const stats = (await req("GET", `/v1/admin/campaigns/${campaignId}`, { token: admin })).json().stats;
-    expect(stats).toEqual({ impressions: 2, clicks: 1, adds: 1, orders: 1, newCustomers: 1, salesMinor: 1_000_000, discountMinor: 0 });
+    expect(stats).toEqual({ impressions: 2, clicks: 1, webImpressions: 0, webClicks: 0, adds: 1, orders: 1, newCustomers: 1, salesMinor: 1_000_000, discountMinor: 0 });
   });
 
   it("busca productos de la ciudad para elegir a mano", async () => {

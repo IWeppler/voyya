@@ -12,7 +12,7 @@ import { AnswerBars } from "./answer-bars";
 /** Lo que contestaron en la web, una pregunta por gráfico. `href`: la misma etapa con otro público. */
 export async function SurveyResults({ audience, href }: { audience: InterestAudience; href: (audience: InterestAudience) => string }) {
   const results = await adminCall((api) => api.GET("/v1/admin/interest/results"));
-  const { total, questions, comments, merchantsLosing, lostPerMonthMinor } = results[audience];
+  const { total, questions, comments, merchantsLosing, lostPerMonthMinor, wantedMerchants } = results[audience];
   return (
     <div className="grid gap-6">
       <nav className="grid grid-cols-3 gap-2 sm:gap-4" aria-label="Quiénes contestaron">
@@ -70,8 +70,36 @@ export async function SurveyResults({ audience, href }: { audience: InterestAudi
         })}
       </div>
 
+      {wantedMerchants.length > 0 && <WantedMerchants items={wantedMerchants} />}
+
       {audience !== "COURIER" && comments.length > 0 && <Comments audience={audience} comments={comments} />}
     </div>
+  );
+}
+
+/** Los comercios que nombraron los clientes: para decirle a cada uno cuántos vecinos lo quieren en Voyya. */
+function WantedMerchants({ items }: { items: InterestResults["CUSTOMER"]["wantedMerchants"] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h3>Qué comercios quieren encontrar</h3>
+        </CardTitle>
+        <CardDescription>Se juntan los que escribieron el mismo nombre de distintas formas</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ol className="divide-y">
+          {items.map(({ name, count }) => (
+            <li key={name} className="flex items-baseline justify-between gap-4 py-2">
+              <span className="min-w-0 break-words">{name}</span>
+              <span className="shrink-0 text-muted-foreground tabular-nums">
+                {count} {count === 1 ? "vecino" : "vecinos"}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </CardContent>
+    </Card>
   );
 }
 

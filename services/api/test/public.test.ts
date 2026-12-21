@@ -53,8 +53,10 @@ async function merchantWith(opts: {
     await req("POST", `/v1/merchants/${m.id}/branches/${branch.id}/zones`, owner, { name: "Lejos", feeMinor: opts.delivery.feeMinor * 2 });
   }
   if (opts.approve) {
+    const removePlaceholder = await ctx.placeholderProduct(m.id);
     await req("POST", `/v1/merchants/${m.id}/submit`, owner);
     await req("POST", `/v1/admin/merchants/${m.id}/approve`, admin);
+    await removePlaceholder();
   }
   return m as { id: string; slug: string };
 }

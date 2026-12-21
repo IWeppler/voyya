@@ -2,7 +2,11 @@
 
 import type { SurveyBody } from "@pedilo/api-client";
 import {
+  contactRequired,
+  CUSTOMER_COUNT_FROM,
   formatARSWhole,
+  FREE_MERCHANT_SPOTS,
+  FREE_MONTHS,
   lostPerMonthMinor,
   parseContact,
   type SurveyAnswers,
@@ -14,9 +18,10 @@ import {
 import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from "react";
 
 import { PRIVACY_URL } from "@/lib/config";
-import { type FieldErrors, sendSurvey, visitSource } from "@/lib/interest";
+import { type FieldErrors, freeSpotsLeft, sendSurvey, type SurveyOutcome, visitSource } from "@/lib/interest";
 
 import { Choices, Errors, Field, LongField, Trap } from "./form-fields";
+import { ShareSurvey } from "./share-survey";
 import { ADVANCE_MS, Progress, StepActions, StepTitle } from "./step";
 
 /** Lo contestado se guarda mientras dure la visita: volver atrás en el celular no borra nada. El contacto no se guarda. */
@@ -62,7 +67,9 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
   const [errors, setErrors] = useState<FieldErrors>({});
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const [sent, setSent] = useState<{ name: string; contact: boolean } | null>(null);
+  const [sent, setSent] = useState<({ name: string; contact: boolean } & SurveyOutcome) | null>(null);
+  /** Lugares sin cuota que quedan, solo para comercios. null: no se sabe o no corresponde. */
+  const [spots, setSpots] = useState<number | null>(null);
 
   const { answers, numbers } = draft;
   const screens = surveyScreens(audience, answers);
@@ -71,12 +78,14 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
   const last = step === screens.length - 1;
   const loss = lostPerMonthMinor(answers.lostOrders, answers.ticketMinor);
   const isMerchant = audience === "MERCHANT";
+  const needsContact = contactRequired(audience, answers);
 
   useEffect(() => {
     visitSource();
     const saved = readDraft(audience);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage no existe en el servidor
     if (saved) setDraft(saved);
+    if (audience === "MERCHANT") void freeSpotsLeft().then(setSpots);
   }, [audience]);
   useEffect(() => {
     if (sent) title.current?.focus();
@@ -113,7 +122,11 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
   }
 
   function contactErrors(): FieldErrors {
-    if (!last || !contact.trim()) return {};
+    if (!last) return {};
+    if (!contact.trim()) {
+      if (!needsContact) return {};
+      return { contact: isMerchant ? "Dejanos tu celular para escribirte." : "Dejanos tu celular o email para avisarte." };
+    }
     const parsed = parseContact(contact);
     if (isMerchant ? parsed?.phone : parsed) return {};
     return {
@@ -144,11 +157,11 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
     const given = Object.fromEntries(Object.entries(answers).filter(([, v]) => v !== undefined)) as SurveyBody["answers"];
     setFailed(null);
     setSending(true);
-    const problem = await sendSurvey({ audience, answers: given, contact: contact.trim() || null, source: visitSource(), ...(trap && { trap }) });
+    const result = await sendSurvey({ audience, answers: given, contact: contact.trim() || null, source: visitSource(), ...(trap && { trap }) });
     setSending(false);
-    if (problem) return setFailed(problem);
+    if ("problem" in result) return setFailed(result.problem);
     writeDraft(audience, null);
-    setSent({ name: typeof answers.personName === "string" ? answers.personName.trim() : "", contact: contact.trim() !== "" });
+    setSent({ name: typeof answers.personName === "string" ? answers.personName.trim() : "", contact: contact.trim() !== "", ...result.outcome });
   }
 
   if (sent) {
@@ -159,7 +172,20 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
           <StepTitle id="pregunta" ref={title}>
             {sent.name ? `Listo, ${sent.name}` : "Gracias por contestar"}
           </StepTitle>
+          {sent.position !== null && sent.position >= CUSTOMER_COUNT_FROM && (
+            <p className="loss">
+              <strong>Sos el vecino N.º {sent.position}</strong>
+              en sumarse a Voyya en Tostado.
+            </p>
+          )}
+          {sent.freeSpot && (
+            <p className="loss">
+              <strong>Te tocó un lugar sin cuota</strong>
+              No pagás la cuota por {FREE_MONTHS} meses.
+            </p>
+          )}
           <p>{thanks(audience, sent.contact, answers.nextStep)}</p>
+          <ShareSurvey audience={audience} />
         </div>
       </div>
     );
@@ -179,6 +205,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
           {screen.intro?.map((text) => (
             <p key={text}>{text}</p>
           ))}
+          {spots !== null && spots > 0 && (screen.id === "voyya" || last) && <FreeSpots left={spots} />}
           {screen.questions.map((q) => (
             <Question
               key={q.key}
@@ -207,7 +234,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
             <>
               <Field
                 name="contact"
-                label={isMerchant ? "Tu celular (opcional)" : "Tu celular o email (opcional)"}
+                label={`${isMerchant ? "Tu celular" : "Tu celular o email"}${needsContact ? "" : " (opcional)"}`}
                 placeholder="3491 555123"
                 {...(isMerchant ? { type: "tel", autoComplete: "tel", maxLength: 30 } : { autoCapitalize: "none", maxLength: 254 })}
                 value={contact}
@@ -279,6 +306,18 @@ function Question({ question: q, value, labelledBy, typed, onAnswer, onTap, onTy
         onType(e.target.value, whole !== undefined && q.type === "money" ? whole * 100 : whole);
       }}
     />
+  );
+}
+
+/** Los lugares sin cuota que quedan (ADR 0107). El contador arranca en 5; con 0 no se muestra. */
+function FreeSpots({ left }: { left: number }) {
+  return (
+    <p className="spots">
+      Los primeros {FREE_MERCHANT_SPOTS} comercios no pagan la cuota por {FREE_MONTHS} meses.{" "}
+      <strong>
+        {left === 1 ? "Queda 1 lugar" : `Quedan ${left} lugares`}
+      </strong>
+    </p>
   );
 }
 

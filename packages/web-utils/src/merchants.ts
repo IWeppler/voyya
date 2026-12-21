@@ -14,6 +14,7 @@ export const ONBOARDING_ISSUE_LABELS: Record<OnboardingProblem["issue"], string>
   NO_ACTIVE_BRANCH: "Cargá la dirección del local y activá la recepción de pedidos.",
   BRANCH_WITHOUT_HOURS: "Falta cargar el horario de atención.",
   BRANCH_WITHOUT_FULFILLMENT: "Tenés que aceptar retiro en el local o hacer envíos con al menos una zona.",
+  NO_PRODUCTS: "No tiene productos disponibles cargados.",
 };
 
 const WEEKDAY_LABELS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"] as const;

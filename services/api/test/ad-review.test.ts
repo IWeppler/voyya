@@ -119,9 +119,11 @@ beforeAll(async () => {
   ).json().id;
   const ranges = Array.from({ length: 7 }, (_, weekday) => ({ weekday, opensAt: "00:00", closesAt: "24:00" }));
   await req("PUT", `/v1/merchants/${merchantId}/branches/${branchId}/hours`, { token: owner, payload: { ranges } });
+  const removePlaceholder = await ctx.placeholderProduct(merchantId);
   await req("POST", `/v1/merchants/${merchantId}/submit`, { token: owner });
   expect((await pending()).merchants).toBe(1);
   await req("POST", `/v1/admin/merchants/${merchantId}/approve`, { token: admin });
+  await removePlaceholder();
 });
 afterAll(async () => {
   await ctx.close();

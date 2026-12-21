@@ -1453,7 +1453,7 @@ export interface paths {
                                         /** @enum {string} */
                                         vehicle: "WALK" | "BIKE" | "MOTO" | "CAR";
                                         availability: ("LUNCH" | "DINNER" | "WEEKEND")[];
-                                    };
+                                    } | Record<string, never>;
                                     /** @description Lo que contestó en el cuestionario */
                                     survey: {
                                         [key: string]: string | string[] | number;
@@ -3626,7 +3626,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -3981,7 +3981,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -4244,7 +4244,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -4660,7 +4660,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -4920,7 +4920,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -5174,7 +5174,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -5411,7 +5411,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -5663,7 +5663,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -7227,6 +7227,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/cities/{citySlug}/coming-merchants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Comercios que se suman: todos los aprobados de la ciudad (web antes de abrir)
+         * @description 404 si la ciudad no existe o está inactiva.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    citySlug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            slug: string;
+                            displayName: string;
+                            /** Format: uuid */
+                            categoryId: string;
+                            logoUrl: string | null;
+                        }[];
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/cities/{citySlug}/offers": {
         parameters: {
             query?: never;
@@ -7782,7 +7844,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -8311,7 +8373,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -8573,7 +8635,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -8830,7 +8892,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -9235,7 +9297,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -9491,7 +9553,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -9753,7 +9815,7 @@ export interface paths {
                                 ready: boolean;
                                 problems: {
                                     /** @enum {string} */
-                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT" | "NO_PRODUCTS";
                                     /** Format: uuid */
                                     branchId?: string;
                                 }[];
@@ -18496,7 +18558,7 @@ export interface paths {
                                         /** @enum {string} */
                                         vehicle: "WALK" | "BIKE" | "MOTO" | "CAR";
                                         availability: ("LUNCH" | "DINNER" | "WEEKEND")[];
-                                    };
+                                    } | Record<string, never>;
                                     /** @description Lo que contestó en el cuestionario */
                                     survey: {
                                         [key: string]: string | string[] | number;
@@ -18509,6 +18571,8 @@ export interface paths {
                                 /** @description En formato internacional; null si no es un celular válido */
                                 phone: string | null;
                                 contactPhone: string;
+                                /** @description Entró entre los 10 primeros de la encuesta: no paga la cuota por 3 meses (ADR 0107) */
+                                freeSpot: boolean;
                                 /** @enum {string} */
                                 situation: "INTERESTED" | "DRAFT" | "PENDING_REVIEW" | "LISTED" | "DEBT_PAUSED" | "NO_CARD" | "SUSPENDED" | "REJECTED";
                                 /** @description Aprobado, sin Mercado Pago ni excepción */
@@ -28530,6 +28594,12 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         kind: "impression" | "click";
+                        /**
+                         * @description WEB: la web pública (ADR 0108)
+                         * @default APP
+                         * @enum {string}
+                         */
+                        channel?: "APP" | "WEB";
                     };
                 };
             };
@@ -28903,6 +28973,10 @@ export interface paths {
                             dueMinor: number;
                             paused: boolean;
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             clicks: number;
                             /** @description Historial de moderación */
                             events: {
@@ -29087,6 +29161,10 @@ export interface paths {
                             dueMinor: number;
                             paused: boolean;
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             clicks: number;
                             /** @description Historial de moderación */
                             events: {
@@ -29409,6 +29487,10 @@ export interface paths {
                             dueMinor: number;
                             paused: boolean;
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             clicks: number;
                             /** @description Historial de moderación */
                             events: {
@@ -29593,6 +29675,10 @@ export interface paths {
                             dueMinor: number;
                             paused: boolean;
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             clicks: number;
                             /** @description Historial de moderación */
                             events: {
@@ -29772,6 +29858,10 @@ export interface paths {
                             dueMinor: number;
                             paused: boolean;
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             clicks: number;
                             /** @description Historial de moderación */
                             events: {
@@ -29958,6 +30048,10 @@ export interface paths {
                             dueMinor: number;
                             paused: boolean;
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             clicks: number;
                             /** @description Historial de moderación */
                             events: {
@@ -30133,6 +30227,10 @@ export interface paths {
                             dueMinor: number;
                             paused: boolean;
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             clicks: number;
                             /** @description Historial de moderación */
                             events: {
@@ -30316,6 +30414,10 @@ export interface paths {
                             dueMinor: number;
                             paused: boolean;
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             clicks: number;
                             /** @description Historial de moderación */
                             events: {
@@ -30469,6 +30571,10 @@ export interface paths {
                             cancelledAt: string | null;
                             /** @description Veces que se mostró, entre el inicio y la lista */
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             /** @description Veces que lo tocaron */
                             clicks: number;
                         }[];
@@ -30619,6 +30725,10 @@ export interface paths {
                             cancelledAt: string | null;
                             /** @description Veces que se mostró, entre el inicio y la lista */
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             /** @description Veces que lo tocaron */
                             clicks: number;
                         };
@@ -30770,6 +30880,10 @@ export interface paths {
                             cancelledAt: string | null;
                             /** @description Veces que se mostró, entre el inicio y la lista */
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             /** @description Veces que lo tocaron */
                             clicks: number;
                         };
@@ -31353,6 +31467,10 @@ export interface paths {
                             cancelledAt: string | null;
                             /** @description Veces que se mostró, entre el inicio y la lista */
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             /** @description Veces que lo tocaron */
                             clicks: number;
                         }[];
@@ -31503,6 +31621,10 @@ export interface paths {
                             cancelledAt: string | null;
                             /** @description Veces que se mostró, entre el inicio y la lista */
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             /** @description Veces que lo tocaron */
                             clicks: number;
                         };
@@ -31650,6 +31772,10 @@ export interface paths {
                             cancelledAt: string | null;
                             /** @description Veces que se mostró, entre el inicio y la lista */
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             /** @description Veces que lo tocaron */
                             clicks: number;
                         };
@@ -31816,6 +31942,10 @@ export interface paths {
                             dueMinor: number;
                             paused: boolean;
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             clicks: number;
                             /** @description Historial de moderación */
                             events: {
@@ -32003,6 +32133,10 @@ export interface paths {
                             dueMinor: number;
                             paused: boolean;
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             clicks: number;
                             /** @description Historial de moderación */
                             events: {
@@ -32185,6 +32319,10 @@ export interface paths {
                             dueMinor: number;
                             paused: boolean;
                             impressions: number;
+                            /** @description De esas vistas, las de la web */
+                            webImpressions: number;
+                            /** @description De esos toques, los de la web */
+                            webClicks: number;
                             clicks: number;
                             /** @description Historial de moderación */
                             events: {
@@ -32392,6 +32530,12 @@ export interface paths {
                         kind: "impression" | "click";
                         /** @enum {string} */
                         surface: "HOME" | "LIST";
+                        /**
+                         * @description WEB: la web pública (ADR 0108)
+                         * @default APP
+                         * @enum {string}
+                         */
+                        channel?: "APP" | "WEB";
                     };
                 };
             };
@@ -32435,6 +32579,12 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         kind: "impression" | "click";
+                        /**
+                         * @description WEB: la web pública (ADR 0108)
+                         * @default APP
+                         * @enum {string}
+                         */
+                        channel?: "APP" | "WEB";
                     };
                 };
             };
@@ -32564,6 +32714,12 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         kind: "impression" | "click" | "add";
+                        /**
+                         * @description WEB: la web pública (ADR 0108)
+                         * @default APP
+                         * @enum {string}
+                         */
+                        channel?: "APP" | "WEB";
                     };
                 };
             };
@@ -32636,6 +32792,10 @@ export interface paths {
                             stats: {
                                 /** @description Veces que se vio en el inicio */
                                 impressions: number;
+                                /** @description De esas vistas, las de la web */
+                                webImpressions: number;
+                                /** @description De esos toques, los de la web */
+                                webClicks: number;
                                 /** @description Toques en un producto o comercio de la campaña */
                                 clicks: number;
                                 /** @description Productos agregados al carrito desde la campaña */
@@ -32812,6 +32972,10 @@ export interface paths {
                             stats: {
                                 /** @description Veces que se vio en el inicio */
                                 impressions: number;
+                                /** @description De esas vistas, las de la web */
+                                webImpressions: number;
+                                /** @description De esos toques, los de la web */
+                                webClicks: number;
                                 /** @description Toques en un producto o comercio de la campaña */
                                 clicks: number;
                                 /** @description Productos agregados al carrito desde la campaña */
@@ -32976,6 +33140,10 @@ export interface paths {
                             stats: {
                                 /** @description Veces que se vio en el inicio */
                                 impressions: number;
+                                /** @description De esas vistas, las de la web */
+                                webImpressions: number;
+                                /** @description De esos toques, los de la web */
+                                webClicks: number;
                                 /** @description Toques en un producto o comercio de la campaña */
                                 clicks: number;
                                 /** @description Productos agregados al carrito desde la campaña */
@@ -33153,6 +33321,10 @@ export interface paths {
                             stats: {
                                 /** @description Veces que se vio en el inicio */
                                 impressions: number;
+                                /** @description De esas vistas, las de la web */
+                                webImpressions: number;
+                                /** @description De esos toques, los de la web */
+                                webClicks: number;
                                 /** @description Toques en un producto o comercio de la campaña */
                                 clicks: number;
                                 /** @description Productos agregados al carrito desde la campaña */
@@ -33439,6 +33611,10 @@ export interface paths {
                             stats: {
                                 /** @description Veces que se vio en el inicio */
                                 impressions: number;
+                                /** @description De esas vistas, las de la web */
+                                webImpressions: number;
+                                /** @description De esos toques, los de la web */
+                                webClicks: number;
                                 /** @description Toques en un producto o comercio de la campaña */
                                 clicks: number;
                                 /** @description Productos agregados al carrito desde la campaña */
@@ -33610,6 +33786,10 @@ export interface paths {
                             stats: {
                                 /** @description Veces que se vio en el inicio */
                                 impressions: number;
+                                /** @description De esas vistas, las de la web */
+                                webImpressions: number;
+                                /** @description De esos toques, los de la web */
+                                webClicks: number;
                                 /** @description Toques en un producto o comercio de la campaña */
                                 clicks: number;
                                 /** @description Productos agregados al carrito desde la campaña */
@@ -33762,6 +33942,10 @@ export interface paths {
                             stats: {
                                 /** @description Veces que se vio en el inicio */
                                 impressions: number;
+                                /** @description De esas vistas, las de la web */
+                                webImpressions: number;
+                                /** @description De esos toques, los de la web */
+                                webClicks: number;
                                 /** @description Toques en un producto o comercio de la campaña */
                                 clicks: number;
                                 /** @description Productos agregados al carrito desde la campaña */
@@ -34327,17 +34511,17 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         audience: "CUSTOMER";
-                        name: string;
+                        name?: string;
                         /** @description Celular argentino, o email si es un cliente */
                         contact: string;
-                        city: string;
+                        city?: string;
                         /** @description Acepta recibir novedades y promociones */
-                        promoOptIn: boolean;
+                        promoOptIn?: boolean;
                         /** @description De qué link o QR vino */
                         source?: string | null;
                         /** @description Siempre vacío: lo llenan los bots */
                         trap?: string;
-                        answers: {
+                        answers?: {
                             /** @enum {string} */
                             wouldUse: "YES" | "MAYBE" | "NO";
                             /** @enum {string} */
@@ -34509,7 +34693,7 @@ export interface paths {
         put?: never;
         /**
          * Contestar un cuestionario
-         * @description El contacto es opcional. 400 INVALID_ANSWERS o INVALID_CONTACT.
+         * @description El contacto es opcional, salvo para el cliente que pidió que le avisen y el comercio que eligió un próximo paso. 400 INVALID_ANSWERS, INVALID_CONTACT o CONTACT_REQUIRED.
          */
         post: {
             parameters: {
@@ -34544,6 +34728,10 @@ export interface paths {
                         "application/json": {
                             /** @enum {boolean} */
                             ok: true;
+                            /** @description Qué número de cliente es. Solo desde el 20 */
+                            position: number | null;
+                            /** @description Si el comercio entró entre los lugares sin cuota */
+                            freeSpot: boolean;
                         };
                     };
                 };
@@ -34645,6 +34833,262 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/survey-spots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lugares sin cuota que quedan para comercios */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            spotsLeft: number;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/survey-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cuántos vecinos ya se anotaron */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            customers: number;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/interest/results": {
         parameters: {
             query?: never;
@@ -34693,6 +35137,11 @@ export interface paths {
                                     question: "fairPrice" | "dependsOn" | "doubts";
                                     texts: string[];
                                 }[];
+                                /** @description Comercios que los clientes quieren encontrar, del más nombrado al menos. Vacío para comercios y repartidores */
+                                wantedMerchants: {
+                                    name: string;
+                                    count: number;
+                                }[];
                             };
                             MERCHANT: {
                                 /** @description Personas que contestaron. Quien no dejó su contacto puede estar repetido */
@@ -34715,6 +35164,11 @@ export interface paths {
                                     question: "fairPrice" | "dependsOn" | "doubts";
                                     texts: string[];
                                 }[];
+                                /** @description Comercios que los clientes quieren encontrar, del más nombrado al menos. Vacío para comercios y repartidores */
+                                wantedMerchants: {
+                                    name: string;
+                                    count: number;
+                                }[];
                             };
                             COURIER: {
                                 /** @description Personas que contestaron. Quien no dejó su contacto puede estar repetido */
@@ -34736,6 +35190,11 @@ export interface paths {
                                     /** @enum {string} */
                                     question: "fairPrice" | "dependsOn" | "doubts";
                                     texts: string[];
+                                }[];
+                                /** @description Comercios que los clientes quieren encontrar, del más nombrado al menos. Vacío para comercios y repartidores */
+                                wantedMerchants: {
+                                    name: string;
+                                    count: number;
                                 }[];
                             };
                         };
@@ -34903,7 +35362,7 @@ export interface paths {
                                     /** @enum {string} */
                                     vehicle: "WALK" | "BIKE" | "MOTO" | "CAR";
                                     availability: ("LUNCH" | "DINNER" | "WEEKEND")[];
-                                };
+                                } | Record<string, never>;
                                 /** @description Lo que contestó en el cuestionario */
                                 survey: {
                                     [key: string]: string | string[] | number;
@@ -36835,6 +37294,400 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/site-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contacto y tiendas de la web */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            /** @description Null: la web dice «Muy pronto» */
+                            playStoreUrl: string | null;
+                            /** @description Null: la web dice «Muy pronto en iPhone» */
+                            appStoreUrl: string | null;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/site-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contacto y tiendas de la web */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            /** @description Null: la web dice «Muy pronto» */
+                            playStoreUrl: string | null;
+                            /** @description Null: la web dice «Muy pronto en iPhone» */
+                            appStoreUrl: string | null;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        /** Cambiar contacto y tiendas de la web */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        contactEmail: string | null;
+                        contactPhone: string | null;
+                        /** @description Null: la web dice «Muy pronto» */
+                        playStoreUrl: string | null;
+                        /** @description Null: la web dice «Muy pronto en iPhone» */
+                        appStoreUrl: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            /** @description Null: la web dice «Muy pronto» */
+                            playStoreUrl: string | null;
+                            /** @description Null: la web dice «Muy pronto en iPhone» */
+                            appStoreUrl: string | null;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;

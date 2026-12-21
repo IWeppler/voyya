@@ -77,8 +77,10 @@ beforeAll(async () => {
     const branch = (await mine("POST", "/branches", { name: "Centro", cityId, addressLine: "San Martín 123", acceptsPickup: true }, at)).json().id;
     const ranges = Array.from({ length: 7 }, (_, weekday) => ({ weekday, opensAt: "00:00", closesAt: "24:00" }));
     await mine("PUT", `/branches/${branch}/hours`, { ranges }, at);
+    const removePlaceholder = await ctx.placeholderProduct(ids[at]!);
     await mine("POST", "/submit", undefined, at);
     await req("POST", `/v1/admin/merchants/${ids[at]}/approve`, { token: admin });
+    await removePlaceholder();
   }
   productId = (await mine("POST", "/menu/products", { name: "Muzzarella", priceMinor: 900_000, variants: [], modifierGroups: [] })).json().id;
 });

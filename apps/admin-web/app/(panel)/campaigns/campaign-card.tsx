@@ -21,8 +21,8 @@ const pct = (part: number, total: number) => (total > 0 ? `${((part / total) * 1
 /** Los números de la campaña, en el orden del embudo: se vio → se tocó → se agregó → se pidió. */
 export function CampaignStats({ stats }: { stats: Campaign["stats"] }) {
   const items: Array<[string, string, string?]> = [
-    ["Vistas", stats.impressions.toLocaleString("es-AR")],
-    ["Toques", stats.clicks.toLocaleString("es-AR"), `${pct(stats.clicks, stats.impressions)} de las vistas`],
+    ["Vistas", stats.impressions.toLocaleString("es-AR"), stats.webImpressions ? `${stats.webImpressions.toLocaleString("es-AR")} desde la web` : undefined],
+    ["Toques", stats.clicks.toLocaleString("es-AR"), `${pct(stats.clicks, stats.impressions)} de las vistas${stats.webClicks ? ` · ${stats.webClicks.toLocaleString("es-AR")} desde la web` : ""}`],
     ["Agregados al carrito", stats.adds.toLocaleString("es-AR")],
     ["Pedidos", stats.orders.toLocaleString("es-AR"), stats.newCustomers ? `${stats.newCustomers} de clientes nuevos` : undefined],
     ["Ventas", formatARS(stats.salesMinor), stats.discountMinor ? `${formatARS(stats.discountMinor)} en descuentos` : undefined],

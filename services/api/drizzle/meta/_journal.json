@@ -589,6 +589,20 @@
       "when": 1797785840045,
       "tag": "0083_medicion_de_destacados",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797860243818,
+      "tag": "0084_web_publica",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1797863441677,
+      "tag": "0085_datos_de_la_web",
+      "breakpoints": true
     }
   ]
 }

@@ -93,6 +93,9 @@ export const promotionOfferStats = pgTable(
     day: date("day").notNull(),
     impressions: integer("impressions").notNull().default(0),
     clicks: integer("clicks").notNull().default(0),
+    /** La parte que vino de la web pública (ADR 0108): ya está contada en el total. */
+    webImpressions: integer("web_impressions").notNull().default(0),
+    webClicks: integer("web_clicks").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.promotionId, t.day] })],
 );

@@ -133,7 +133,7 @@ async function FeaturedSection() {
                   {formatARS(f.priceMinor)}
                 </span>
                 {f.phase !== "AWAITING_PAYMENT" && f.phase !== "SCHEDULED" && (
-                  <span className="text-muted-foreground">{f.impressions} vistas · {f.clicks} toques</span>
+                  <span className="text-muted-foreground">{f.impressions} vistas · {f.clicks} toques{f.webImpressions > 0 && ` (web: ${f.webImpressions} · ${f.webClicks})`}</span>
                 )}
               </div>
               {(f.phase === "LIVE" || f.phase === "SCHEDULED") && <FeaturedCancel id={f.id} />}
@@ -244,7 +244,7 @@ async function AdsSection({ searchParams }: { searchParams: PageProps<"/ads">["s
               </p>
               {b.status === "APPROVED" && (
                 <p className="text-muted-foreground">
-                  {b.impressions} vistas · {b.clicks} toques
+                  {b.impressions} vistas · {b.clicks} toques{b.webImpressions > 0 && ` (web: ${b.webImpressions} · ${b.webClicks})`}
                 </p>
               )}
               {b.rejectionReason && <p className="text-destructive">Motivo: {b.rejectionReason}</p>}

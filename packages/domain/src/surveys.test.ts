@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkSurvey, lostPerMonthMinor, signupAnswers, surveyQuestions, surveyScreens } from "./surveys";
+import { checkSurvey, contactRequired, freeSpotsLeft, lostPerMonthMinor, signupAnswers, surveyQuestions, surveyScreens } from "./surveys";
 
 const merchant = {
   businessName: "Pizzería Luis",
@@ -15,6 +15,7 @@ const merchant = {
   peakDelivery: "SOMETIMES",
   value: ["NEW_CUSTOMERS"],
   priceStyle: "FIXED",
+  monthlyFee: "FROM_10_TO_20",
   nextStep: "DEMO",
 };
 const customer = {
@@ -26,6 +27,7 @@ const customer = {
   nextOrder: "YES",
   feeStyle: "PER_ORDER",
   phoneOs: "ANDROID",
+  notify: "NO",
 };
 const ids = (audience: "CUSTOMER" | "MERCHANT", answers: Record<string, string>) => surveyScreens(audience, answers).map((s) => s.id);
 
@@ -44,7 +46,7 @@ describe("cuestionarios", () => {
 
   it("descarta lo que no corresponde: preguntas ocultas, claves y opciones inventadas", () => {
     const result = checkSurvey("CUSTOMER", { ...customer, orders30d: "NONE", otra: "x" });
-    expect(result).toEqual({ ok: true, answers: { orders30d: "NONE", nextOrder: "YES", feeStyle: "PER_ORDER", phoneOs: "ANDROID" } });
+    expect(result).toEqual({ ok: true, answers: { orders30d: "NONE", nextOrder: "YES", feeStyle: "PER_ORDER", phoneOs: "ANDROID", notify: "NO" } });
     expect(checkSurvey("CUSTOMER", { ...customer, nextOrder: "QUIZAS" })).toMatchObject({ ok: false, errors: { nextOrder: "Elegí una opción." } });
   });
 
@@ -62,11 +64,22 @@ describe("cuestionarios", () => {
     expect(checkSurvey("CUSTOMER", { ...customer, problems })).toMatchObject({ ok: true, answers: { problems } });
   });
 
-  it("no sugiere un precio: pregunta cuánto y cómo", () => {
-    for (const audience of ["CUSTOMER", "MERCHANT"] as const) {
-      expect(JSON.stringify(surveyScreens(audience, {}))).not.toMatch(/\$\s?\d/);
-      expect(surveyQuestions(audience).map((q) => q.key)).toContain("fairPrice");
-    }
+  it("al cliente no le sugiere un precio; al comercio le da rangos de cuota para sumarlos (ADR 0107)", () => {
+    expect(JSON.stringify(surveyScreens("CUSTOMER", {}))).not.toMatch(/\$\s?\d/);
+    expect(surveyQuestions("CUSTOMER").map((q) => q.key)).toContain("fairPrice");
+    expect(checkSurvey("MERCHANT", { ...merchant, monthlyFee: "UP_TO_10" })).toMatchObject({ ok: true, answers: { monthlyFee: "UP_TO_10" } });
+    expect(checkSurvey("MERCHANT", { ...merchant, monthlyFee: "El 5 por ciento" })).toMatchObject({ ok: false });
+  });
+
+  it("el contacto es obligatorio para el cliente que pidió el aviso y el comercio que quiere un próximo paso", () => {
+    expect(contactRequired("CUSTOMER", { notify: "YES" })).toBe(true);
+    expect(contactRequired("CUSTOMER", { notify: "NO" })).toBe(false);
+    expect(contactRequired("MERCHANT", { nextStep: "DEMO" })).toBe(true);
+    expect(contactRequired("MERCHANT", { nextStep: "NOTHING" })).toBe(false);
+  });
+
+  it("los lugares sin cuota arrancan en 5 y no bajan de 0", () => {
+    expect([0, 1, 5, 9].map(freeSpotsLeft)).toEqual([5, 4, 0, 0]);
   });
 
   it("es corto: hasta 7 pantallas para un cliente y 10 para un comercio", () => {

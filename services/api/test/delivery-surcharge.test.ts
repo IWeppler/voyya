@@ -61,8 +61,10 @@ beforeAll(async () => {
   await req("PUT", `/v1/merchants/${merchantId}/branches/${branchId}/hours`, { token: owner, payload: { ranges: allDay } });
   paidZone = (await req("POST", `/v1/merchants/${merchantId}/branches/${branchId}/zones`, { token: owner, payload: { name: "Tostado", feeMinor: 150_000 } })).json().id;
   freeZone = (await req("POST", `/v1/merchants/${merchantId}/branches/${branchId}/zones`, { token: owner, payload: { name: "Cerca", feeMinor: 0 } })).json().id;
+  const removePlaceholder = await ctx.placeholderProduct(merchantId);
   await req("POST", `/v1/merchants/${merchantId}/submit`, { token: owner });
   await req("POST", `/v1/admin/merchants/${merchantId}/approve`, { token: admin });
+  await removePlaceholder();
   productId = (
     await req("POST", `/v1/merchants/${merchantId}/menu/products`, { token: owner, payload: { name: "Pollo", priceMinor: 1_000_000, variants: [], modifierGroups: [] } })
   ).json().id;

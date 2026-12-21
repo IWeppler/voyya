@@ -10,6 +10,7 @@ import { chargeAdFee } from "../billing/service";
 import { findActiveCityBySlug } from "../geography/service";
 import { getMerchantAccess, getMerchantNames, listApprovedMerchantsInCity, merchantCityIds } from "../merchants/service";
 import { enqueueAdNotification } from "../notifications/service";
+import type { EventChannel } from "../../lib/event-channel";
 import { type AdBannerRow, AdBannerStatus, adBannerEvents, adBanners, adBannerStats, adPackages, adSettings } from "./schema";
 import { bannerProducts, resolveSubject, subjectImagePath } from "./subjects";
 
@@ -54,6 +55,9 @@ export interface BannerDto {
   dueMinor: number;
   paused: boolean;
   impressions: number;
+  /** La parte de vistas y toques que vino de la web (ADR 0108). */
+  webImpressions: number;
+  webClicks: number;
   clicks: number;
   events: Array<{ action: string; reason: string | null; createdAt: string }>;
   /** Quién tiene la imagen en revisión: la IA (segundos) o una persona. Null si no está en revisión. */
@@ -105,6 +109,8 @@ async function toDtos(db: DbOrTx, rows: AdBannerRow[], now = new Date()): Promis
         bannerId: adBannerStats.bannerId,
         impressions: sql<number>`sum(${adBannerStats.impressions})::int`,
         clicks: sql<number>`sum(${adBannerStats.clicks})::int`,
+        webImpressions: sql<number>`sum(${adBannerStats.webImpressions})::int`,
+        webClicks: sql<number>`sum(${adBannerStats.webClicks})::int`,
       })
       .from(adBannerStats)
       .where(inArray(adBannerStats.bannerId, ids))
@@ -131,6 +137,8 @@ async function toDtos(db: DbOrTx, rows: AdBannerRow[], now = new Date()): Promis
     dueMinor: dueOf(b),
     paused: b.pausedAt !== null,
     impressions: statsBy.get(b.id)?.impressions ?? 0,
+    webImpressions: statsBy.get(b.id)?.webImpressions ?? 0,
+    webClicks: statsBy.get(b.id)?.webClicks ?? 0,
     clicks: statsBy.get(b.id)?.clicks ?? 0,
     events: events
       .filter((e) => e.bannerId === b.id)
@@ -571,11 +579,15 @@ export async function listCityBanners(db: Db, citySlug: string, now = new Date()
 }
 
 /** Impresión o clic: contador del día (hora de Argentina). Ignora banners que no existen. */
-export async function trackBanner(db: Db, bannerId: string, kind: "impression" | "click", now = new Date()): Promise<void> {
+export async function trackBanner(db: Db, bannerId: string, kind: "impression" | "click", channel: EventChannel = "APP", now = new Date()): Promise<void> {
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(now);
   const [exists] = await db.select({ id: adBanners.id }).from(adBanners).where(eq(adBanners.id, bannerId));
   if (!exists) return;
-  const inc = kind === "impression" ? { impressions: 1, clicks: 0 } : { impressions: 0, clicks: 1 };
+  const web = channel === "WEB" ? 1 : 0;
+  const inc =
+    kind === "impression"
+      ? { impressions: 1, clicks: 0, webImpressions: web, webClicks: 0 }
+      : { impressions: 0, clicks: 1, webImpressions: 0, webClicks: web };
   await db
     .insert(adBannerStats)
     .values({ bannerId, day, ...inc })
@@ -583,8 +595,8 @@ export async function trackBanner(db: Db, bannerId: string, kind: "impression" |
       target: [adBannerStats.bannerId, adBannerStats.day],
       set:
         kind === "impression"
-          ? { impressions: sql`${adBannerStats.impressions} + 1` }
-          : { clicks: sql`${adBannerStats.clicks} + 1` },
+          ? { impressions: sql`${adBannerStats.impressions} + 1`, webImpressions: sql`${adBannerStats.webImpressions} + ${web}` }
+          : { clicks: sql`${adBannerStats.clicks} + 1`, webClicks: sql`${adBannerStats.webClicks} + ${web}` },
     });
 }
 

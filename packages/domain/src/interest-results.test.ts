@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { countAnswers, RESULT_QUESTIONS, resultAnswers } from "./interest-results";
+import { countAnswers, RESULT_QUESTIONS, resultAnswers, wantedMerchants } from "./interest-results";
 import { surveyQuestions } from "./surveys";
 
 const count = (audience: "CUSTOMER" | "MERCHANT", key: string, people: Parameters<typeof countAnswers>[1]) =>
@@ -32,5 +32,14 @@ describe("resultados de los formularios", () => {
     const categories = count("CUSTOMER", "categories", people);
     expect(categories.answered).toBe(1);
     expect(categories.counts.filter((c) => c.count > 0)).toEqual([{ option: "FOOD", count: 1 }, { option: "KIOSK", count: 1 }]);
+  });
+});
+
+describe("comercios que quieren encontrar", () => {
+  it("junta los que nombran al mismo comercio aunque lo escriban distinto, del más pedido al menos", () => {
+    expect(wantedMerchants(["Pizzería Luis", "pizzeria luis.", "PIZZERÍA  LUIS", "Heladería Sol", "  ", "Pizzería Luis"])).toEqual([
+      { name: "Pizzería Luis", count: 4 },
+      { name: "Heladería Sol", count: 1 },
+    ]);
   });
 });

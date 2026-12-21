@@ -43,8 +43,10 @@ beforeAll(async () => {
   ).json().id;
   const allDay = Array.from({ length: 7 }, (_, weekday) => ({ weekday, opensAt: "00:00", closesAt: "24:00" }));
   await req("PUT", `/v1/merchants/${merchantId}/branches/${branchId}/hours`, { token: owner, payload: { ranges: allDay } });
+  const removePlaceholder = await ctx.placeholderProduct(merchantId);
   await req("POST", `/v1/merchants/${merchantId}/submit`, { token: owner });
   await req("POST", `/v1/admin/merchants/${merchantId}/approve`, { token: admin });
+  await removePlaceholder();
 });
 afterAll(() => ctx.close());
 
@@ -64,6 +66,8 @@ describe("Mercado Pago para aparecer en la app (ADR 0071)", () => {
     expect(res.json()).toMatchObject({ requireCardPayment: true });
     expect(await listed()).toBe(false);
     expect(await opens()).toBe(404);
+    // En «Comercios que se suman» de la web sigue: está aprobado (ADR 0108).
+    expect((await req("GET", "/v1/public/cities/tostado/coming-merchants")).json()).toMatchObject([{ slug: "la-esquina", displayName: "La Esquina" }]);
     expect((await req("PUT", `/v1/customer/favorites/${merchantId}`, { token: buyer })).statusCode).toBe(404);
   });
 

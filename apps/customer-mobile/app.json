@@ -9,6 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "usesAppleSignIn": true,
+      "associatedDomains": ["applinks:voyya.com.ar"],
       "bundleIdentifier": "ar.voyya.customer",
       "config": {
         "usesNonExemptEncryption": false
@@ -177,6 +178,14 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "voyya.com.ar", "pathPrefix": "/tostado/" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "package": "ar.voyya.customer",
       "allowBackup": false,
       "blockedPermissions": [

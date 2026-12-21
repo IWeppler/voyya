@@ -15,7 +15,7 @@ export interface ResultQuestion {
   scale: boolean;
 }
 
-const SCALES = new Set(["nextOrder", "weeklyOrders", "peakDelivery"]);
+const SCALES = new Set(["nextOrder", "weeklyOrders", "peakDelivery", "monthlyFee"]);
 
 function fromSurvey(audience: "CUSTOMER" | "MERCHANT", ...keys: string[]): ResultQuestion[] {
   const questions = surveyQuestions(audience);
@@ -28,7 +28,7 @@ function fromSurvey(audience: "CUSTOMER" | "MERCHANT", ...keys: string[]): Resul
 /** Primero lo que más sirve para decidir. */
 export const RESULT_QUESTIONS: Record<InterestAudience, ResultQuestion[]> = {
   CUSTOMER: [
-    ...fromSurvey("CUSTOMER", "nextOrder"),
+    ...fromSurvey("CUSTOMER", "nextOrder", "notify"),
     { key: "categories", title: "Qué pedirían", options: INTEREST_CATEGORY_LABELS, multiple: true, scale: false },
     ...fromSurvey("CUSTOMER", "problems"),
     // Junta «¿cada cuánto pedís?» del formulario corto con los pedidos de los últimos 30 días del cuestionario.
@@ -38,7 +38,7 @@ export const RESULT_QUESTIONS: Record<InterestAudience, ResultQuestion[]> = {
   MERCHANT: [
     // Farmacia ya no se ofrece (SPEC); sigue acá para contar a quien la haya elegido antes.
     { key: "category", title: "Rubros", options: INTEREST_CATEGORY_LABELS, multiple: false, scale: false },
-    ...fromSurvey("MERCHANT", "weeklyOrders", "value", "priceStyle", "delivery", "peakDelivery", "noDeliveryReason", "channels", "menuPlace", "nextStep", "role"),
+    ...fromSurvey("MERCHANT", "weeklyOrders", "value", "priceStyle", "monthlyFee", "delivery", "peakDelivery", "noDeliveryReason", "channels", "menuPlace", "nextStep", "role"),
   ],
   COURIER: [
     { key: "vehicle", title: "Con qué se mueven", options: VEHICLE_LABELS, multiple: false, scale: false },
@@ -68,4 +68,39 @@ export function countAnswers(audience: InterestAudience, people: SurveyRecord[])
     });
     return { key, answered: picked.length, counts: Object.keys(options).map((option) => ({ option, count: picked.filter((p) => p.has(option)).length })) };
   });
+}
+
+/** «Pizzería Luis», «pizzeria luis.» y «PIZZERIA  LUIS» son el mismo comercio. */
+export const merchantNameKey = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9ñ ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * Los comercios que nombraron los clientes, del más pedido al menos (ADR 0107). Cada uno se muestra como lo escribió la
+ * mayoría. Sirve para decirle a un comercio cuántos vecinos lo quieren en Voyya.
+ */
+export function wantedMerchants(names: string[], limit = 30): { name: string; count: number }[] {
+  const groups = new Map<string, Map<string, number>>();
+  for (const raw of names) {
+    const key = merchantNameKey(raw);
+    if (!key) continue;
+    const spellings = groups.get(key) ?? new Map<string, number>();
+    const shown = raw.trim().replace(/\s+/g, " ");
+    spellings.set(shown, (spellings.get(shown) ?? 0) + 1);
+    groups.set(key, spellings);
+  }
+  return [...groups.values()]
+    .map((spellings) => {
+      // A igual cantidad, la escrita con más cuidado: con mayúsculas y tildes.
+      const care = (name: string) => [...name].filter((ch) => /\p{L}/u.test(ch) && ch !== merchantNameKey(ch)).length;
+      const sorted = [...spellings].sort((a, b) => b[1] - a[1] || care(b[0]) - care(a[0]));
+      return { name: sorted[0]![0], count: sorted.reduce((sum, [, n]) => sum + n, 0) };
+    })
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es"))
+    .slice(0, limit);
 }

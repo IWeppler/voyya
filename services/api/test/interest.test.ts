@@ -50,6 +50,19 @@ const list = async (query = "") => (await ctx.app.inject({ method: "GET", url: `
 const call = (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: object, token = admin) =>
   ctx.app.inject({ method, url, headers: bearer(token), ...(payload && { payload }) });
 
+describe("aviso corto de la web (ADR 0108)", () => {
+  it("guarda solo el contacto y no pisa lo que ya había contestado", async () => {
+    expect((await post({ audience: "CUSTOMER", contact: "3491 555-999", city: "Tostado" })).statusCode).toBe(201);
+    await post(customer);
+    await post({ audience: "CUSTOMER", contact: customer.contact });
+    const { items, total } = await list();
+    expect(total, JSON.stringify(await list())).toBe(2);
+    const [row] = await ctx.db.select().from(interestSignups).where(eq(interestSignups.contactKey, "+5493491555123"));
+    expect(row?.answers ?? items).toMatchObject({ wouldUse: "YES" });
+    expect((await post({ audience: "MERCHANT", contact: "3491 555-998", city: "Tostado" })).statusCode).toBe(400);
+  });
+});
+
 describe("contactos (ADR 0090)", () => {
   it("una sola lista, con buscador por nombre, comercio, celular o email", async () => {
     await post({ ...merchant, name: "José Ñáñez" });
@@ -141,8 +154,10 @@ describe("informe para patrocinadores (ADR 0087)", () => {
     const base = `/v1/merchants/${merchantId}`;
     const branchId = (await ok("POST", `${base}/branches`, owner, { name: "Centro", cityId, addressLine: "San Martín 1", acceptsPickup: true })).id;
     await ok("PUT", `${base}/branches/${branchId}/hours`, owner, { ranges: Array.from({ length: 7 }, (_, weekday) => ({ weekday, opensAt: "00:00", closesAt: "24:00" })) });
+    const removePlaceholder = await ctx.placeholderProduct(merchantId);
     await ok("POST", `${base}/submit`, owner);
     await ok("POST", `/v1/admin/merchants/${merchantId}/approve`, admin);
+    await removePlaceholder();
     const productId = (await ok("POST", `${base}/menu/products`, owner, { name: "Combo", priceMinor: 1_000_000, variants: [], modifierGroups: [] })).id;
     let n = 0;
     const buy = async (buyer: string, complete = true) => {
@@ -225,7 +240,7 @@ describe("informe para patrocinadores (ADR 0087)", () => {
   it("la validación cuenta encuestados y contactos, y la decisión del admin mueve las fechas", async () => {
     await post(merchant);
     await post(customer);
-    await ctx.app.inject({ method: "POST", url: "/v1/public/surveys", remoteAddress: "10.9.9.9", payload: { audience: "CUSTOMER", answers: { orders30d: "NONE", nextOrder: "YES", feeStyle: "PER_ORDER", phoneOs: "ANDROID" } } });
+    await ctx.app.inject({ method: "POST", url: "/v1/public/surveys", remoteAddress: "10.9.9.9", payload: { audience: "CUSTOMER", answers: { orders30d: "NONE", nextOrder: "YES", feeStyle: "PER_ORDER", phoneOs: "ANDROID", notify: "NO" } } });
     const day = (n: number) => new Date(Date.now() - n * 86_400_000 - 3 * 3_600_000).toISOString().slice(0, 10);
     const validation = {
       ...planStage,

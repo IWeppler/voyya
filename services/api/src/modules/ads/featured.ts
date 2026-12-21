@@ -8,6 +8,7 @@ import { chargeAdFee } from "../billing/service";
 import { findActiveCityBySlug, getCity } from "../geography/service";
 import { getMerchantAccess, getMerchantNames, merchantCityIds } from "../merchants/service";
 import { enqueueAdNotification } from "../notifications/service";
+import type { EventChannel } from "../../lib/event-channel";
 import { type FeaturedPlacementRow, featuredPlacements, featuredPlacementStats } from "./schema";
 import { adDates, getAdSettings, hoursOf, priceOf, shortWhen } from "./service";
 
@@ -34,6 +35,10 @@ export interface FeaturedDto {
   cancelledAt: string | null;
   /** Veces que se mostró y que lo tocaron, entre el inicio y la lista. */
   impressions: number;
+
+  webImpressions: number;
+
+  webClicks: number;
   clicks: number;
 }
 
@@ -52,6 +57,8 @@ async function toDtos(db: DbOrTx, rows: FeaturedPlacementRow[], now = new Date()
           placementId: featuredPlacementStats.placementId,
           impressions: sql<number>`sum(${featuredPlacementStats.impressions})::int`,
           clicks: sql<number>`sum(${featuredPlacementStats.clicks})::int`,
+          webImpressions: sql<number>`sum(${featuredPlacementStats.webImpressions})::int`,
+          webClicks: sql<number>`sum(${featuredPlacementStats.webClicks})::int`,
         })
         .from(featuredPlacementStats)
         .where(inArray(featuredPlacementStats.placementId, rows.map((r) => r.id)))
@@ -70,6 +77,8 @@ async function toDtos(db: DbOrTx, rows: FeaturedPlacementRow[], now = new Date()
     phase: phaseOf(r, now),
     cancelledAt: r.cancelledAt?.toISOString() ?? null,
     impressions: totals.get(r.id)?.impressions ?? 0,
+    webImpressions: totals.get(r.id)?.webImpressions ?? 0,
+    webClicks: totals.get(r.id)?.webClicks ?? 0,
     clicks: totals.get(r.id)?.clicks ?? 0,
   }));
 }
@@ -83,6 +92,7 @@ export async function trackFeatured(
   merchantId: string,
   surface: "HOME" | "LIST",
   kind: "impression" | "click",
+  channel: EventChannel = "APP",
   now = new Date(),
 ): Promise<void> {
   const [live] = await db
@@ -101,7 +111,11 @@ export async function trackFeatured(
     .limit(1);
   if (!live) return;
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(now);
-  const inc = kind === "impression" ? { impressions: 1, clicks: 0 } : { impressions: 0, clicks: 1 };
+  const web = channel === "WEB" ? 1 : 0;
+  const inc =
+    kind === "impression"
+      ? { impressions: 1, clicks: 0, webImpressions: web, webClicks: 0 }
+      : { impressions: 0, clicks: 1, webImpressions: 0, webClicks: web };
   await db
     .insert(featuredPlacementStats)
     .values({ placementId: live.id, day, surface, ...inc })
@@ -109,8 +123,8 @@ export async function trackFeatured(
       target: [featuredPlacementStats.placementId, featuredPlacementStats.day, featuredPlacementStats.surface],
       set:
         kind === "impression"
-          ? { impressions: sql`${featuredPlacementStats.impressions} + 1` }
-          : { clicks: sql`${featuredPlacementStats.clicks} + 1` },
+          ? { impressions: sql`${featuredPlacementStats.impressions} + 1`, webImpressions: sql`${featuredPlacementStats.webImpressions} + ${web}` }
+          : { clicks: sql`${featuredPlacementStats.clicks} + 1`, webClicks: sql`${featuredPlacementStats.webClicks} + ${web}` },
     });
 }
 

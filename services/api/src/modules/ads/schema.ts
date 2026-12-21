@@ -124,6 +124,9 @@ export const adBannerStats = pgTable(
     day: date("day").notNull(),
     impressions: integer("impressions").notNull().default(0),
     clicks: integer("clicks").notNull().default(0),
+    /** La parte que vino de la web pública (ADR 0108): ya está contada en el total. */
+    webImpressions: integer("web_impressions").notNull().default(0),
+    webClicks: integer("web_clicks").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.bannerId, t.day] })],
 );
@@ -199,6 +202,9 @@ export const featuredPlacementStats = pgTable(
     surface: text("surface").$type<"HOME" | "LIST">().notNull(),
     impressions: integer("impressions").notNull().default(0),
     clicks: integer("clicks").notNull().default(0),
+    /** La parte que vino de la web pública (ADR 0108): ya está contada en el total. */
+    webImpressions: integer("web_impressions").notNull().default(0),
+    webClicks: integer("web_clicks").notNull().default(0),
   },
   (t) => [
     primaryKey({ columns: [t.placementId, t.day, t.surface] }),

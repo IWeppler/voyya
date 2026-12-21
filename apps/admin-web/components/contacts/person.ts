@@ -38,6 +38,7 @@ export function facts(a: Person["answers"]): [label: string, value: string][] {
       ["Pedidos por semana", WEEKLY_ORDERS_LABELS[a.weeklyOrders]],
     ];
   }
+  if (!("vehicle" in a)) return [];
   return [
     ["Vehículo", VEHICLE_LABELS[a.vehicle]],
     ["Puede", list(AVAILABILITY_LABELS, a.availability)],

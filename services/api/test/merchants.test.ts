@@ -1,4 +1,7 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import * as schema from "../src/db/schema";
 
 import { auditRowsFor, bearer, createTestContext, type TestContext } from "./helpers";
 
@@ -66,7 +69,7 @@ describe("registro de comercio", () => {
       taxId: "20123456786",
       status: "DRAFT",
       branches: [],
-      onboarding: { ready: false, problems: [{ issue: "NO_ACTIVE_BRANCH" }] },
+      onboarding: { ready: false, problems: [{ issue: "NO_ACTIVE_BRANCH" }, { issue: "NO_PRODUCTS" }] },
     });
 
     const mine = (await req("GET", "/v1/me/merchants", owner)).json();
@@ -113,7 +116,7 @@ describe("onboarding completo: borrador → revisión → rechazo → reenvío �
     expect(res.statusCode).toBe(409);
     expect(res.json().error.details).toMatchObject({
       reason: "ONBOARDING_INCOMPLETE",
-      problems: [{ issue: "NO_ACTIVE_BRANCH" }],
+      problems: [{ issue: "NO_ACTIVE_BRANCH" }, { issue: "NO_PRODUCTS" }],
     });
   });
 
@@ -161,7 +164,7 @@ describe("onboarding completo: borrador → revisión → rechazo → reenvío �
   it("con envío pero sin zonas sigue sin poder enviarse", async () => {
     const res = await req("POST", `/v1/merchants/${merchantId}/submit`, owner);
     expect(res.statusCode).toBe(409);
-    expect(res.json().error.details.problems).toEqual([{ issue: "BRANCH_WITHOUT_FULFILLMENT", branchId }]);
+    expect(res.json().error.details.problems).toEqual([{ issue: "BRANCH_WITHOUT_FULFILLMENT", branchId }, { issue: "NO_PRODUCTS" }]);
   });
 
   it("agrega una zona y lo envía a revisión", async () => {
@@ -173,6 +176,12 @@ describe("onboarding completo: borrador → revisión → rechazo → reenvío �
     });
     expect(zone.statusCode).toBe(201);
     expect(zone.json()).toMatchObject({ feeMinor: 150000, minOrderMinor: 500000, active: true });
+
+    // Con todo lo demás listo, sin catálogo tampoco se envía (ADR 0108).
+    const empty = await req("POST", `/v1/merchants/${merchantId}/submit`, owner);
+    expect(empty.statusCode).toBe(409);
+    expect(empty.json().error.details.problems).toEqual([{ issue: "NO_PRODUCTS" }]);
+    await req("POST", `/v1/merchants/${merchantId}/menu/products`, owner, { name: "Muzzarella", priceMinor: 800000, variants: [], modifierGroups: [] });
 
     const res = await req("POST", `/v1/merchants/${merchantId}/submit`, owner);
     expect(res.statusCode).toBe(200);
@@ -218,6 +227,16 @@ describe("onboarding completo: borrador → revisión → rechazo → reenvío �
     const fix = await req("PATCH", `/v1/merchants/${merchantId}`, owner, { legalName: "José Pérez" });
     expect(fix.statusCode).toBe(200);
     expect(fix.json().legalName).toBe("José Pérez");
+  });
+
+  it("no se aprueba si se quedó sin productos disponibles estando en revisión", async () => {
+    await req("POST", `/v1/merchants/${merchantId}/submit`, owner);
+    await ctx.db.update(schema.products).set({ available: false }).where(eq(schema.products.merchantId, merchantId));
+    const res = await req("POST", `/v1/admin/merchants/${merchantId}/approve`, admin);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.details).toMatchObject({ reason: "ONBOARDING_INCOMPLETE", problems: [{ issue: "NO_PRODUCTS" }] });
+    await ctx.db.update(schema.products).set({ available: true }).where(eq(schema.products.merchantId, merchantId));
+    await req("POST", `/v1/admin/merchants/${merchantId}/reject`, admin, { reason: "Revisá el menú" });
   });
 
   it("reenvío limpia el motivo y la aprobación queda auditada", async () => {

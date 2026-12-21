@@ -18,6 +18,7 @@ import { type Actor, recordAudit } from "../audit/service";
 import { products } from "../menu/schema";
 import { productIdsOfMerchant } from "../menu/service";
 import { getMerchantAccess } from "../merchants/service";
+import type { EventChannel } from "../../lib/event-channel";
 import { type PromotionImageStatus, type PromotionRow, promotionOfferStats, promotionProducts, promotionRedemptions, promotions } from "./schema";
 
 /**
@@ -546,21 +547,23 @@ export async function isMerchantOffer(db: DbOrTx, promotionId: string, merchantI
 }
 
 /** Impresión o clic de una oferta en la home: contador del día (hora de Argentina). Ignora las que no existen. */
-export async function trackOffer(db: Db, promotionId: string, kind: "impression" | "click", now = new Date()): Promise<void> {
+export async function trackOffer(db: Db, promotionId: string, kind: "impression" | "click", channel: EventChannel = "APP", now = new Date()): Promise<void> {
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(now);
   const [exists] = await db
     .select({ id: promotions.id })
     .from(promotions)
     .where(and(eq(promotions.id, promotionId), eq(promotions.kind, PromotionKind.OFFER)));
   if (!exists) return;
+  const web = channel === "WEB" ? 1 : 0;
+  const seen = kind === "impression" ? 1 : 0;
   await db
     .insert(promotionOfferStats)
-    .values({ promotionId, day, impressions: kind === "impression" ? 1 : 0, clicks: kind === "click" ? 1 : 0 })
+    .values({ promotionId, day, impressions: seen, clicks: 1 - seen, webImpressions: seen * web, webClicks: (1 - seen) * web })
     .onConflictDoUpdate({
       target: [promotionOfferStats.promotionId, promotionOfferStats.day],
       set:
         kind === "impression"
-          ? { impressions: sql`${promotionOfferStats.impressions} + 1` }
-          : { clicks: sql`${promotionOfferStats.clicks} + 1` },
+          ? { impressions: sql`${promotionOfferStats.impressions} + 1`, webImpressions: sql`${promotionOfferStats.webImpressions} + ${web}` }
+          : { clicks: sql`${promotionOfferStats.clicks} + 1`, webClicks: sql`${promotionOfferStats.webClicks} + ${web}` },
     });
 }

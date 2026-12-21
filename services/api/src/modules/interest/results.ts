@@ -1,4 +1,4 @@
-import { countAnswers, INTEREST_AUDIENCES, type InterestAudience, lastWeeks, lostPerMonthMinor, resultAnswers, type SurveyRecord, weekStart } from "@pedilo/domain";
+import { countAnswers, INTEREST_AUDIENCES, type InterestAudience, lastWeeks, lostPerMonthMinor, resultAnswers, type SurveyRecord, wantedMerchants, weekStart } from "@pedilo/domain";
 import { desc, eq, isNull } from "drizzle-orm";
 
 import type { Db } from "../../db/client";
@@ -74,6 +74,7 @@ export async function interestResults(db: Db) {
       question,
       texts: mine.flatMap(({ answers: a }) => (typeof a[question] === "string" ? [a[question]] : [])).slice(0, MAX_COMMENTS),
     }));
-    return { ...totalsOf(audience, mine), comments: comments.filter((c) => c.texts.length > 0) };
+    const named = mine.flatMap(({ answers: a }) => (typeof a.wantedMerchant === "string" ? [a.wantedMerchant] : []));
+    return { ...totalsOf(audience, mine), comments: comments.filter((c) => c.texts.length > 0), wantedMerchants: wantedMerchants(named) };
   });
 }

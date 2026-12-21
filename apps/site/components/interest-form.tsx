@@ -174,7 +174,7 @@ export function InterestForm({ audience, opening }: { audience: InterestAudience
         <Progress step={1} total={1} />
         <div className="step-body sent">
           <StepTitle id="listo" ref={done}>
-            Listo, {sent.name}
+            Listo{sent.name ? `, ${sent.name}` : ""}
           </StepTitle>
           <p>{thanks(sent)}</p>
         </div>
@@ -213,7 +213,7 @@ export function InterestForm({ audience, opening }: { audience: InterestAudience
 function thanks(body: InterestBody): string {
   const here = body.city === LAUNCH_CITY;
   if (body.audience === "CUSTOMER") {
-    if (body.answers.wouldUse === "NO") return "Gracias por responder. Nos sirve para mejorar.";
+    if (body.answers?.wouldUse === "NO") return "Gracias por responder. Nos sirve para mejorar.";
     return here ? "Te avisamos cuando puedas hacer tu primer pedido." : `Arrancamos por ${LAUNCH_CITY}. Te avisamos si llegamos a ${body.city}.`;
   }
   if (!here) return `Arrancamos por ${LAUNCH_CITY}. Te contactamos si llegamos a ${body.city}.`;

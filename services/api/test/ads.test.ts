@@ -77,8 +77,10 @@ beforeAll(async () => {
   ).json().id;
   const allDay = Array.from({ length: 7 }, (_, weekday) => ({ weekday, opensAt: "00:00", closesAt: "24:00" }));
   await req("PUT", `/v1/merchants/${merchantId}/branches/${branchId}/hours`, { token: owner, payload: { ranges: allDay } });
+  const removePlaceholder = await ctx.placeholderProduct(merchantId);
   await req("POST", `/v1/merchants/${merchantId}/submit`, { token: owner });
   await req("POST", `/v1/admin/merchants/${merchantId}/approve`, { token: admin });
+  await removePlaceholder();
 });
 afterAll(async () => {
   await ctx.close();
@@ -139,8 +141,9 @@ describe("banners (ADR 0048)", () => {
     await req("POST", `/v1/public/banners/${bannerId}/events`, { payload: { kind: "impression" } });
     await req("POST", `/v1/public/banners/${bannerId}/events`, { payload: { kind: "impression" } });
     await req("POST", `/v1/public/banners/${bannerId}/events`, { payload: { kind: "click" } });
+    await req("POST", `/v1/public/banners/${bannerId}/events`, { payload: { kind: "impression", channel: "WEB" } });
     const [mine] = (await req("GET", base(), { token: owner })).json();
-    expect(mine).toMatchObject({ impressions: 2, clicks: 1 });
+    expect(mine).toMatchObject({ impressions: 3, clicks: 1, webImpressions: 1, webClicks: 0 });
 
     const edit = await req("PUT", `${base()}/${bannerId}`, {
       token: owner,
