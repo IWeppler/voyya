@@ -230,7 +230,7 @@ export default async function MerchantPage({ params }: PageProps<"/tostado/[come
             </div>
           )}
           <div className="card dark">
-            <h2>Para pedir, bajá la app</h2>
+            <h2>Se pide desde la app</h2>
             <p>Pagás desde el celular y seguís el pedido hasta tu puerta. Pronto también vas a poder pedir desde acá.</p>
             <StoreButtons />
           </div>

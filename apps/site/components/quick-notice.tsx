@@ -1,15 +1,20 @@
 "use client";
 
 import { parseContact } from "@pedilo/domain";
-import { type SubmitEvent, useEffect, useState } from "react";
+import { type SubmitEvent, useEffect, useId, useState } from "react";
 
-import { LAUNCH_CITY, PRIVACY_URL } from "@/lib/config";
+import { LAUNCH_CITY } from "@/lib/config";
 import { sendInterest, visitSource } from "@/lib/interest";
 
 import { Trap } from "./form-fields";
 
 /** El aviso de un solo campo: celular o email (ADR 0108). */
-export function QuickNotice({ label }: { label: string }) {
+export function QuickNotice({ label, id }: { label: string; id?: string }) {
+  // Puede haber más de un formulario en la página: cada campo necesita su id.
+  const own = useId();
+  const field = id ?? own;
+  const help = `${field}-ayuda`;
+  const error = `${field}-error`;
   const [state, setState] = useState<{ sending?: boolean; done?: boolean; problem?: string }>({});
 
   // Recuerda el origen aunque después pase a otra página de la web.
@@ -41,20 +46,28 @@ export function QuickNotice({ label }: { label: string }) {
 
   return (
     <form className="notice" method="post" noValidate onSubmit={submit}>
-      <label htmlFor="contacto">{label}</label>
-      <input id="contacto" name="contact" placeholder="Tu celular o email" autoCapitalize="none" maxLength={254} aria-invalid={Boolean(state.problem) || undefined} />
+      <label htmlFor={field}>{label}</label>
+      <input
+        id={field}
+        name="contact"
+        placeholder="Tu celular o email"
+        autoCapitalize="none"
+        maxLength={254}
+        aria-invalid={Boolean(state.problem) || undefined}
+        aria-describedby={state.problem ? `${help} ${error}` : help}
+      />
       <button className="button" type="submit" disabled={state.sending}>
         {state.sending ? "Enviando…" : "Avisame"}
       </button>
+      <p className="hint" id={help}>
+        Celular con característica (por ejemplo, 3491 555123) o email.
+      </p>
       <Trap />
       {state.problem && (
-        <p className="error" role="alert">
+        <p className="error" id={error} role="alert">
           {state.problem}
         </p>
       )}
-      <p className="small">
-        Solo para avisarte. <a href={PRIVACY_URL}>Política de privacidad</a>
-      </p>
     </form>
   );
 }

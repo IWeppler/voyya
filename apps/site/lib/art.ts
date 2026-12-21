@@ -1,10 +1,8 @@
 import type { StaticImageData } from "next/image";
 
 import grocery from "@/images/almacen.webp";
-import drinks from "@/images/bebidas-vaso.webp";
 import drinksShelf from "@/images/bebidas.webp";
 import coffee from "@/images/cafeteria.webp";
-import burger from "@/images/comida-hamburguesa.webp";
 import food from "@/images/comida.webp";
 import makers from "@/images/emprendedores.webp";
 import iceCream from "@/images/heladeria.webp";
@@ -33,4 +31,3 @@ const BY_SLUG: Record<string, StaticImageData> = {
 };
 
 export const rubroArt = (slug: string | undefined): StaticImageData => (slug && BY_SLUG[slug]) || food;
-export const HERO_ART = [burger, iceCream, coffee, grocery, cake, drinks];
