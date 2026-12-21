@@ -13,12 +13,14 @@ import {
   SectionList,
   Share,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text, TextInput } from "@/components/text";
 import { CartBar } from "@/components/cart-bar";
+import { Coupon } from "@/components/coupon";
 import { RubroArt } from "@/components/rubro-art";
 import { Photo } from "@/components/photo";
 import { MerchantSkeleton } from "@/components/skeleton";
@@ -54,6 +56,7 @@ export default function MerchantScreen() {
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const menu = useMerchantMenu(slug);
   const categories = useMerchantCategories();
@@ -350,28 +353,35 @@ export default function MerchantScreen() {
               )}
             </View>
 
-            {/* Ofertas vigentes (ADR 0030): una tira deslizable; el descuento arriba, a qué aplica y las condiciones abajo */}
+            {/* Ofertas vigentes (ADR 0030): cupones; con una sola ocupa el ancho, con más se deslizan.
+                Se aplican solas al pedir: no hay nada que elegir. */}
             {offers.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.offers} contentContainerStyle={styles.offerStrip}>
-                {offers.map((o) => (
-                  <View key={o.id} accessible style={[styles.offer, { borderColor: t.border }]}>
-                    <Text style={[styles.offerLabel, { color: t.accent }]} numberOfLines={1}>{o.label}</Text>
-                    <Text style={{ color: t.text, fontSize: 14, lineHeight: 19 }}>
-                      {offerTitleAddsInfo(o.title, o.label) ? <Text style={{ fontWeight: "700" }}>{o.title}. </Text> : null}
-                      {offerScope(o.productNames)}
-                    </Text>
-                    {(o.minSubtotalMinor > 0 || o.maxDiscountMinor) && (
-                      <Text style={[styles.meta, { color: t.muted }]}>
-                        {[
-                          o.minSubtotalMinor > 0 ? `Comprando desde ${formatARSWhole(o.minSubtotalMinor)}` : null,
-                          o.maxDiscountMinor ? `hasta ${formatARSWhole(o.maxDiscountMinor)} de descuento` : null,
-                        ]
-                          .filter(Boolean)
-                          .join(", ")}
+              <ScrollView horizontal scrollEnabled={offers.length > 1} showsHorizontalScrollIndicator={false} style={styles.offers} contentContainerStyle={styles.offerStrip}>
+                {offers.map((o) => {
+                  const scope = offerScope(o.productNames);
+                  const extra = offerTitleAddsInfo(o.title, o.label) ? o.title : null;
+                  const terms = [
+                    o.minSubtotalMinor > 0 ? `Comprando desde ${formatARSWhole(o.minSubtotalMinor)}` : null,
+                    o.maxDiscountMinor ? `hasta ${formatARSWhole(o.maxDiscountMinor)} de descuento` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ");
+                  return (
+                    <Coupon
+                      key={o.id}
+                      kind={o.discountType === "FREE_DELIVERY" ? "Envío" : "Promo"}
+                      width={offers.length === 1 ? windowWidth - space.lg * 2 : Math.min(320, windowWidth * 0.82)}
+                      accessibilityLabel={[o.label, extra, scope, terms].filter(Boolean).join(". ")}
+                    >
+                      <Text style={[styles.offerLabel, { color: t.text }]} numberOfLines={1}>{o.label}</Text>
+                      <Text style={[styles.offerText, { color: t.muted }]} numberOfLines={2}>
+                        {extra ? <Text style={{ fontWeight: "700", color: t.text }}>{extra}. </Text> : null}
+                        {scope}
                       </Text>
-                    )}
-                  </View>
-                ))}
+                      {terms ? <Text style={[styles.meta, { color: t.muted }]}>{terms}</Text> : null}
+                    </Coupon>
+                  );
+                })}
               </ScrollView>
             )}
 
@@ -702,8 +712,8 @@ const styles = StyleSheet.create({
   ratingCount: { fontWeight: "400" },
   offers: { marginTop: space.lg, flexGrow: 0 },
   offerStrip: { gap: space.sm, paddingHorizontal: space.lg },
-  offer: { minWidth: 168, maxWidth: 280, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm + 2, gap: 2 },
-  offerLabel: { fontFamily: font.display, fontSize: 19, lineHeight: 23, fontWeight: "800", letterSpacing: -0.3 },
+  offerLabel: { fontFamily: font.display, fontSize: 20, lineHeight: 24, fontWeight: "800", letterSpacing: -0.3 },
+  offerText: { fontSize: 14, lineHeight: 19 },
   // Todos en una fila, en columnas iguales: ícono, valor y nombre centrados.
   facts: { flexDirection: "row", gap: space.xs, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md, marginTop: space.xs },
   fact: { flex: 1, alignItems: "center", gap: 4 },
