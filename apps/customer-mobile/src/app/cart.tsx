@@ -140,7 +140,9 @@ export default function CartScreen() {
   const paymentMethod: PayMethod =
     payWith ?? (payments?.card ? "MERCADO_PAGO" : payments?.cash === false ? (payments.transfer ? "TRANSFER" : "CASH") : "CASH");
   const slots = useBranchSlots(cart?.merchantSlug ?? "", branch?.id, canSchedule && timing === "LATER");
-  const mode = fulfillment ?? (branch?.acceptsPickup ? "PICKUP" : branch?.acceptsDelivery ? "DELIVERY" : null);
+  // Envío por defecto; retiro solo si el comercio no tiene envíos con zona cargada.
+  const hasDelivery = Boolean(branch?.acceptsDelivery && branch.zones.length > 0);
+  const mode = fulfillment ?? (hasDelivery ? "DELIVERY" : branch?.acceptsPickup ? "PICKUP" : branch?.acceptsDelivery ? "DELIVERY" : null);
   // Zonas con radio (ADR 0037): solo valen las que llegan hasta el punto marcado.
   const branchPoint = branch && branch.lat !== null && branch.lng !== null ? { lat: branch.lat, lng: branch.lng } : null;
   const reach = zonesForDropoff(branch?.zones ?? [], branchPoint, address?.location ?? null);
@@ -336,7 +338,6 @@ export default function CartScreen() {
   const ageRestricted = cart.lines.some((l) => productsById.get(l.productId)?.ageRestricted);
   const cashPaysWith = paymentMethod !== "CASH" || cashChoice === null ? null : cashChoice === "exact" ? total : cashChoice;
   const cashShort = cashPaysWith !== null && cashPaysWith < total;
-  const hasDelivery = Boolean(branch?.acceptsDelivery && branch.zones.length > 0);
   const prepMinutes = menu.data?.merchant.prepMinutes ?? null;
   const eta =
     prepMinutes == null
@@ -490,7 +491,7 @@ export default function CartScreen() {
               <SectionTitle t={t}>¿Cómo querés pagar?</SectionTitle>
               <PaymentPicker options={paymentOptions} value={paymentMethod} onChange={setPayWith} bleed={space.lg} />
               {paymentMethod === "CASH" && (
-                <Card t={t} tone="cash">
+                <Card t={t}>
                 {paymentMethod === "CASH" && (
                   <DetailRow
                     icon="cash"
@@ -950,9 +951,8 @@ function SectionTitle({ t, children }: { t: Theme; children: ReactNode }) {
   return <Text style={[styles.section, { color: t.text }]}>{children}</Text>;
 }
 
-/** `tone="cash"`: el recuadro del efectivo, en verde (ADR 0073). */
-function Card({ t, padded, tone, children }: { t: Theme; padded?: boolean; tone?: "cash"; children: ReactNode }) {
-  return <View style={[styles.card, padded && styles.cardPadded, { backgroundColor: tone === "cash" ? t.successBg : t.surface }]}>{children}</View>;
+function Card({ t, padded, children }: { t: Theme; padded?: boolean; children: ReactNode }) {
+  return <View style={[styles.card, padded && styles.cardPadded, { backgroundColor: t.surface }]}>{children}</View>;
 }
 
 function LineRow({
