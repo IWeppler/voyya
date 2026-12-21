@@ -10,7 +10,7 @@ export async function Footer() {
       <p>Voyya, Tostado, Santa Fe</p>
       <ul>
         <li>
-          <Link href="/comercios">Tengo un comercio</Link>
+          <Link href="/comercios">Sumá tu comercio</Link>
         </li>
         <li>
           <Link href="/repartidores">Quiero repartir</Link>

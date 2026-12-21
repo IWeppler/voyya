@@ -3,23 +3,40 @@
 import { useEffect, useState } from "react";
 
 import { QuickNotice } from "./quick-notice";
+import { StoreIcon } from "./store-icon";
 import { useStoreLinks } from "./store-links";
 
 type Store = "play" | "apple";
 
 /** El link a una tienda. Sin link cargado en el admin, dice «Muy pronto» y ofrece el aviso. */
-function Store({ store, label, className }: { store: Store; label: string; className: string }) {
+function Store({ store, label, className, noticeHref }: { store: Store; label: string; className: string; noticeHref?: string }) {
   const links = useStoreLinks();
   const url = store === "play" ? links.playStoreUrl : links.appStoreUrl;
   if (url)
     return (
-      <a className={className} href={url}>
+      <a className={`${className} store`} href={url}>
+        <StoreIcon store={store} />
         {label}
+      </a>
+    );
+  const soon = (
+    <>
+      <StoreIcon store={store} />
+      <span>
+        <small>Muy pronto en</small> {store === "play" ? "Google Play" : "App Store"}
+      </span>
+    </>
+  );
+  // Si la página ya tiene el formulario del aviso, el botón lleva ahí en vez de abrir otro igual.
+  if (noticeHref)
+    return (
+      <a className={`${className} store pending`} href={noticeHref}>
+        {soon}
       </a>
     );
   return (
     <details className="soon-store">
-      <summary className={className}>Muy pronto en {store === "play" ? "Android" : "iPhone"}</summary>
+      <summary className={`${className} store pending`}>{soon}</summary>
       <QuickNotice label="Te avisamos cuando esté" />
     </details>
   );
@@ -38,11 +55,11 @@ export function StoreButton({ label, className = "button" }: { label: string; cl
 }
 
 /** Las dos tiendas, una al lado de la otra. */
-export function StoreButtons() {
+export function StoreButtons({ noticeHref }: { noticeHref?: string }) {
   return (
     <div className="actions">
-      <Store store="play" label="Bajar en Google Play" className="button" />
-      <Store store="apple" label="Bajar en App Store" className="button" />
+      <Store store="play" label="Bajar en Google Play" className="button" noticeHref={noticeHref} />
+      <Store store="apple" label="Bajar en App Store" className="button" noticeHref={noticeHref} />
     </div>
   );
 }
