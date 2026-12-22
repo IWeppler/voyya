@@ -1,13 +1,7 @@
-import { OG_SIZE, surveyImage } from "@/lib/og";
+import { HOME_ALT, homeImage, OG_SIZE } from "@/lib/og";
 
-export const alt = "Voyya: contanos cómo pedís o vendés en Tostado.";
+export const alt = HOME_ALT;
 export const size = OG_SIZE;
 export const contentType = "image/png";
 
-export default function Image() {
-  return surveyImage({
-    title: "Contanos cómo pedís o vendés",
-    text: "Unas preguntas cortas para armar Voyya en Tostado.",
-    illustrations: ["comida-hamburguesa", "heladeria", "almacen", "cafeteria", "bebidas-vaso"],
-  });
-}
+export default homeImage;
