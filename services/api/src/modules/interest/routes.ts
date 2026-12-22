@@ -19,7 +19,7 @@ import { z } from "zod";
 import type { Db } from "../../db/client";
 import { errorResponses } from "../../lib/errors";
 import { authOf, requireAdmin } from "../identity/auth-plugin";
-import { deleteInterest, listContacts, saveInterest } from "./service";
+import { deleteInterest, listContacts, saveInterest, updateContact } from "./service";
 import { addLaunchExpense, decideLaunchStage, deleteLaunchExpense, getLaunchPlan, launchPlanReport, merchantSetup, saveLaunchPlan } from "./launch-plan";
 import { interestResults, resultTotals } from "./results";
 import { createSponsorLink, listSponsorLinks, revokeSponsorLink, sponsorReport } from "./sponsors";
@@ -192,7 +192,7 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         tags: ["interest"],
         summary: "Contestar un cuestionario",
         description:
-          "El contacto es opcional, salvo para el cliente que pidió que le avisen y el comercio que eligió un próximo paso. 400 INVALID_ANSWERS, INVALID_CONTACT o CONTACT_REQUIRED.",
+          "Pide nombre (en las respuestas) y celular. 400 INVALID_ANSWERS, INVALID_CONTACT o CONTACT_REQUIRED.",
         body: z.object({
           audience: surveyAudience,
           answers: surveyAnswers,
@@ -505,6 +505,26 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       },
     },
     async (request, reply) => reply.header("cache-control", "no-store").send(await sponsorReport(db, request.headers["x-report-token"])),
+  );
+
+  app.patch(
+    "/admin/interest/:id",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["interest"],
+        summary: "Editar el nombre y el celular de un anotado",
+        description: "400 INVALID_CONTACT, 409 DUPLICATE_CONTACT.",
+        security,
+        params: z.object({ id: z.uuid() }),
+        body: z.object({ name: z.string().trim().max(80).nullable(), phone: z.string().trim().max(30).nullable() }),
+        response: { 204: z.null(), ...errorResponses },
+      },
+    },
+    async (request, reply) => {
+      await updateContact(db, request.params.id, request.body, { userId: authOf(request).userId, requestId: request.id });
+      return reply.code(204).send(null);
+    },
   );
 
   app.delete(

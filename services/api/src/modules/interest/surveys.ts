@@ -1,10 +1,10 @@
 import {
   checkSurvey,
   cleanSource,
-  contactRequired,
   CUSTOMER_COUNT_FROM,
   FREE_MERCHANT_SPOTS,
   freeSpotsLeft,
+  parseContact,
   signupAnswers,
   type SurveyAnswers,
   type SurveyAudience,
@@ -16,11 +16,11 @@ import { badRequest } from "../../lib/errors";
 import { type CustomerAnswers, interestSignups, type MerchantAnswers, surveyResponses } from "./schema";
 import { upsertSignup } from "./service";
 
-/** Cuestionarios para clientes y comercios (ADR 0089). Se pueden contestar sin dejar datos. */
+/** Cuestionarios para clientes y comercios (ADR 0089). Piden nombre y celular (ADR 0109). */
 export interface SurveyInput {
   audience: SurveyAudience;
   answers: SurveyAnswers;
-  /** Celular, o email si es un cliente. */
+  /** Celular. */
   contact?: string | null | undefined;
   source?: string | null | undefined;
   /** Campo que una persona no ve: si viene con algo, lo llenó un bot. */
@@ -41,23 +41,20 @@ export async function saveSurvey(db: Db, input: SurveyInput, now = new Date()): 
   if (!checked.ok) throw badRequest("Revisá las respuestas marcadas.", { reason: "INVALID_ANSWERS", fields: checked.errors });
   const { answers } = checked;
   const contact = input.contact?.trim() || null;
-  if (!contact && contactRequired(input.audience, answers)) {
-    throw badRequest(input.audience === "MERCHANT" ? "Dejanos tu celular para escribirte." : "Dejanos tu celular o email para avisarte.", { reason: "CONTACT_REQUIRED" });
-  }
+  if (!contact) throw badRequest("Dejanos tu celular.", { reason: "CONTACT_REQUIRED" });
+  if (!parseContact(contact)?.phone) throw badRequest("Revisá el celular: va con la característica, sin 0 ni 15.", { reason: "INVALID_CONTACT" });
   return db.transaction(async (tx) => {
-    const signupId = contact
-      ? await upsertSignup(
-          tx,
-          {
-            contact,
-            name: text(answers.personName) ?? undefined,
-            source: input.source,
-            audience: input.audience,
-            answers: signupAnswers(input.audience, answers) as unknown as CustomerAnswers | MerchantAnswers,
-          },
-          { keepAnswers: true, now },
-        )
-      : null;
+    const signupId = await upsertSignup(
+      tx,
+      {
+        contact,
+        name: text(answers.personName) ?? undefined,
+        source: input.source,
+        audience: input.audience,
+        answers: signupAnswers(input.audience, answers) as unknown as CustomerAnswers | MerchantAnswers,
+      },
+      { keepAnswers: true, now },
+    );
     const values = { answers, signupId, audience: input.audience };
     const [saved] = await tx
       .insert(surveyResponses)
@@ -69,7 +66,7 @@ export async function saveSurvey(db: Db, input: SurveyInput, now = new Date()): 
       return { position: position >= CUSTOMER_COUNT_FROM ? position : null, freeSpot: false };
     }
     // Quien contesta de nuevo conserva su lugar: se cuenta por la primera vez que dejó el celular.
-    const ahead = signupId ? await merchantsWithContact(tx, saved!.createdAt) : Infinity;
+    const ahead = await merchantsWithContact(tx, saved!.createdAt);
     return { position: null, freeSpot: ahead <= FREE_MERCHANT_SPOTS };
   });
 }

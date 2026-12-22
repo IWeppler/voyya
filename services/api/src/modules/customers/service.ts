@@ -1,10 +1,28 @@
 import { and, asc, eq } from "drizzle-orm";
 
 import type { Db } from "../../db/client";
-import { notFound } from "../../lib/errors";
+import { badRequest, notFound } from "../../lib/errors";
+import { type Actor, recordAudit } from "../audit/service";
+import { customerProfiles, users } from "../identity/schema";
 import { merchants } from "../merchants/schema";
 import { merchantListedCondition } from "../merchants/service";
 import { customerFavorites } from "./schema";
+
+/** El admin corrige el nombre o el celular de una cuenta, o la marca como de prueba (ADR 0110). */
+export async function updateCustomer(db: Db, userId: string, input: { name: string; phone: string; isTest: boolean }, actor: Actor): Promise<void> {
+  if (input.phone.replace(/\D/g, "").length < 8) throw badRequest("Revisá el celular.", { reason: "INVALID_CONTACT" });
+  await db.transaction(async (tx) => {
+    const [profile] = await tx
+      .update(customerProfiles)
+      .set({ displayName: input.name, phone: input.phone, updatedAt: new Date() })
+      .where(eq(customerProfiles.userId, userId))
+      .returning({ userId: customerProfiles.userId });
+    if (!profile) throw notFound("Cliente");
+    await tx.update(users).set({ isTest: input.isTest, updatedAt: new Date() }).where(eq(users.id, userId));
+    // La auditoría no guarda los datos de la persona.
+    await recordAudit(tx, actor, { action: "customer.updated", entityType: "user", entityId: userId, after: { isTest: input.isTest } });
+  });
+}
 
 export async function listCustomerFavorites(db: Db, userId: string): Promise<{ merchantIds: string[] }> {
   const rows = await db

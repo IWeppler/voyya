@@ -59,7 +59,7 @@ export const MONTHLY_FEE_LABELS = {
   OVER_40: "Más de $40.000",
 } as const;
 
-const PERSON_NAME: TextQuestion = { type: "text", key: "personName", label: "Tu nombre", max: 80, optional: true };
+const PERSON_NAME: TextQuestion = { type: "text", key: "personName", label: "Tu nombre", max: 80 };
 /** Farmacias no sumamos por ahora: quien tenga una la escribe en «Otra cosa». */
 const { PHARMACY: _, ...withoutPharmacy } = INTEREST_CATEGORY_LABELS;
 export const SURVEY_CATEGORIES = withoutPharmacy;
@@ -364,14 +364,6 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
     },
   ],
 };
-
-/**
- * Si el contacto es obligatorio (ADR 0107): el cliente que pidió que le avisemos y el comercio que quiere un próximo paso
- * tienen que dejar a dónde escribirles. Los demás pueden dejarlo vacío.
- */
-export function contactRequired(audience: SurveyAudience, a: SurveyAnswers): boolean {
-  return audience === "CUSTOMER" ? a.notify === "YES" : a.nextStep !== undefined && a.nextStep !== "NOTHING";
-}
 
 /** Desde cuántos clientes se les dice qué número de vecino son: con pocos, el número juega en contra. */
 export const CUSTOMER_COUNT_FROM = 20;

@@ -24,6 +24,7 @@ const uuid = (kind: string, n: number) => `${kind.repeat(8)}-0000-4000-8000-${St
 /** Lo de A (1) y lo de B (2). */
 const things = (n: number) => ({
   merchantId: uuid("a", n),
+  userId: uuid("f", n),
   branchId: uuid("b", n),
   zoneId: uuid("c", n),
   closureId: uuid("d", n),

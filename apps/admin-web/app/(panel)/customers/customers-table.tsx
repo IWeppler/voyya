@@ -5,8 +5,9 @@ import { localArgentinePhone } from "@pedilo/domain";
 import { useState } from "react";
 
 import { ContactButton } from "@/components/contacts/contact-button";
-import type { Person } from "@/components/contacts/person";
+import { EditCustomer } from "@/components/contacts/edit-person";
 import { PersonPanel } from "@/components/contacts/person-panel";
+import { SidePanel } from "@/components/side-panel";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { shortDay } from "@/lib/day";
@@ -15,7 +16,9 @@ import { rowTarget } from "@/lib/row-target";
 /** Una fila por cliente. Los que se anotaron en la web abren lo que contestaron. */
 export function CustomersTable({ items }: { items: DirectoryCustomer[] }) {
   const [open, setOpen] = useState(false);
-  const [person, setPerson] = useState<Person | null>(null);
+  const [id, setId] = useState<string | null>(null);
+  // Se busca en la lista de ahora, para que el panel muestre lo recién guardado.
+  const selected = items.find((c) => (c.userId ?? c.contact?.id) === id);
   return (
     <div className="overflow-hidden rounded-xl border">
       <Table>
@@ -36,25 +39,21 @@ export function CustomersTable({ items }: { items: DirectoryCustomer[] }) {
             const { contact } = c;
             const reach = localArgentinePhone(c.phone) || c.contactPhone || c.email || "";
             const name = c.name || reach;
-            const account = <Badge variant={contact ? "outline" : "secondary"}>{contact ? "Anotado en la web" : "Con cuenta"}</Badge>;
+            const account = <Badge variant={contact ? "outline" : "secondary"}>{contact ? "Anotado en la web" : c.isTest ? "De prueba" : "Con cuenta"}</Badge>;
             return (
               <TableRow key={c.userId ?? contact?.id} className="relative">
                 <TableCell className="w-full max-w-0 py-2 pl-4">
-                  {contact ? (
-                    <button
-                      type="button"
-                      aria-haspopup="dialog"
-                      className={rowTarget}
-                      onClick={() => {
-                        setPerson(contact);
-                        setOpen(true);
-                      }}
-                    >
-                      {name}
-                    </button>
-                  ) : (
-                    <p className="truncate font-medium">{name}</p>
-                  )}
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    className={rowTarget}
+                    onClick={() => {
+                      setId(c.userId ?? contact?.id ?? null);
+                      setOpen(true);
+                    }}
+                  >
+                    {name}
+                  </button>
                   {reach !== name && <p className="truncate text-xs text-muted-foreground tabular-nums">{reach}</p>}
                   <div className="mt-1 sm:hidden">{account}</div>
                 </TableCell>
@@ -70,7 +69,12 @@ export function CustomersTable({ items }: { items: DirectoryCustomer[] }) {
           })}
         </TableBody>
       </Table>
-      {person && <PersonPanel person={person} open={open} onOpenChange={setOpen} />}
+      {selected?.contact && <PersonPanel person={selected.contact} open={open} onOpenChange={setOpen} />}
+      {selected?.userId && (
+        <SidePanel open={open} onOpenChange={setOpen} title={selected.name || "Sin nombre"} subtitle={selected.email}>
+          <EditCustomer key={selected.userId} userId={selected.userId} name={selected.name} phone={selected.contactPhone} isTest={selected.isTest} />
+        </SidePanel>
+      )}
     </div>
   );
 }

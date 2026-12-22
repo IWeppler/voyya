@@ -6,7 +6,7 @@ import { errorResponses } from "../../lib/errors";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { contactSchema } from "../interest/routes";
 import { CUSTOMER_SEGMENTS, listCustomerDirectory } from "./directory";
-import { addCustomerFavorite, listCustomerFavorites, removeCustomerFavorite } from "./service";
+import { addCustomerFavorite, listCustomerFavorites, removeCustomerFavorite, updateCustomer } from "./service";
 
 const security = [{ bearerAuth: [] }];
 
@@ -45,6 +45,7 @@ export const customerRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
                 name: z.string(),
                 phone: z.string().nullable().describe("E.164. null = no es un celular válido"),
                 contactPhone: z.string().describe("Como lo escribió"),
+                isTest: z.boolean().describe("Cuenta de prueba: solo se lista con segment=TEST"),
                 email: z.string().nullable(),
                 segment: z.enum(CUSTOMER_SEGMENTS),
                 orders: z.number().int(),
@@ -59,6 +60,26 @@ export const customerRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       },
     },
     (request) => listCustomerDirectory(db, request.query),
+  );
+
+  app.patch(
+    "/admin/customers/:userId",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["customers"],
+        summary: "Editar una cuenta de cliente",
+        description: "Nombre, celular y si es de prueba. 400 INVALID_CONTACT.",
+        security,
+        params: z.object({ userId: z.uuid() }),
+        body: z.object({ name: z.string().trim().min(2).max(80), phone: z.string().trim().min(8).max(30), isTest: z.boolean() }),
+        response: { 204: z.null(), ...errorResponses },
+      },
+    },
+    async (request, reply) => {
+      await updateCustomer(db, request.params.userId, request.body, { userId: authOf(request).userId, requestId: request.id });
+      return reply.code(204).send(null);
+    },
   );
 
   app.get(

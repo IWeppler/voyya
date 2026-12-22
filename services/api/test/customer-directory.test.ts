@@ -85,4 +85,20 @@ describe("lista de clientes (ADR 0092)", () => {
   it("la lista de comercios dice cuánto vendió cada uno en 30 días", async () => {
     expect((await get("merchant-directory")).items[0]).toMatchObject({ name: "La Esquina", orders30d: 3 });
   });
+  it("el admin corrige una cuenta y la marca como de prueba: sale de la lista y de los totales (ADR 0110)", async () => {
+    const before = await get("customer-directory");
+    const target = before.items.find((i: { name: string }) => i.name === "Luis Nuevo");
+    const patch = (url: string, payload: object) => ctx.app.inject({ method: "PATCH", url, headers: bearer(admin), payload });
+    expect((await patch(`/v1/admin/customers/${target.userId}`, { name: "Luis Prueba", phone: "3491 555999", isTest: true })).statusCode).toBe(204);
+    const after = await get("customer-directory");
+    expect(after.summary.registered).toBe(before.summary.registered - 1);
+    expect(after.items.map((i: { name: string }) => i.name)).not.toContain("Luis Prueba");
+    expect((await get("customer-directory?segment=TEST")).items.map((i: { name: string }) => i.name)).toEqual(["Luis Prueba"]);
+
+    const web = after.items.find((i: { segment: string }) => i.segment === "WEB").contact;
+    expect((await patch(`/v1/admin/interest/${web.id}`, { name: "Marta Gómez", phone: "03491 555-777" })).statusCode).toBe(204);
+    const edited = (await get("customer-directory?q=marta")).items[0];
+    expect(edited).toMatchObject({ name: "Marta Gómez", phone: "+5493491555777" });
+    expect((await patch(`/v1/admin/interest/${web.id}`, { name: "Marta", phone: null })).statusCode).toBe(400);
+  });
 });

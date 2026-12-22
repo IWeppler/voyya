@@ -2,7 +2,6 @@
 
 import type { SurveyBody } from "@pedilo/api-client";
 import {
-  contactRequired,
   CUSTOMER_COUNT_FROM,
   formatARSWhole,
   FREE_MERCHANT_SPOTS,
@@ -67,7 +66,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
   const [errors, setErrors] = useState<FieldErrors>({});
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const [sent, setSent] = useState<({ name: string; contact: boolean } & SurveyOutcome) | null>(null);
+  const [sent, setSent] = useState<({ name: string } & SurveyOutcome) | null>(null);
   /** Lugares sin cuota que quedan, solo para comercios. null: no se sabe o no corresponde. */
   const [spots, setSpots] = useState<number | null>(null);
 
@@ -77,8 +76,6 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
   const screen = screens[step]!;
   const last = step === screens.length - 1;
   const loss = lostPerMonthMinor(answers.lostOrders, answers.ticketMinor);
-  const isMerchant = audience === "MERCHANT";
-  const needsContact = contactRequired(audience, answers);
 
   useEffect(() => {
     visitSource();
@@ -123,16 +120,9 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
 
   function contactErrors(): FieldErrors {
     if (!last) return {};
-    if (!contact.trim()) {
-      if (!needsContact) return {};
-      return { contact: isMerchant ? "Dejanos tu celular para escribirte." : "Dejanos tu celular o email para avisarte." };
-    }
-    const parsed = parseContact(contact);
-    if (isMerchant ? parsed?.phone : parsed) return {};
+    if (parseContact(contact)?.phone) return {};
     return {
-      contact: isMerchant
-        ? "Escribí el celular con característica, sin 0 ni 15, o dejalo vacío. Por ejemplo: 3491 555123."
-        : "Escribí un celular con característica, sin 0 ni 15, o un email. También podés dejarlo vacío.",
+      contact: contact.trim() ? "Escribí el celular con característica, sin 0 ni 15. Por ejemplo: 3491 555123." : "Dejanos tu celular.",
     };
   }
 
@@ -157,11 +147,11 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
     const given = Object.fromEntries(Object.entries(answers).filter(([, v]) => v !== undefined)) as SurveyBody["answers"];
     setFailed(null);
     setSending(true);
-    const result = await sendSurvey({ audience, answers: given, contact: contact.trim() || null, source: visitSource(), ...(trap && { trap }) });
+    const result = await sendSurvey({ audience, answers: given, contact: contact.trim(), source: visitSource(), ...(trap && { trap }) });
     setSending(false);
     if ("problem" in result) return setFailed(result.problem);
     writeDraft(audience, null);
-    setSent({ name: typeof answers.personName === "string" ? answers.personName.trim() : "", contact: contact.trim() !== "", ...result.outcome });
+    setSent({ name: typeof answers.personName === "string" ? answers.personName.trim() : "", ...result.outcome });
   }
 
   if (sent) {
@@ -184,7 +174,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
               No pagás la cuota por {FREE_MONTHS} meses.
             </p>
           )}
-          <p>{thanks(audience, sent.contact, answers.nextStep)}</p>
+          <p>{thanks(audience, answers)}</p>
           <ShareSurvey audience={audience} />
         </div>
       </div>
@@ -234,9 +224,11 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
             <>
               <Field
                 name="contact"
-                label={`${isMerchant ? "Tu celular" : "Tu celular o email"}${needsContact ? "" : " (opcional)"}`}
+                label="Tu celular"
                 placeholder="3491 555123"
-                {...(isMerchant ? { type: "tel", autoComplete: "tel", maxLength: 30 } : { autoCapitalize: "none", maxLength: 254 })}
+                type="tel"
+                autoComplete="tel"
+                maxLength={30}
                 value={contact}
                 onChange={(e) => {
                   clearError("contact");
@@ -321,8 +313,8 @@ function FreeSpots({ left }: { left: number }) {
   );
 }
 
-function thanks(audience: SurveyAudience, contact: boolean, nextStep: SurveyAnswers[string]): string {
-  if (audience === "CUSTOMER") return contact ? "Te avisamos cuando puedas hacer tu primer pedido." : "Tus respuestas nos ayudan a armar Voyya como la necesitás.";
-  if (nextStep === "NOTHING") return "Tus respuestas nos ayudan a armar Voyya como la necesitás.";
-  return contact ? "Te escribimos para coordinar. Vamos con tus respuestas, así no te hacemos repetir nada." : "Ya anotamos qué querés hacer. Avisanos por donde te llegó este link y lo coordinamos.";
+function thanks(audience: SurveyAudience, a: SurveyAnswers): string {
+  if (audience === "CUSTOMER" && a.notify === "YES") return "Te avisamos cuando puedas hacer tu primer pedido.";
+  if (audience === "MERCHANT" && a.nextStep !== "NOTHING") return "Te escribimos para coordinar. Vamos con tus respuestas, así no te hacemos repetir nada.";
+  return "Tus respuestas nos ayudan a armar Voyya como la necesitás.";
 }

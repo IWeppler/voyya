@@ -8,7 +8,8 @@ import { SidePanel } from "@/components/side-panel";
 
 import { ContactButton } from "./contact-button";
 import { DeleteContact } from "./delete-contact";
-import { contactText, facts, names, type Person } from "./person";
+import { EditContact } from "./edit-person";
+import { facts, names, type Person } from "./person";
 import { SurveyAnswerList } from "./survey-answers";
 
 /** Todo lo de una persona. */
@@ -24,8 +25,11 @@ export function PersonPanel({ person, open, onOpenChange }: { person: Person; op
       footer={<DeleteContact key={person.id} id={person.id} name={title} onDeleted={() => onOpenChange(false)} />}
     >
       <ContactButton name={title} phone={person.phone} email={person.email} className="w-fit" />
+      <div className="border-b pb-5">
+        <EditContact key={person.id} id={person.id} name={person.name} phone={person.phone} />
+      </div>
       <dl className="grid grid-cols-[8.5rem_1fr] gap-x-4 gap-y-2.5">
-        <Fact label={person.phone ? "Celular" : "Email"}>{contactText(person)}</Fact>
+        {person.email && <Fact label="Email">{person.email}</Fact>}
         {facts(person.answers).map(([label, value]) => (
           <Fact key={label} label={label}>
             {value}

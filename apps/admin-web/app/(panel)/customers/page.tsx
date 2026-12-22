@@ -16,6 +16,7 @@ const SEGMENTS: Record<DirectoryCustomer["segment"], string> = {
   ONE: "1 pedido",
   FEW: "2 a 4 pedidos",
   MANY: "5 pedidos o más",
+  TEST: "De prueba",
 };
 const LAST_ORDER: Record<string, string> = { true: "Pidieron en 30 días", false: "Hace más de 30 días" };
 

@@ -2,7 +2,7 @@ import { cityKey, cleanSource, type InterestAudience, parseContact } from "@pedi
 import { and, count, desc, eq, or, type SQL, sql, type SQLWrapper } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
-import { badRequest, notFound } from "../../lib/errors";
+import { badRequest, conflict, notFound } from "../../lib/errors";
 import { type Actor, recordAudit } from "../audit/service";
 import { type CourierAnswers, type CustomerAnswers, interestSignups, type InterestSignupRow, type MerchantAnswers, surveyResponses } from "./schema";
 
@@ -122,6 +122,30 @@ const toContact = ({ signup: r, survey }: { signup: InterestSignupRow; survey: t
   survey,
   createdAt: r.createdAt.toISOString(),
 });
+
+/** El admin completa o corrige el nombre y el celular de un anotado en la web (ADR 0110). */
+export async function updateContact(db: Db, id: string, input: { name: string | null; phone: string | null }, actor: Actor): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [current] = await tx.select().from(interestSignups).where(eq(interestSignups.id, id)).for("update");
+    if (!current) throw notFound("Registro");
+    const phone = input.phone ? parseContact(input.phone)?.phone : null;
+    // Quien tenía celular no puede quedar sin él; quien dejó solo el email puede seguir así.
+    if ((input.phone && !phone) || (!phone && current.phone)) {
+      throw badRequest("Revisá el celular: va con la característica, sin 0 ni 15.", { reason: "INVALID_CONTACT" });
+    }
+    // Con ese celular se reconoce a la persona si vuelve a anotarse.
+    const contactKey = phone ?? current.contactKey;
+    if (contactKey !== current.contactKey) {
+      const [other] = await tx
+        .select({ id: interestSignups.id })
+        .from(interestSignups)
+        .where(and(eq(interestSignups.audience, current.audience), eq(interestSignups.contactKey, contactKey)));
+      if (other) throw conflict("Ya hay otra persona anotada con ese celular.", { reason: "DUPLICATE_CONTACT" });
+    }
+    await tx.update(interestSignups).set({ name: input.name || null, phone: phone ?? null, contactKey, updatedAt: new Date() }).where(eq(interestSignups.id, id));
+    await recordAudit(tx, actor, { action: "interest.updated", entityType: "interest_signup", entityId: id });
+  });
+}
 
 /** Pedido de borrado (Ley 25.326). La auditoría registra quién lo borró, sin los datos de la persona. */
 export async function deleteInterest(db: Db, id: string, actor: Actor): Promise<void> {

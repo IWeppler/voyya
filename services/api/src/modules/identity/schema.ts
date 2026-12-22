@@ -22,6 +22,8 @@ export const users = pgTable(
     /** Rol de plataforma. Los roles por comercio vivirán en `merchant_members`. */
     platformRole: text("platform_role").$type<PlatformRole>(),
     status: text("status").$type<UserStatus>().notNull().default(UserStatus.ACTIVE),
+    /** Cuenta para probar, no de un cliente real: fuera de la lista de clientes y sus totales (ADR 0110). */
+    isTest: boolean("is_test").notNull().default(false),
     ...timestamps,
   },
   (t) => [

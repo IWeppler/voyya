@@ -7,7 +7,7 @@ import { listContactsOf } from "../interest/service";
 import { orders } from "../orders/schema";
 
 /** Cuánto usa Voyya cada cliente: del que solo se anotó en la web al que pide seguido. */
-export const CUSTOMER_SEGMENTS = ["WEB", "NO_ORDERS", "ONE", "FEW", "MANY"] as const;
+export const CUSTOMER_SEGMENTS = ["WEB", "NO_ORDERS", "ONE", "FEW", "MANY", "TEST"] as const;
 export type CustomerSegment = (typeof CUSTOMER_SEGMENTS)[number];
 
 const PAGE_SIZE = 50;
@@ -27,7 +27,7 @@ export async function listCustomerDirectory(
 ) {
   const [accounts, bought, contacts] = await Promise.all([
     db
-      .select({ userId: customerProfiles.userId, name: customerProfiles.displayName, phone: customerProfiles.phone, email: users.email, createdAt: customerProfiles.createdAt })
+      .select({ userId: customerProfiles.userId, name: customerProfiles.displayName, phone: customerProfiles.phone, email: users.email, isTest: users.isTest, createdAt: customerProfiles.createdAt })
       .from(customerProfiles)
       .innerJoin(users, eq(users.id, customerProfiles.userId)),
     db
@@ -48,6 +48,7 @@ export async function listCustomerDirectory(
       name: a.name,
       phone: toArgentineMobile(a.phone),
       contactPhone: a.phone,
+      isTest: a.isTest,
       email: a.email,
       segment: segmentOf(n),
       orders: n,
@@ -66,6 +67,7 @@ export async function listCustomerDirectory(
       name: contact.name ?? "",
       phone: contact.phone,
       contactPhone: contact.phone ?? "",
+      isTest: false,
       email: contact.email,
       segment: "WEB" as CustomerSegment,
       orders: 0,
@@ -76,10 +78,13 @@ export async function listCustomerDirectory(
 
   const q = filter.q ? cityKey(filter.q) : "";
   const digits = filter.q && /^[\d\s+()-]+$/.test(filter.q) ? filter.q.replace(/\D/g, "") : "";
-  const found = [...registered, ...signedUp]
+  // Las cuentas de prueba no cuentan ni aparecen, salvo que se pidan.
+  const real = registered.filter((r) => !r.isTest);
+  const listed = filter.segment === "TEST" ? registered.filter((r) => r.isTest) : [...real, ...signedUp];
+  const found = listed
     .filter(
       (r) =>
-        (!filter.segment || r.segment === filter.segment) &&
+        (!filter.segment || filter.segment === "TEST" || r.segment === filter.segment) &&
         (filter.active === undefined || (r.orders > 0 && r.active === filter.active)) &&
         (!q || cityKey(r.name).includes(q) || (r.email ?? "").toLowerCase().includes(q) || (digits !== "" && (r.phone ?? r.contactPhone).replace(/\D/g, "").includes(digits))),
     )
@@ -90,11 +95,11 @@ export async function listCustomerDirectory(
   const page = Math.min(filter.page, Math.max(1, Math.ceil(found.length / PAGE_SIZE)));
   return {
     summary: {
-      registered: registered.length,
+      registered: real.length,
       signedUp: signedUp.length,
-      active: registered.filter((r) => r.active).length,
-      repeat: registered.filter((r) => r.orders > 1).length,
-      withoutOrders: registered.filter((r) => r.orders === 0).length,
+      active: real.filter((r) => r.active).length,
+      repeat: real.filter((r) => r.orders > 1).length,
+      withoutOrders: real.filter((r) => r.orders === 0).length,
     },
     total: found.length,
     page,

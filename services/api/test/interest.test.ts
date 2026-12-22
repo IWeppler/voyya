@@ -240,7 +240,7 @@ describe("informe para patrocinadores (ADR 0087)", () => {
   it("la validación cuenta encuestados y contactos, y la decisión del admin mueve las fechas", async () => {
     await post(merchant);
     await post(customer);
-    await ctx.app.inject({ method: "POST", url: "/v1/public/surveys", remoteAddress: "10.9.9.9", payload: { audience: "CUSTOMER", answers: { orders30d: "NONE", nextOrder: "YES", feeStyle: "PER_ORDER", phoneOs: "ANDROID", notify: "NO" } } });
+    await ctx.app.inject({ method: "POST", url: "/v1/public/surveys", remoteAddress: "10.9.9.9", payload: { audience: "CUSTOMER", contact: "3491 555777", answers: { orders30d: "NONE", nextOrder: "YES", feeStyle: "PER_ORDER", phoneOs: "ANDROID", notify: "NO", personName: "Eva" } } });
     const day = (n: number) => new Date(Date.now() - n * 86_400_000 - 3 * 3_600_000).toISOString().slice(0, 10);
     const validation = {
       ...planStage,
@@ -257,7 +257,7 @@ describe("informe para patrocinadores (ADR 0087)", () => {
     const progress = async () => (await call("GET", "/v1/admin/launch-progress")).json().plan;
     const before = await progress();
     expect(before.currentStage).toBe(0);
-    expect(before.stages[0].goals.map((g: { value: number; status: string }) => [g.value, g.status])).toEqual([[2, "CLOSE"], [1, "MET"], [1, "ALERT"]]);
+    expect(before.stages[0].goals.map((g: { value: number; status: string }) => [g.value, g.status])).toEqual([[2, "CLOSE"], [2, "MET"], [1, "ALERT"]]);
 
     const decide = (index: number, body: object, token = admin) => call("POST", `/v1/admin/launch-plan/stages/${index}/decision`, body, token);
     const advance = { decision: "ADVANCE", reason: "Hay interés", date: day(0) };

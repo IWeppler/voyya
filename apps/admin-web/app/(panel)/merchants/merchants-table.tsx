@@ -18,7 +18,8 @@ import { FEE_STATUS, SITUATIONS } from "./situation";
 /** Una fila por comercio: los registrados abren su ficha; los interesados, lo que contestaron en la web. */
 export function MerchantsTable({ items }: { items: DirectoryMerchant[] }) {
   const [open, setOpen] = useState(false);
-  const [person, setPerson] = useState<Person | null>(null);
+  const [personId, setPersonId] = useState<string | null>(null);
+  const person: Person | null | undefined = items.find((m) => m.contact?.id === personId)?.contact;
   return (
     <div className="overflow-hidden rounded-xl border">
       <Table>
@@ -58,7 +59,7 @@ export function MerchantsTable({ items }: { items: DirectoryMerchant[] }) {
                       aria-haspopup="dialog"
                       className={rowTarget}
                       onClick={() => {
-                        setPerson(contact);
+                        setPersonId(contact?.id ?? null);
                         setOpen(true);
                       }}
                     >

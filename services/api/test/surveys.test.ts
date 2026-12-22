@@ -18,7 +18,7 @@ beforeEach(async () => {
 const customer = {
   audience: "CUSTOMER",
   source: "Instagram",
-  answers: { orders30d: "NONE", nextOrder: "YES", feeStyle: "PER_ORDER", fairPrice: "Lo que sale un alfajor", phoneOs: "IPHONE", notify: "NO" },
+  answers: { orders30d: "NONE", nextOrder: "YES", feeStyle: "PER_ORDER", fairPrice: "Lo que sale un alfajor", phoneOs: "IPHONE", notify: "NO", personName: "Ana" },
 };
 const merchant = {
   audience: "MERCHANT",
@@ -43,20 +43,25 @@ const merchant = {
 const contact = "3491 555124";
 
 let visitor = 0;
-const post = (payload: object) => ctx.app.inject({ method: "POST", url: "/v1/public/surveys", payload, remoteAddress: `10.1.0.${++visitor}` });
+/** Cada envío es de una persona distinta, salvo que el test pase su celular. */
+const post = (payload: object) => {
+  const n = ++visitor;
+  return ctx.app.inject({ method: "POST", url: "/v1/public/surveys", payload: { contact: `3491 ${600000 + n}`, ...payload }, remoteAddress: `10.1.0.${n}` });
+};
 const get = async (url: string) => (await ctx.app.inject({ method: "GET", url, headers: bearer(admin) })).json();
 
 describe("cuestionarios (ADR 0089)", () => {
-  it("se pueden contestar sin dejar datos", async () => {
-    expect((await post(customer)).statusCode).toBe(201);
-    expect((await post(merchant)).statusCode).toBe(201);
-    expect(await ctx.db.select().from(interestSignups)).toHaveLength(0);
-    const rows = await ctx.db.select().from(surveyResponses);
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ audience: "CUSTOMER", source: "instagram", signupId: null, answers: customer.answers });
+  it("sin celular o sin nombre no se guarda (ADR 0109)", async () => {
+    expect((await post({ ...customer, contact: null })).json().error.details).toEqual({ reason: "CONTACT_REQUIRED" });
+    const { personName: _, ...anonymous } = customer.answers;
+    expect((await post({ ...customer, answers: anonymous })).json().error.details).toMatchObject({ reason: "INVALID_ANSWERS" });
+    expect(await ctx.db.select().from(surveyResponses)).toHaveLength(0);
+    expect((await post({ ...customer, contact })).statusCode).toBe(201);
+    const [row] = await ctx.db.select().from(surveyResponses);
+    expect(row).toMatchObject({ audience: "CUSTOMER", source: "instagram", answers: customer.answers });
   });
 
-  it("con datos, la persona entra a «Interesados» y si contesta de nuevo cuenta una vez", async () => {
+  it("la persona entra a «Interesados» y si contesta de nuevo cuenta una vez", async () => {
     await post({ ...merchant, contact });
     await post({ ...merchant, contact: "+54 9 3491 555124", answers: { ...merchant.answers, priceStyle: "FIXED" } });
     const report = await get("/v1/admin/interest?audience=MERCHANT");
@@ -70,12 +75,6 @@ describe("cuestionarios (ADR 0089)", () => {
     expect(await ctx.db.select().from(surveyResponses)).toHaveLength(1);
   });
 
-  it("el cliente puede dejar solo su celular o email", async () => {
-    expect((await post({ ...customer, contact: "ana@example.com" })).statusCode).toBe(201);
-    const report = await get("/v1/admin/interest?audience=CUSTOMER");
-    expect(report.items[0]).toMatchObject({ name: null, city: null, email: "ana@example.com", promoOptIn: false });
-  });
-
   it("no pisa las respuestas de quien ya se había anotado", async () => {
     const answers = { wouldUse: "MAYBE", orderFrequency: "WEEKLY", categories: ["FOOD"] };
     await ctx.app.inject({ method: "POST", url: "/v1/public/interest", payload: { audience: "CUSTOMER", name: "Ana", contact, city: "Ceres", promoOptIn: true, answers }, remoteAddress: "10.1.1.1" });
@@ -83,10 +82,10 @@ describe("cuestionarios (ADR 0089)", () => {
     expect((await get("/v1/admin/interest?audience=CUSTOMER")).items[0]).toMatchObject({ name: "Ana", city: "Ceres", promoOptIn: true, answers, survey: customer.answers });
   });
 
-  it("el celular es opcional para el comercio, pero si lo deja tiene que servir", async () => {
-    expect((await post(merchant)).statusCode).toBe(201);
-    expect((await post({ ...merchant, contact: "luis@example.com" })).json().error.details).toEqual({ reason: "INVALID_CONTACT" });
-    expect((await post({ ...merchant, contact })).statusCode).toBe(201);
+  it("pide un celular, no un email", async () => {
+    for (const body of [customer, merchant]) {
+      expect((await post({ ...body, contact: "ana@example.com" })).json().error.details).toEqual({ reason: "INVALID_CONTACT" });
+    }
   });
 
   it("rechaza respuestas inválidas y no guarda las de un bot", async () => {
@@ -151,14 +150,6 @@ describe("cuestionarios (ADR 0089)", () => {
     expect(report.body).not.toMatch(/Luis|Los repartidores|comments|wantedMerchants/);
   });
 
-  it("pide el contacto al cliente que quiere el aviso y al comercio que quiere un próximo paso (ADR 0107)", async () => {
-    const reason = async (payload: object) => (await post(payload)).json().error?.details?.reason;
-    expect(await reason({ ...customer, answers: { ...customer.answers, notify: "YES" } })).toBe("CONTACT_REQUIRED");
-    expect((await post({ ...customer, answers: { ...customer.answers, notify: "YES" }, contact })).statusCode).toBe(201);
-    expect(await reason({ ...merchant, answers: { ...merchant.answers, nextStep: "DEMO" } })).toBe("CONTACT_REQUIRED");
-    expect((await post({ ...merchant, answers: { ...merchant.answers, nextStep: "DEMO" }, contact })).statusCode).toBe(201);
-  });
-
   it("al cliente le dice qué número es recién desde el 20", async () => {
     for (let i = 1; i < 19; i++) await post(customer);
     expect((await post(customer)).json()).toMatchObject({ position: null });
@@ -166,10 +157,8 @@ describe("cuestionarios (ADR 0089)", () => {
     expect((await ctx.app.inject({ method: "GET", url: "/v1/public/survey-count" })).json()).toEqual({ customers: 20 });
   });
 
-  it("el contador arranca en 5, los 10 primeros con celular no pagan, y quien vuelve a contestar conserva su lugar", async () => {
+  it("el contador arranca en 5, los 10 primeros no pagan, y quien vuelve a contestar conserva su lugar", async () => {
     const spots = async () => (await ctx.app.inject({ method: "GET", url: "/v1/public/survey-spots" })).json().spotsLeft;
-    expect(await spots()).toBe(5);
-    expect((await post(merchant)).json()).toMatchObject({ freeSpot: false });
     expect(await spots()).toBe(5);
     const phones = Array.from({ length: 11 }, (_, i) => `3491 5552${String(i).padStart(2, "0")}`);
     const taken = [];
