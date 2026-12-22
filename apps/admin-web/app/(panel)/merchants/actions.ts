@@ -6,14 +6,21 @@ import { redirect } from "next/navigation";
 
 import { adminCall } from "@/lib/api";
 
+/** Desde el inicio (`stay`) se sigue ahí; desde la ficha se vuelve a la lista. */
+function decided(formData: FormData): FormState {
+  revalidatePath("/merchants");
+  if (!formData.has("stay")) redirect("/merchants");
+  revalidatePath("/");
+  return { saved: true };
+}
+
 export async function approveMerchant(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
   try {
     await adminCall((api) => api.POST("/v1/admin/merchants/{id}/approve", { params: { path: { id } } }));
   } catch (err) {
     return errorToFormState(err, formValues(formData));
   }
-  revalidatePath("/merchants");
-  redirect("/merchants");
+  return decided(formData);
 }
 
 export async function suspendMerchant(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -51,8 +58,7 @@ export async function rejectMerchant(id: string, _prev: FormState, formData: For
   } catch (err) {
     return errorToFormState(err, values);
   }
-  revalidatePath("/merchants");
-  redirect("/merchants");
+  return decided(formData);
 }
 
 /** Advertencia por cancelaciones (ADR 0038). La tercera pausa el local. */

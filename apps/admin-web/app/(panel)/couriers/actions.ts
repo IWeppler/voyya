@@ -20,5 +20,6 @@ export async function reviewCourier(courierId: string, _prev: FormState, formDat
     return errorToFormState(err, {});
   }
   revalidatePath("/couriers");
+  revalidatePath("/");
   return { saved: true };
 }

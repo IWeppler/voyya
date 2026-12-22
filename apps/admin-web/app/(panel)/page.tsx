@@ -10,15 +10,15 @@ import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Card, CardContent } from "@/components/ui/card";
 import { adminCall } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 import { AiOpinion, BannerPreview, PromoPreview } from "./ads/ad-preview";
 import { ReviewButtons } from "./ads/review-buttons";
 import { PushSetup } from "./live/push-setup";
+import { CourierSignups, MerchantSignups } from "./signups";
 
 /**
- * Inicio del admin (ADR 0105): primero lo que espera una decisión, con la publicidad para resolver
- * acá mismo; después cómo viene el día y lo que se publicó solo.
+ * Inicio del admin (ADR 0105): primero lo que espera una decisión, con la publicidad y las altas para
+ * resolver acá mismo; después cómo viene el día y lo que se publicó solo.
  */
 export default function HomePage() {
   return (
@@ -67,12 +67,8 @@ async function PendingSection() {
     { n: pending.claims, href: "/claims", text: plural(pending.claims, "reclamo por decidir", "reclamos por decidir"), hint: "El cliente y el comercio no se pusieron de acuerdo" },
     { n: pending.webhookErrors, href: "/live", text: plural(pending.webhookErrors, "aviso de Mercado Pago con error", "avisos de Mercado Pago con error"), hint: "Puede haber un pago sin registrar" },
   ].filter((r) => r.n > 0);
-  const signups = [
-    { n: pending.merchants, href: "/merchants?status=PENDING_REVIEW", text: plural(pending.merchants, "comercio por aprobar", "comercios por aprobar"), hint: "Esperan para empezar a vender" },
-    { n: pending.couriers, href: "/couriers?status=PENDING_REVIEW", text: plural(pending.couriers, "repartidor por aprobar", "repartidores por aprobar"), hint: "Esperan para empezar a repartir" },
-  ].filter((r) => r.n > 0);
 
-  if (urgent.length + signups.length + banners.length + images.length === 0) {
+  if (urgent.length + pending.merchants + pending.couriers + banners.length + images.length === 0) {
     return (
       <p className="flex items-center justify-center gap-2 rounded-xl border py-10 text-sm">
         <Check className="size-4 text-(--pedilo-success)" aria-hidden /> Todo en orden: no hay nada esperándote
@@ -81,7 +77,7 @@ async function PendingSection() {
   }
   return (
     <div className="grid gap-3">
-      <PendingRows rows={urgent} urgent />
+      <PendingRows rows={urgent} />
       {(banners.length > 0 || images.length > 0) && (
         <div className="grid items-start gap-3 lg:grid-cols-2">
           {banners.map((b) => (
@@ -114,15 +110,16 @@ async function PendingSection() {
           ))}
         </div>
       )}
-      <PendingRows rows={signups} />
+      {pending.merchants > 0 && <MerchantSignups />}
+      {pending.couriers > 0 && <CourierSignups />}
     </div>
   );
 }
 
-function PendingRows({ rows, urgent = false }: { rows: { href: string; text: string; hint: string }[]; urgent?: boolean }) {
+function PendingRows({ rows }: { rows: { href: string; text: string; hint: string }[] }) {
   if (rows.length === 0) return null;
   return (
-    <ul className={cn("divide-y overflow-hidden rounded-xl border", urgent && "border-destructive")}>
+    <ul className="divide-y overflow-hidden rounded-xl border border-destructive">
       {rows.map((r) => (
         <li key={r.text}>
           <Link
@@ -130,7 +127,7 @@ function PendingRows({ rows, urgent = false }: { rows: { href: string; text: str
             className="flex items-center gap-3 px-4 py-3 text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
           >
             <span className="min-w-0 flex-1">
-              <span className={cn("block font-medium", urgent && "text-destructive")}>{r.text}</span>
+              <span className="block font-medium text-destructive">{r.text}</span>
               <span className="block text-muted-foreground">{r.hint}</span>
             </span>
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
