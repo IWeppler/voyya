@@ -37,7 +37,7 @@ Otras descartadas: Vercel Functions o Cloudflare Workers para la API (serverless
   - `release_command = "npm run db:migrate -w @pedilo/api"`: las migraciones corren antes de cada versión nueva y, si fallan, no se publica.
   - Chequeo de salud en `/health`.
   - Base por el **pooler de Supabase en modo sesión** (puerto 5432), con `max` del cliente bajo (5) para no repetir el «max clients reached».
-  - Variables como secrets de Fly: `NODE_ENV=production`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `MEDIA_STORAGE=supabase`, `ORDER_TOKEN_SECRET`, `VAPID_*`, `EXPO_ACCESS_TOKEN`, `MP_*`, `API_PUBLIC_URL`, `CORS_ORIGINS` (los dominios de los paneles), `TRUST_PROXY_HOPS=1`.
+  - Variables como secrets de Fly: `NODE_ENV=production`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `MEDIA_STORAGE=supabase`, `ORDER_TOKEN_SECRET`, `VAPID_*`, `EXPO_ACCESS_TOKEN`, `MP_*`, `API_PUBLIC_URL`, `CORS_ORIGINS` (los dominios de los paneles), `TRUST_PROXY_HOPS=2` (ver ADR 0114).
 - **Paneles en Vercel**, dos proyectos (`merchant-web`, `admin-web`) con raíz en su carpeta del monorepo. El plan Hobby no permite uso comercial, así que con comercios reales hace falta Pro (US$ 20/mes). Alternativa si se quiere ahorrar: los dos paneles también en Fly (otra máquina chica cada uno).
 - **Entornos:** uno solo, «staging», hasta el piloto. Usa el proyecto de Supabase actual, Mercado Pago en modo prueba y las apps apuntando a `https://<app>.fly.dev`. Producción (otro proyecto de Supabase, MP real, dominio propio) se arma antes de G4.
 - **Deploy:** a mano con `fly deploy` al principio; después, desde GitHub Actions cuando el CI de `main` pasa.

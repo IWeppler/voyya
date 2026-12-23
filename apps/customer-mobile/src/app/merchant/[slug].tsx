@@ -149,9 +149,10 @@ export default function MerchantScreen() {
       </View>
     );
   }
-  if (menu.isError) {
-    // Un link compartido a un comercio que ya no está (404) no es un problema de conexión.
-    const gone = menu.error instanceof ApiError && menu.error.status === 404;
+  // Un link compartido a un comercio que ya no está (404) no es un problema de conexión.
+  const gone = menu.error instanceof ApiError && menu.error.status === 404;
+  // Con la carta ya en pantalla, un corte no la tapa.
+  if (!menu.data || gone) {
     const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: t.background }}>

@@ -15,7 +15,7 @@ export interface ResultQuestion {
   scale: boolean;
 }
 
-const SCALES = new Set(["nextOrder", "weeklyOrders", "peakDelivery", "monthlyFee"]);
+const SCALES = new Set(["nextOrder", "weeklyOrders", "priceQuestions", "commissionRate", "saleFee", "monthlyFee"]);
 
 function fromSurvey(audience: "CUSTOMER" | "MERCHANT", ...keys: string[]): ResultQuestion[] {
   const questions = surveyQuestions(audience);
@@ -38,7 +38,7 @@ export const RESULT_QUESTIONS: Record<InterestAudience, ResultQuestion[]> = {
   MERCHANT: [
     // Farmacia ya no se ofrece (SPEC); sigue acá para contar a quien la haya elegido antes.
     { key: "category", title: "Rubros", options: INTEREST_CATEGORY_LABELS, multiple: false, scale: false },
-    ...fromSurvey("MERCHANT", "weeklyOrders", "value", "priceStyle", "monthlyFee", "delivery", "peakDelivery", "noDeliveryReason", "channels", "menuPlace", "nextStep", "role"),
+    ...fromSurvey("MERCHANT", "slowReply", "busyMessages", "buyersOfTen", "priceQuestions", "menuPlace", "pricesUpdated", "weeklyOrders", "delivery", "priceStyle", "commissionRate", "saleFee", "monthlyFee", "nextStep"),
   ],
   COURIER: [
     { key: "vehicle", title: "Con qué se mueven", options: VEHICLE_LABELS, multiple: false, scale: false },

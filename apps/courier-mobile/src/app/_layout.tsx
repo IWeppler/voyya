@@ -8,6 +8,7 @@ import { Platform } from "react-native";
 
 import { fontAssets } from "@/components/text";
 import { Loading } from "@/components/ui";
+import { UpdateGate } from "@/components/update-gate";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { AnalyticsProvider } from "@/lib/analytics";
 // Registra la tarea de ubicación en segundo plano al arrancar (ADR 0022).
@@ -46,7 +47,9 @@ function RootLayout() {
       <AuthProvider>
         <AnalyticsProvider>
           <OutboxProvider>
-            <Routes />
+            <UpdateGate>
+              <Routes />
+            </UpdateGate>
           </OutboxProvider>
         </AnalyticsProvider>
       </AuthProvider>

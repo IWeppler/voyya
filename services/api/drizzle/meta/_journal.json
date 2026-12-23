@@ -610,6 +610,27 @@
       "when": 1797963261797,
       "tag": "0086_cuentas_de_prueba",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797973260390,
+      "tag": "0087_bloquear_y_denunciar_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1797974794333,
+      "tag": "0088_clave_de_mensaje_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1797975943482,
+      "tag": "0089_avisos_y_version_minima",
+      "breakpoints": true
     }
   ]
 }

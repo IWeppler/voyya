@@ -452,7 +452,8 @@ export async function markRefunded(
 export async function applyRefundToClaim(tx: Tx, e: RefundSettledEvent): Promise<void> {
   if (!e.claimId) return;
   const [row] = await tx.select().from(claims).where(eq(claims.id, e.claimId)).for("update");
-  if (!row || row.status !== ClaimStatus.PAYMENT_REFUND_PENDING) return;
+  // Una devolución que había fallado y el admin reintentó (ADR 0114): el reclamo ya estaba en manos de Voyya.
+  if (!row || !(row.status === ClaimStatus.PAYMENT_REFUND_PENDING || (e.ok && row.status === ClaimStatus.ESCALATED))) return;
   const now = new Date();
   if (e.ok) {
     await move(tx, row, ClaimStatus.RESOLVED, { refundedMinor: e.amountMinor, refundedAt: now, resolvedAt: now, resolutionNote: row.proposalNote });

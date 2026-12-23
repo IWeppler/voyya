@@ -2,9 +2,10 @@ import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { adminCall } from "@/lib/api";
 
+import { AppVersionsForm } from "./app-versions-form";
 import { SiteInfoForm } from "./site-info-form";
 
 export default function WebSettingsPage() {
@@ -18,8 +19,27 @@ export default function WebSettingsPage() {
           </Suspense>
         </CardContent>
       </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Actualización obligatoria</CardTitle>
+          <CardDescription>
+            Quien tenga en Android un build más viejo que el mínimo ve «Actualizá Voyya» y no puede usar la app. Poné un número que ya esté
+            publicado para todos en Google Play (es el «código de versión»). Para deshacerlo, dejá el campo vacío.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Suspense fallback={<TableSkeleton rows={2} />}>
+            <Versions />
+          </Suspense>
+        </CardContent>
+      </Card>
     </>
   );
+}
+
+async function Versions() {
+  const versions = await adminCall((api) => api.GET("/v1/admin/app-versions"));
+  return <AppVersionsForm versions={versions} />;
 }
 
 async function Current() {

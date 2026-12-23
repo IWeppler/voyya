@@ -5,7 +5,8 @@ import { AppState } from "react-native";
 /**
  * Canal en vivo (SSE, ADR 0059). Lee el stream con `expo/fetch`, que sí manda encabezados (el
  * EventSource del navegador no). Cada evento es un «algo cambió»: quien lo usa vuelve a pedir el
- * dato. Se corta en segundo plano y se reconecta al volver, con espera creciente si falla.
+ * dato. Al conectarse (y al reconectarse) llega «ready»: hay que volver a pedir, porque lo que pasó
+ * durante el corte no se reenvía. Se corta en segundo plano y se reconecta al volver, con espera creciente si falla.
  */
 /** La API manda un latido cada 25 s. Sin nada en este tiempo, la conexión está muerta aunque el teléfono no lo sepa. */
 const SILENCE_MS = 70_000;
@@ -61,7 +62,6 @@ export function useLiveChannel(
             if (name === "ready") {
               setConnected(true);
               backoff = 3_000;
-              continue;
             }
             try {
               onEvent(name, JSON.parse(data));

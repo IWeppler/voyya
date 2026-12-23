@@ -123,7 +123,7 @@ export default function OrderScreen() {
 function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () => void }) {
   const t = useTheme();
   const router = useRouter();
-  const { id, rate } = useLocalSearchParams<{ id: string; rate?: string }>();
+  const { id, rate, recovered } = useLocalSearchParams<{ id: string; rate?: string; recovered?: string }>();
   const { tokenFor } = useMyOrders();
   // Calificación (ADR 0031): si ya calificó o hasta cuándo puede, sale de «Mis pedidos».
   const { registered } = useAccount();
@@ -184,7 +184,8 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
     );
   }
   if (order.isPending) return <Loading />;
-  if (order.isError) {
+  // Con el pedido ya en pantalla, un corte no lo tapa: arriba se ve «Sin conexión» y se vuelve a pedir solo.
+  if (!order.data) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: t.background }}>
         <ErrorState message="No pudimos cargar el pedido. Revisá tu conexión." onRetry={() => order.refetch()} />
@@ -237,6 +238,11 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
       )}
       {!failed && o.status !== "PENDING_PAYMENT" && <Progress o={o} t={t} />}
       {message && <Text style={[styles.message, { color: t.muted }]}>{message}</Text>}
+      {recovered === "1" && !final && (
+        <Text style={[styles.message, { color: t.text }]}>
+          Este pedido ya había entrado cuando se cortó la conexión, así que no lo repetimos. Si cambiaste algo después, no está incluido.
+        </Text>
+      )}
       {!final && <Text style={[styles.autoRefresh, { color: t.muted }]}>Se actualiza solo · deslizá para refrescar</Text>}
     </View>
   );
@@ -363,10 +369,19 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
       )}
 
       {/* Chat con el comercio (ADR 0058): sin teléfonos de por medio */}
-      {o.chat.merchant && (o.chat.merchant.open || o.chat.merchant.unread > 0) && (
+      {/* Terminado, queda para leer y denunciar (ADR 0112). */}
+      {o.chat.courier && !o.chat.courier.open && (
         <ChatLink
           t={t}
-          label={`Escribile a ${o.merchant.name}`}
+          label={`Ver el chat con ${o.chat.courier.name}`}
+          unread={o.chat.courier.unread}
+          onPress={() => router.push({ pathname: "/chat/[orderId]", params: { orderId: o.id, thread: "COURIER" } })}
+        />
+      )}
+      {o.chat.merchant && (
+        <ChatLink
+          t={t}
+          label={o.chat.merchant.open ? `Escribile a ${o.merchant.name}` : `Ver el chat con ${o.merchant.name}`}
           unread={o.chat.merchant.unread}
           onPress={() => router.push({ pathname: "/chat/[orderId]", params: { orderId: o.id, thread: "MERCHANT" } })}
         />

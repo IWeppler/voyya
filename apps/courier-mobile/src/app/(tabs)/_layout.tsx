@@ -32,6 +32,8 @@ function LiveUpdates() {
     (name, data) => {
       if (name === "offers") void queryClient.invalidateQueries({ queryKey: ["courier", "offers"] });
       if (name === "deliveries" || name === "chat") void queryClient.invalidateQueries({ queryKey: ["courier", "deliveries"] });
+      // Lo que se escribió durante un corte no se reenvía (ADR 0113).
+      if (name === "ready") void queryClient.invalidateQueries({ queryKey: ["courier", "chat"] });
       const deliveryId = (data as { deliveryId?: string }).deliveryId;
       if (name === "chat" && deliveryId) void queryClient.invalidateQueries({ queryKey: ["courier", "chat", deliveryId] });
     },

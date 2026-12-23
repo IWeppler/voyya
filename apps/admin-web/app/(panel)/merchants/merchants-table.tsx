@@ -1,7 +1,7 @@
 "use client";
 
 import type { DirectoryMerchant } from "@pedilo/api-client";
-import { formatARS, FREE_MERCHANT_SPOTS, FREE_MONTHS, INTEREST_CATEGORY_LABELS, localArgentinePhone } from "@pedilo/domain";
+import { DISCOUNT_SPOTS, formatARS, INTEREST_CATEGORY_LABELS, localArgentinePhone } from "@pedilo/domain";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -40,10 +40,10 @@ export function MerchantsTable({ items }: { items: DirectoryMerchant[] }) {
             const { contact, merchantId } = m;
             const category = m.category ?? (contact && "businessName" in contact.answers ? INTEREST_CATEGORY_LABELS[contact.answers.category] : null);
             const situation = <Badge variant={SITUATIONS[m.situation].variant}>{SITUATIONS[m.situation].label}</Badge>;
-            // Entró entre los 10 primeros de la encuesta (ADR 0107).
+            // Entró entre los primeros de la encuesta (ADR 0115).
             const freeSpot = m.freeSpot && (
-              <Badge variant="outline" title={`Entró entre los primeros ${FREE_MERCHANT_SPOTS} de la encuesta`}>
-                Sin cuota {FREE_MONTHS} meses
+              <Badge variant="outline" title={`Entró entre los primeros ${DISCOUNT_SPOTS} de la encuesta`}>
+                Descuento por un mes
               </Badge>
             );
             return (

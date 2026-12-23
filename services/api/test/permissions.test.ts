@@ -40,9 +40,11 @@ const things = (n: number) => ({
   addressId: uuid("8", n),
   attemptId: uuid("9", n),
   ratingId: uuid("9", n),
+  paymentId: `aeaeaeae-0000-4000-8000-${String(n).padStart(12, "0")}`,
   // Ya no quedan letras sueltas: dos alternadas.
   campaignId: `abababab-0000-4000-8000-${String(n).padStart(12, "0")}`,
   featuredId: `acacacac-0000-4000-8000-${String(n).padStart(12, "0")}`,
+  reportId: `adadadad-0000-4000-8000-${String(n).padStart(12, "0")}`,
   /** Las rutas de administración nombran `id` a comercios, ciudades y rubros. */
   id: uuid("a", n),
 });

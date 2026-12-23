@@ -15,7 +15,7 @@ const SHARE: Record<SurveyAudience, { path: string; label: string; text: string 
   MERCHANT: {
     path: "/encuesta/comercios",
     label: "Pasáselo a otro comercio",
-    // Sin hablar de los lugares sin cuota: cuando se terminan, el mensaje ya enviado seguiría diciéndolo.
+    // Sin hablar de los lugares con descuento: cuando se terminan, el mensaje ya enviado seguiría diciéndolo.
     text: "Voyya es la app para pedir a los comercios de Tostado. Contestá unas preguntas sobre tu comercio, son dos minutos:",
   },
 };

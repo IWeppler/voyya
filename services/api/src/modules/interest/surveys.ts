@@ -2,8 +2,8 @@ import {
   checkSurvey,
   cleanSource,
   CUSTOMER_COUNT_FROM,
-  FREE_MERCHANT_SPOTS,
-  freeSpotsLeft,
+  DISCOUNT_SPOTS,
+  discountSpotsLeft,
   parseContact,
   signupAnswers,
   type SurveyAnswers,
@@ -31,7 +31,7 @@ export interface SurveyInput {
 export interface SurveyOutcome {
   /** Qué número de vecino es. Solo desde el vecino 20. */
   position: number | null;
-  /** Si el comercio entró entre los lugares sin cuota. */
+  /** Si el comercio entró entre los lugares con descuento (ADR 0115). */
   freeSpot: boolean;
 }
 
@@ -67,7 +67,7 @@ export async function saveSurvey(db: Db, input: SurveyInput, now = new Date()): 
     }
     // Quien contesta de nuevo conserva su lugar: se cuenta por la primera vez que dejó el celular.
     const ahead = await merchantsWithContact(tx, saved!.createdAt);
-    return { position: null, freeSpot: ahead <= FREE_MERCHANT_SPOTS };
+    return { position: null, freeSpot: ahead <= DISCOUNT_SPOTS };
   });
 }
 
@@ -94,7 +94,7 @@ async function merchantsWithContact(db: DbOrTx, until?: Date): Promise<number> {
 }
 
 /**
- * Los celulares de los comercios que no pagan la cuota: los primeros que completaron el cuestionario y dejaron celular,
+ * Los celulares de los comercios con descuento: los primeros que completaron el cuestionario y dejaron celular,
  * con el mismo orden que usa `saveSurvey` (ADR 0107).
  */
 export async function freeSpotPhones(db: DbOrTx): Promise<Set<string>> {
@@ -104,16 +104,16 @@ export async function freeSpotPhones(db: DbOrTx): Promise<Set<string>> {
     .innerJoin(interestSignups, eq(interestSignups.id, surveyResponses.signupId))
     .where(eq(surveyResponses.audience, "MERCHANT"))
     .orderBy(asc(surveyResponses.createdAt))
-    .limit(FREE_MERCHANT_SPOTS);
+    .limit(DISCOUNT_SPOTS);
   return new Set(rows.flatMap((r) => (r.phone ? [r.phone] : [])));
 }
 
 /** Vecinos anotados, para la web antes de abrir (ADR 0108). Solo el total. */
 export const customerCount = (db: Db): Promise<number> => customersSoFar(db);
 
-/** Cuántos lugares sin cuota quedan para mostrarle a un comercio antes de contestar. */
+/** Cuántos lugares con descuento quedan para mostrarle a un comercio antes de contestar. */
 export async function freeSpots(db: Db): Promise<number> {
-  return freeSpotsLeft(await merchantsWithContact(db));
+  return discountSpotsLeft(await merchantsWithContact(db));
 }
 
 const text = (value: SurveyAnswers[string]) => (typeof value === "string" ? value : null);

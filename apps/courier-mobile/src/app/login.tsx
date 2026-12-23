@@ -18,11 +18,12 @@ const RESEND_SECONDS = 60;
  * cliente: base blanca, tinta, Bricolage Grotesque en títulos y dígitos, Hanken Grotesk para leer,
  * sin sombras; el rojo tomate solo en la marca y en el cursor del código. Pensada para la calle:
  * letra grande, mucho contraste, botones altos. El código se manda solo al completarlo.
+ * «Tengo contraseña» es para cuentas que ya tienen una, como la de los revisores (ADR 0111).
  */
 export default function LoginScreen() {
   const t = useTheme();
-  const { sendCode, verifyCode } = useAuth();
-  const [step, setStep] = useState<"email" | "code">("email");
+  const { sendCode, verifyCode, signInWithPassword } = useAuth();
+  const [step, setStep] = useState<"email" | "code" | "password">("email");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +41,19 @@ export default function LoginScreen() {
     setStep("code");
   };
 
+  const enterWithPassword = async (password: string) => {
+    setBusy(true);
+    setError(null);
+    const message = await signInWithPassword(address, password);
+    setBusy(false);
+    if (message) setError(message); // Si entró, el layout cambia de pantalla solo.
+  };
+
+  const goTo = (next: "email" | "password") => {
+    setError(null);
+    setStep(next);
+  };
+
   return (
     <SafeAreaView edges={["top", "bottom"]} style={[styles.screen, { backgroundColor: t.background }]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
@@ -50,7 +64,7 @@ export default function LoginScreen() {
           </View>
 
           <View style={styles.intro}>
-            {step === "email" ? (
+            {step !== "code" ? (
               <>
                 <Text style={[styles.headline, { color: t.text }]} accessibilityRole="header">
                   Entrá para recibir envíos
@@ -76,7 +90,16 @@ export default function LoginScreen() {
                 Esta versión de la app no tiene configurado el ingreso. Falta EXPO_PUBLIC_SUPABASE_URL y su clave pública.
               </Text>
             ) : step === "email" ? (
-              <EmailStep email={email} onChange={setEmail} busy={busy} error={error} onSubmit={() => void send()} />
+              <EmailStep email={email} onChange={setEmail} busy={busy} error={error} onSubmit={() => void send()} onUsePassword={() => goTo("password")} />
+            ) : step === "password" ? (
+              <PasswordStep
+                email={email}
+                onChangeEmail={setEmail}
+                busy={busy}
+                error={error}
+                onSubmit={(password) => void enterWithPassword(password)}
+                onUseCode={() => goTo("email")}
+              />
             ) : (
               <CodeStep
                 sentAt={sentAt}
@@ -89,10 +112,7 @@ export default function LoginScreen() {
                   if (!message) setSentAt(Date.now());
                   return message;
                 }}
-                onChangeEmail={() => {
-                  setError(null);
-                  setStep("email");
-                }}
+                onChangeEmail={() => goTo("email")}
               />
             )}
           </View>
@@ -108,12 +128,14 @@ function EmailStep({
   busy,
   error,
   onSubmit,
+  onUsePassword,
 }: {
   email: string;
   onChange: (v: string) => void;
   busy: boolean;
   error: string | null;
   onSubmit: () => void;
+  onUsePassword: () => void;
 }) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
@@ -164,6 +186,100 @@ function EmailStep({
       <Text style={[styles.note, { color: t.muted }]}>
         Sin contraseña: cada vez que entres te mandamos un código. Si es la primera vez, después te pedimos tus datos.
       </Text>
+      <View style={styles.links}>
+        <Pressable onPress={onUsePassword} disabled={busy} accessibilityRole="button" hitSlop={10}>
+          <Text style={[styles.link, { color: t.text }]}>Tengo contraseña</Text>
+        </Pressable>
+      </View>
+    </>
+  );
+}
+
+function PasswordStep({
+  email,
+  onChangeEmail,
+  busy,
+  error,
+  onSubmit,
+  onUseCode,
+}: {
+  email: string;
+  onChangeEmail: (v: string) => void;
+  busy: boolean;
+  error: string | null;
+  onSubmit: (password: string) => void;
+  onUseCode: () => void;
+}) {
+  const t = useTheme();
+  const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const [password, setPassword] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [focused, setFocused] = useState<"email" | "password" | null>(null);
+  const valid = EMAIL_RE.test(email.trim()) && password.length > 0;
+  const box = (field: "email" | "password") => [
+    styles.inputBox,
+    { backgroundColor: focused === field ? t.background : t.surface, borderColor: error ? t.danger : focused === field ? t.text : t.surface },
+  ];
+  return (
+    <>
+      <View style={{ gap: space.sm }}>
+        <Text style={[styles.label, { color: t.text }]}>Tu email</Text>
+        <View style={box("email")}>
+          <TextInput
+            value={email}
+            onChangeText={onChangeEmail}
+            onFocus={() => setFocused("email")}
+            onBlur={() => setFocused(null)}
+            onSubmitEditing={() => passwordInput.current?.focus()}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            accessibilityLabel="Tu email"
+            style={[styles.input, styles.noOutline, { color: t.text }]}
+          />
+        </View>
+        <Text style={[styles.label, { color: t.text }]}>Contraseña</Text>
+        <View style={box("password")}>
+          <TextInput
+            ref={passwordInput}
+            value={password}
+            onChangeText={setPassword}
+            onFocus={() => setFocused("password")}
+            onBlur={() => setFocused(null)}
+            onSubmitEditing={() => valid && !busy && onSubmit(password)}
+            secureTextEntry={!visible}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="go"
+            accessibilityLabel="Contraseña"
+            style={[styles.input, styles.noOutline, { color: t.text }]}
+          />
+          <Pressable
+            onPress={() => setVisible((v) => !v)}
+            accessibilityRole="button"
+            accessibilityLabel={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
+            hitSlop={10}
+          >
+            <Text style={[styles.note, { color: t.muted }]}>{visible ? "Ocultar" : "Mostrar"}</Text>
+          </Pressable>
+        </View>
+        {error && (
+          <Text style={[styles.body, { color: t.danger }]} accessibilityLiveRegion="assertive">
+            {error}
+          </Text>
+        )}
+      </View>
+      <BigButton label="Entrar" busyLabel="Entrando…" busy={busy} disabled={!valid} onPress={() => onSubmit(password)} />
+      <View style={styles.links}>
+        <Pressable onPress={onUseCode} disabled={busy} accessibilityRole="button" hitSlop={10}>
+          <Text style={[styles.link, { color: t.text }]}>Mejor con un código por email</Text>
+        </Pressable>
+      </View>
     </>
   );
 }

@@ -46,6 +46,8 @@ export interface LiveBlockedRefundDto {
   amountMinor: number;
   refundedMinor: number;
   lastError: string | null;
+  /** La última devolución falló: el admin la puede reintentar (ADR 0114). */
+  retryable: boolean;
   updatedAt: string;
 }
 
@@ -109,6 +111,7 @@ export async function adminLiveBoard(db: DbOrTx, now = new Date()): Promise<Admi
         amountMinor: payments.amountMinor,
         refundedMinor: payments.refundedMinor,
         updatedAt: payments.updatedAt,
+        retryable: sql<boolean>`coalesce(${lastRefundFailed}, false)`,
       })
       .from(payments)
       .innerJoin(orders, eq(orders.id, payments.orderId))
@@ -202,6 +205,7 @@ export async function adminLiveBoard(db: DbOrTx, now = new Date()): Promise<Admi
       amountMinor: b.amountMinor,
       refundedMinor: b.refundedMinor,
       lastError: lastRefundError.get(b.paymentId) ?? null,
+      retryable: b.retryable,
       updatedAt: b.updatedAt.toISOString(),
     })),
     webhookErrors: webhooks.map((w) => ({

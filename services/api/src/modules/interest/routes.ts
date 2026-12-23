@@ -204,7 +204,7 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
           201: z.object({
             ok: z.literal(true),
             position: int.nullable().describe("Qué número de cliente es. Solo desde el 20"),
-            freeSpot: z.boolean().describe("Si el comercio entró entre los lugares sin cuota"),
+            freeSpot: z.boolean().describe("Si el comercio entró entre los lugares con descuento"),
           }),
           ...errorResponses,
         },
@@ -222,7 +222,7 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
       schema: {
         tags: ["interest"],
-        summary: "Lugares sin cuota que quedan para comercios",
+        summary: "Lugares con descuento que quedan para comercios",
         response: { 200: z.object({ spotsLeft: int }), ...errorResponses },
       },
     },

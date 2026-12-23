@@ -3,7 +3,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { merchantMpAccounts, mpWebhookEvents, orders, payments, refunds } from "../src/db/schema";
+import { merchantMpAccounts, mpWebhookEvents, notificationOutbox, orders, payments, refunds } from "../src/db/schema";
 import { createSecretBox } from "../src/lib/secret-box";
 import { expireUnpaidOrders, UNPAID_ORDER_TTL_MS } from "../src/modules/orders/service";
 import { GatewayError, type PaymentGateway, type ProviderPayment } from "../src/modules/payments/gateway";
@@ -14,12 +14,14 @@ import { bearer, createTestContext, type TestContext } from "./helpers";
 function fakeGateway() {
   const calls = {
     create: [] as Array<{ token: string; amount: number; fee: number; key: string }>,
-    refund: [] as Array<{ id: string; amount: number | null }>,
+    refund: [] as Array<{ id: string; amount: number | null; key?: string }>,
+    getRefund: 0,
     refresh: 0,
   };
   const state = {
     nextStatus: "approved",
     refundError: null as GatewayError | null,
+    refundStatus: "approved",
     searchError: null as GatewayError | null,
     payments: new Map<string, ProviderPayment>(),
     seq: 1000,
@@ -53,10 +55,15 @@ function fakeGateway() {
       if (state.searchError) throw state.searchError;
       return [...state.payments.values()].filter((p) => p.externalReference === reference).reverse().map((p) => ({ ...p }));
     },
-    refund: async (_token, id, amount) => {
+    refund: async (_token, id, amount, key) => {
       if (state.refundError) throw state.refundError;
-      calls.refund.push({ id, amount });
-      return { id: `r-${id}-${calls.refund.length}`, status: "approved" };
+      calls.refund.push({ id, amount, key });
+      return { id: `r-${id}-${calls.refund.length}`, status: state.refundStatus };
+    },
+    getRefund: async (_token, _id, refundId) => {
+      if (state.refundError) throw state.refundError;
+      calls.getRefund++;
+      return { id: refundId, status: state.refundStatus };
     },
   };
   return { gateway, calls, state };
@@ -361,6 +368,10 @@ describe("reembolsos", () => {
     expect(refund).toMatchObject({ status: "FAILED" });
     const [row] = await ctx.db.select().from(orders).where(eq(orders.id, c.orderId));
     expect(row!.paymentStatus).toBe("REFUND_BLOCKED");
+    // El admin la reintenta y sale: el reclamo se resuelve solo.
+    expect((await req("POST", `/v1/admin/payments/${refund!.paymentId}/retry-refund`, { token: admin })).statusCode).toBe(200);
+    await processRefunds(ctx.db, paymentsCtx, new Date(Date.now() + 60_000));
+    expect(await claimOf(c.orderId, c.token)).toMatchObject({ status: "RESOLVED", refundedMinor: 200_000 });
   });
 
   it("dos devoluciones del mismo pago a la vez se suman, y una ya cerrada no se vuelve a contar", async () => {
@@ -396,6 +407,83 @@ describe("reembolsos", () => {
     await processRefunds(ctx.db, paymentsCtx, new Date(now.getTime() + 10 * 60_000));
     const [done] = await ctx.db.select().from(refunds).where(eq(refunds.orderId, o.orderId));
     expect(done).toMatchObject({ status: "APPROVED" });
+  });
+});
+
+describe("devoluciones que no salen a la primera (ADR 0114)", () => {
+  const MINUTE = 60_000;
+  const refundOf = async (orderId: string) => (await ctx.db.select().from(refunds).where(eq(refunds.orderId, orderId)))[0]!;
+  const orderRow = async (orderId: string) => (await ctx.db.select().from(orders).where(eq(orders.id, orderId)))[0]!;
+  const rejected = async () => {
+    const o = await paidOrder();
+    await transition(o.orderId, "REJECTED", { reason: "Sin stock" });
+    return o;
+  };
+  const failWith = async (error: GatewayError, now = new Date()) => {
+    fake.state.refundError = error;
+    await processRefunds(ctx.db, paymentsCtx, now).finally(() => (fake.state.refundError = null));
+  };
+  const paymentId = async (orderId: string) => (await refundOf(orderId)).paymentId;
+  const retry = async (id: string, token = admin) => req("POST", `/v1/admin/payments/${id}/retry-refund`, { token });
+  const alerts = async (orderId: string) =>
+    (await ctx.db.select().from(notificationOutbox).where(eq(notificationOutbox.orderId, orderId))).filter((n) => n.kind === "REFUND_BLOCKED");
+
+  it("un límite pasajero de Mercado Pago (429) no la da por fallida", async () => {
+    const o = await rejected();
+    await failWith(new GatewayError("too many requests", 429, true));
+    expect(await refundOf(o.orderId)).toMatchObject({ status: "PENDING", attempts: 1 });
+    await processRefunds(ctx.db, paymentsCtx, new Date(Date.now() + 10 * MINUTE));
+    expect(await refundOf(o.orderId)).toMatchObject({ status: "APPROVED" });
+  });
+
+  it("si queda en proceso se consulta esa misma, sin pedir otra, hasta que se resuelve", async () => {
+    const o = await rejected();
+    fake.state.refundStatus = "in_process";
+    const sent = fake.calls.refund.length;
+    let now = Date.now();
+    try {
+      for (let i = 0; i < 12; i++) await processRefunds(ctx.db, paymentsCtx, new Date((now += 31 * MINUTE)));
+      expect(fake.calls.refund.length).toBe(sent + 1);
+      expect(await refundOf(o.orderId)).toMatchObject({ status: "PENDING" });
+      expect((await orderRow(o.orderId)).paymentStatus).toBe("REFUND_PENDING");
+    } finally {
+      fake.state.refundStatus = "approved";
+    }
+    await processRefunds(ctx.db, paymentsCtx, new Date((now += 31 * MINUTE)));
+    expect(fake.calls.refund.length).toBe(sent + 1);
+    expect(await refundOf(o.orderId)).toMatchObject({ status: "APPROVED", lastError: null });
+    expect((await orderRow(o.orderId)).paymentStatus).toBe("REFUNDED");
+  });
+
+  it("si Mercado Pago la rechaza, avisa al admin y el reintento es una devolución nueva", async () => {
+    const o = await rejected();
+    const key = (await refundOf(o.orderId)).idempotencyKey;
+    await failWith(new GatewayError("saldo insuficiente", 400, true));
+    expect(await alerts(o.orderId)).toHaveLength(1);
+    const id = await paymentId(o.orderId);
+    const live = async () => ((await req("GET", "/v1/admin/live", { token: admin })).json().blockedRefunds as Array<{ paymentId: string; retryable: boolean }>).find((b) => b.paymentId === id);
+    expect(await live()).toMatchObject({ retryable: true });
+
+    expect((await retry(id, owner)).statusCode).toBe(403);
+    expect((await retry(id)).statusCode).toBe(200);
+    expect((await orderRow(o.orderId)).paymentStatus).toBe("REFUND_PENDING");
+    expect((await retry(id)).json().error.details.reason).toBe("NOTHING_TO_RETRY");
+    await processRefunds(ctx.db, paymentsCtx, new Date(Date.now() + MINUTE));
+    expect(fake.calls.refund.at(-1)!.key).not.toBe(key);
+    expect((await orderRow(o.orderId)).paymentStatus).toBe("REFUNDED");
+    expect(await live()).toBeUndefined();
+    expect((await retry(id)).statusCode).toBe(409);
+  });
+
+  it("si nunca respondió, el reintento usa la misma clave: no se devuelve dos veces", async () => {
+    const o = await rejected();
+    const key = (await refundOf(o.orderId)).idempotencyKey;
+    let now = Date.now();
+    for (let i = 0; i < 8; i++) await failWith(new GatewayError("timeout", null, false), new Date((now += 31 * MINUTE)));
+    expect(await refundOf(o.orderId)).toMatchObject({ status: "FAILED" });
+    expect((await retry(await paymentId(o.orderId))).statusCode).toBe(200);
+    await processRefunds(ctx.db, paymentsCtx, new Date(Date.now() + MINUTE));
+    expect(fake.calls.refund.at(-1)!.key).toBe(key);
   });
 });
 

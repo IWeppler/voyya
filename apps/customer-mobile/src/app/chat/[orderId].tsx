@@ -1,7 +1,8 @@
 import { ApiError, unwrap } from "@pedilo/api-client";
-import { CHAT_QUICK_REPLIES } from "@pedilo/domain";
+import { CHAT_QUICK_REPLIES, chatRetryKeys } from "@pedilo/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
 import { View } from "react-native";
 
 import { ErrorState } from "@/components/ui";
@@ -30,18 +31,22 @@ export default function OrderChatScreen() {
     token ? `${API_URL}/v1/public/orders/${orderId}/live` : null,
     () => ({ "x-order-token": token! }),
     (name, data) => {
-      if (name === "chat" && (data as { thread?: string }).thread === thread) void queryClient.invalidateQueries({ queryKey: key });
+      if (name === "ready" || (name === "chat" && (data as { thread?: string }).thread === thread)) void queryClient.invalidateQueries({ queryKey: key });
     },
   );
   const chat = useQuery({
     queryKey: key,
     queryFn: () => unwrap(api.GET("/v1/public/orders/{orderId}/chat/{thread}", params)),
     enabled: Boolean(token),
-    refetchInterval: (q) => (q.state.data?.open === false ? false : live ? 30_000 : 4_000),
+    refetchInterval: (q) => (q.state.data?.open === false && !q.state.data.blocked ? false : live ? 30_000 : 4_000),
   });
+  const [retryKeys] = useState(() => chatRetryKeys());
   const send = useMutation({
-    mutationFn: (body: string) => unwrap(api.POST("/v1/public/orders/{orderId}/chat/{thread}", { ...params, body: { body } })),
-    onSuccess: (data) => {
+    mutationFn: (body: string) => unwrap(api.POST("/v1/public/orders/{orderId}/chat/{thread}", { ...params, body: { body, clientKey: retryKeys.keyFor(body) } })),
+    onSuccess: async (data, body) => {
+      retryKeys.sent(body);
+      // Una consulta que salió antes de mandar no tiene que tapar el mensaje nuevo.
+      await queryClient.cancelQueries({ queryKey: key });
       queryClient.setQueryData(key, data);
       // El seguimiento muestra los «sin leer»: que se entere ya.
       void queryClient.invalidateQueries({ queryKey: ["order", orderId] });
@@ -50,7 +55,9 @@ export default function OrderChatScreen() {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/order/${orderId}`));
 
-  if (!token || chat.isError) {
+  // Con mensajes ya cargados, un corte de señal no los tapa ni borra lo que se está escribiendo.
+  const lost = chat.error instanceof ApiError && chat.error.status === 404;
+  if (!token || (chat.isError && (!chat.data || lost))) {
     return (
       <View style={{ flex: 1, backgroundColor: t.background, justifyContent: "center" }}>
         <ErrorState
@@ -89,6 +96,29 @@ export default function OrderChatScreen() {
         }
       }}
       onBack={back}
+      safety={
+        data
+          ? {
+              blocked: data.blocked,
+              onBlock: async (blocked) => {
+                try {
+                  queryClient.setQueryData(key, await unwrap(api.PUT("/v1/public/orders/{orderId}/chat/{thread}/block", { ...params, body: { blocked } })));
+                  return true;
+                } catch {
+                  return false;
+                }
+              },
+              onReport: async (reason, note) => {
+                try {
+                  const { error } = await api.POST("/v1/public/orders/{orderId}/chat/{thread}/report", { ...params, body: { reason, ...(note && { note }) } });
+                  return !error;
+                } catch {
+                  return false;
+                }
+              },
+            }
+          : null
+      }
     />
   );
 }

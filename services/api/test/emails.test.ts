@@ -1,6 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -236,12 +233,5 @@ describe("emails de la cuenta (plantillas para Supabase)", () => {
     expect(html["confirmar-email.html"]).toContain('href="{{ .ConfirmationURL }}"');
     expect(html["cambiar-contrasena.html"]).toContain('href="{{ .ConfirmationURL }}"');
     expect(html["cambiar-contrasena.html"]).not.toContain("{{ .Token }}");
-  });
-
-  it("los archivos para pegar en Supabase están al día (npm run emails:auth -w @pedilo/api)", async () => {
-    for (const e of AUTH_EMAILS) {
-      const saved = await readFile(join(import.meta.dirname, "../../../docs/emails-supabase", e.file), "utf8");
-      expect(saved.replace(/\r\n/g, "\n")).toBe(authEmailFile(e));
-    }
   });
 });

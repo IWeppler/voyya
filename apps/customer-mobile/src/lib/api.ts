@@ -1,4 +1,4 @@
-import { ApiError, createApiClient, type paths, unwrap } from "@pedilo/api-client";
+import { ApiError, createApiClient, fetchWithTimeout, type paths, unwrap } from "@pedilo/api-client";
 import { isOrderFinal } from "@pedilo/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -6,6 +6,15 @@ import { currentAccessToken } from "./auth";
 import { API_URL } from "./config";
 import { kv } from "./storage";
 import { setOfflineStatus } from "./network-status";
+
+/**
+ * Con mala señal es mejor cortar y reintentar que esperar sin fin (ADR 0082 y 0113). Vale para lo que
+ * se puede repetir sin riesgo: leer, el chat, que no duplica mensajes, y confirmar un pedido, que va
+ * con una clave guardada en el teléfono (ADR 0114).
+ */
+const REQUEST_TIMEOUT_MS = 20_000;
+const limitedFetch = fetchWithTimeout(REQUEST_TIMEOUT_MS);
+const canRepeat = (request: Request) => request.method === "GET" || request.url.includes("/chat/") || request.url.endsWith("/v1/public/orders");
 
 /**
  * Cliente de la API. Con sesión (Google o Apple, ADR 0026) manda el token: así el pedido queda en
@@ -16,7 +25,7 @@ export const api = createApiClient({
   getToken: currentAccessToken,
   fetch: async (request) => {
     try {
-      const response = await fetch(request);
+      const response = await (canRepeat(request) ? limitedFetch(request) : fetch(request));
       setOfflineStatus(false);
       return response;
     } catch (error) {

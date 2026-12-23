@@ -1,9 +1,10 @@
-import { ApiError, fieldErrors, type PublicProduct, unwrap } from "@pedilo/api-client";
+import { ApiError, fieldErrors, type Order, type PublicProduct, unwrap } from "@pedilo/api-client";
 import {
   addressTitle,
   distanceMeters,
   FAR_FROM_ADDRESS_METERS,
   formatARSWhole,
+  isOrderFinal,
   type LatLng,
   zonesForDropoff,
 } from "@pedilo/domain";
@@ -25,6 +26,7 @@ import { forgetSource, sourceFor } from "@/lib/attribution";
 import { onAnalyticsReady, track } from "@/lib/analytics";
 import { openCardPayment } from "@/lib/card-payment";
 import { type CartLine, useCart } from "@/lib/cart";
+import { pendingCheckout } from "@/lib/checkout-key";
 import { useDeliveryAddress } from "@/lib/addresses";
 import { useRequireAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth";
@@ -34,7 +36,12 @@ import { useMyOrders } from "@/lib/my-orders";
 import { useQuickAdd } from "@/lib/quick-add";
 import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
 
-const newIdempotencyKey = () => `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+/** La confirmación encontró un pedido anterior que ya terminó (ADR 0114): no se hizo ninguno nuevo. */
+class EarlierOrderFinished extends Error {
+  constructor(readonly placed: { order: Pick<Order, "id" | "code" | "createdAt"> & { merchant: { name: string } }; trackingToken: string }) {
+    super("EARLIER_ORDER_FINISHED");
+  }
+}
 
 /** Mensajes para los errores de negocio de POST /v1/public/orders (ADR 0007). */
 const REASON_MESSAGES: Record<string, string> = {
@@ -106,7 +113,7 @@ export default function CartScreen() {
   const [zoneId, setZoneId] = useState<string | null>(null);
   // Solo se llega con cuenta y perfil completo (ADR 0026): nombre y teléfono salen de ahí. La
   // dirección es la elegida en «¿Desde dónde pedís?» (ADR 0034) y se cambia desde acá.
-  const { status: authStatus } = useAuth();
+  const { status: authStatus, user } = useAuth();
   const profile = useCustomerProfile(authStatus === "signedIn");
   const { selected: address } = useDeliveryAddress();
   const requireAccount = useRequireAccount();
@@ -115,7 +122,6 @@ export default function CartScreen() {
   const [forSomeoneElse, setForSomeoneElse] = useState(false);
   const [recipientName, setRecipientName] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
-  const [idempotencyKey] = useState(newIdempotencyKey);
   const [error, setError] = useState<string | null>(null);
   const [when, setWhen] = useState<"NOW" | "LATER" | null>(null);
   const [slot, setSlot] = useState<string | null>(null);
@@ -219,7 +225,9 @@ export default function CartScreen() {
       });
       // Banner u oferta que trajo al cliente a este comercio (ADR 0050), si lo hay.
       const source = await sourceFor(cart!.merchantSlug);
-      return unwrap(
+      // La misma hasta saber qué pasó con el pedido: repetir la confirmación no lo duplica (ADR 0114).
+      const idempotencyKey = await pendingCheckout.keyFor(user!.id, cart!.merchantSlug);
+      const result = await unwrap(
         api.POST("/v1/public/orders", {
           params: { header: { "idempotency-key": idempotencyKey } },
           body: {
@@ -254,8 +262,12 @@ export default function CartScreen() {
           },
         }),
       );
+      await pendingCheckout.forget(user!.id, cart!.merchantSlug).catch(() => {});
+      // Una confirmación anterior había llegado y ese pedido ya terminó: lo de ahora es otro pedido.
+      if (result.replayed && isOrderFinal(result.order.status)) throw new EarlierOrderFinished(result);
+      return result;
     },
-    onSuccess: ({ order, trackingToken }) => {
+    onSuccess: ({ order, trackingToken, replayed }) => {
       forgetSource();
       setPlaced({ cart, itemCount, subtotalMinor });
       save({ id: order.id, token: trackingToken, code: order.code, merchantName: order.merchant.name, createdAt: order.createdAt });
@@ -265,12 +277,19 @@ export default function CartScreen() {
       // Con tarjeta se celebra cuando el pago se aprueba (lo ve la pantalla del pedido).
       router.replace({
         pathname: "/order/[id]",
-        params: { id: order.id, ...(paymentMethod !== "MERCADO_PAGO" && { celebrate: "1" }) },
+        params: { id: order.id, ...(replayed ? { recovered: "1" } : order.paymentMethod !== "MERCADO_PAGO" && { celebrate: "1" }) },
       });
       // Con tarjeta el pedido espera el pago: se abre la pantalla de pago enseguida.
-      if (paymentMethod === "MERCADO_PAGO") openCardPayment(router, order.id, trackingToken);
+      if (order.status === "PENDING_PAYMENT") openCardPayment(router, order.id, trackingToken);
     },
     onError: (err) => {
+      if (err instanceof EarlierOrderFinished) {
+        const { order, trackingToken } = err.placed;
+        save({ id: order.id, token: trackingToken, code: order.code, merchantName: order.merchant.name, createdAt: order.createdAt });
+        void queryClient.invalidateQueries({ queryKey: ["customer", "orders"] });
+        setError(`Tu pedido anterior (${order.code}) había entrado y ya terminó. Si querés hacer este, confirmá de nuevo.`);
+        return;
+      }
       track("checkout_failed", {
         merchant_slug: cart?.merchantSlug ?? "",
         error_code:
@@ -284,6 +303,7 @@ export default function CartScreen() {
         router.push("/register");
       } else if (err instanceof ApiError && err.code === "CONFLICT") {
         const reason = (err.details as { reason?: string } | undefined)?.reason;
+        if (reason === "IDEMPOTENCY_KEY_REUSED") void pendingCheckout.forget(user!.id, cart!.merchantSlug);
         setError((reason && REASON_MESSAGES[reason]) ?? err.message);
         if (reason === "PROMOTION_UNAVAILABLE" || reason?.startsWith("COUPON_")) void quote.refetch();
         if (reason === "SLOT_FULL" || reason === "SLOT_UNAVAILABLE") {
@@ -299,7 +319,7 @@ export default function CartScreen() {
       } else if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError("No pudimos enviar el pedido. Revisá tu conexión y probá de nuevo.");
+        setError("Se cortó la conexión y no sabemos si tu pedido llegó. Confirmalo de nuevo: si ya entró, no se repite.");
       }
     },
   });

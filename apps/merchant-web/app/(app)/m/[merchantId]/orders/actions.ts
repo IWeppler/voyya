@@ -195,10 +195,10 @@ export async function getOrderChat(merchantId: string, orderId: string): Promise
   }
 }
 
-export async function sendOrderChat(merchantId: string, orderId: string, body: string): Promise<{ chat: OrderChat } | { error: string }> {
+export async function sendOrderChat(merchantId: string, orderId: string, body: string, clientKey: string): Promise<{ chat: OrderChat } | { error: string }> {
   try {
     const chat = await merchantCall((api) =>
-      api.POST("/v1/merchants/{merchantId}/orders/{orderId}/chat", { params: { path: { merchantId, orderId } }, body: { body } }),
+      api.POST("/v1/merchants/{merchantId}/orders/{orderId}/chat", { params: { path: { merchantId, orderId } }, body: { body, clientKey } }),
     );
     return { chat };
   } catch (err) {

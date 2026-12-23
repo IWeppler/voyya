@@ -1,6 +1,6 @@
 # ADR 0107: Encuesta para decidir y para sumar gente
 
-Estado: aceptado
+Estado: aceptado. El [ADR 0115](0115-descuento-de-arranque-y-como-cobrar.md) cambia los lugares sin cuota y la pregunta del precio
 Fecha: 2026-12-21
 
 ## Contexto

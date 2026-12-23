@@ -17,6 +17,12 @@ const info = z.object({
   appStoreUrl: httpsUrl.nullable().describe("Null: la web dice «Muy pronto en iPhone»"),
 });
 
+const build = z.number().int().min(1).max(2_100_000_000).nullable();
+const appVersions = z.object({
+  minCustomerBuild: build.describe("App de clientes: build de Android más viejo que sigue andando. Null: todos"),
+  minCourierBuild: build.describe("App de repartidores: build de Android más viejo que sigue andando. Null: todos"),
+});
+
 export const siteInfoRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
   const read = async () => {
     const [row] = await db.select().from(siteInfo).where(eq(siteInfo.id, 1));
@@ -49,6 +55,38 @@ export const siteInfoRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         await recordAudit(tx, { userId: authOf(request).userId, requestId: request.id }, { action: "site_info.update", entityType: "site_info", entityId: "1" });
       });
       return read();
+    },
+  );
+
+  // --- Actualización obligatoria de las apps (ADR 0114) ---
+
+  const readVersions = async () => {
+    const [row] = await db.select().from(siteInfo).where(eq(siteInfo.id, 1));
+    return { minCustomerBuild: row?.minCustomerBuild ?? null, minCourierBuild: row?.minCourierBuild ?? null };
+  };
+
+  app.get(
+    "/public/app-versions",
+    {
+      config: { rateLimit: { max: 600, timeWindow: "1 minute" }, cacheSeconds: 60 },
+      schema: { tags: ["site"], summary: "Desde qué build funcionan las apps", response: { 200: appVersions, ...errorResponses } },
+    },
+    readVersions,
+  );
+
+  app.get("/admin/app-versions", { onRequest: requireAdmin, schema: { tags: ["site"], summary: "Desde qué build funcionan las apps", security, response: { 200: appVersions, ...errorResponses } } }, readVersions);
+
+  app.put(
+    "/admin/app-versions",
+    { onRequest: requireAdmin, schema: { tags: ["site"], summary: "Obligar a actualizar las apps", security, body: appVersions, response: { 200: appVersions, ...errorResponses } } },
+    async (request) => {
+      const values = { ...request.body, updatedAt: new Date() };
+      const before = await readVersions();
+      await db.transaction(async (tx) => {
+        await tx.insert(siteInfo).values({ id: 1, ...values }).onConflictDoUpdate({ target: siteInfo.id, set: values });
+        await recordAudit(tx, { userId: authOf(request).userId, requestId: request.id }, { action: "app_versions.update", entityType: "site_info", entityId: "1", before, after: request.body });
+      });
+      return readVersions();
     },
   );
 };

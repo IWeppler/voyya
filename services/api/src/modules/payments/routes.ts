@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import type { Db } from "../../db/client";
 import { conflict, errorResponses } from "../../lib/errors";
-import { authOf, requireAuth } from "../identity/auth-plugin";
+import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import {
   completeConnection,
   completeWalletPaymentByAttempt,
@@ -16,6 +16,7 @@ import {
   getPublicConfig,
   handleWebhook,
   payOrder,
+  retryRefund,
   type PaymentsContext,
   startConnection,
 } from "./service";
@@ -192,6 +193,28 @@ export const paymentRoutes: FastifyPluginAsyncZod<PaymentRoutesOptions> = async 
         return reply.code(500).send();
       }
       return reply.code(200).send();
+    },
+  );
+
+  // --- Admin: devoluciones trabadas (ADR 0114) ---
+
+  app.post(
+    "/admin/payments/:paymentId/retry-refund",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["payments"],
+        summary: "Reintentar la última devolución fallida de un pago",
+        description: "La vuelve a mandar el worker en menos de un minuto. 409 NOTHING_TO_RETRY si la última devolución no falló.",
+        security,
+        params: z.object({ paymentId: z.uuid() }),
+        response: { 200: z.object({ ok: z.literal(true) }), ...errorResponses },
+      },
+    },
+    async (request) => {
+      need();
+      await retryRefund(db, request.params.paymentId, { userId: authOf(request).userId, requestId: request.id });
+      return { ok: true as const };
     },
   );
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BadgePercent, Ban, Bike, ChartColumn, Flag, House, Image as ImageIcon, Megaphone, MessageSquare, MessageSquareWarning, Receipt, Settings, Store, Users, type LucideIcon } from "lucide-react";
+import { Activity, BadgePercent, Ban, Bike, ChartColumn, Flag, House, Image as ImageIcon, Megaphone, MessageSquare, MessageSquareWarning, Receipt, Settings, ShieldAlert, Store, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -22,6 +22,7 @@ const NAV_GROUPS: { label: string | null; items: { href: string; label: string; 
       { href: "/live", label: "En vivo", icon: Activity },
       { href: "/orders", label: "Pedidos", icon: Receipt },
       { href: "/claims", label: "Reclamos", icon: MessageSquareWarning },
+      { href: "/chat-reports", label: "Denuncias", icon: ShieldAlert },
       { href: "/cancellations", label: "Cancelaciones", icon: Ban },
       { href: "/rating-comments", label: "Comentarios", icon: MessageSquare },
     ],

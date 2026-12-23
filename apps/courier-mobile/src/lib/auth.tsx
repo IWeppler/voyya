@@ -12,7 +12,8 @@ import { stopAnalytics } from "./analytics-client";
 
 /**
  * Sesión del repartidor (ADR 0004/0015).
- * Supabase Auth con código por email (sin links ni deep links ni contraseña).
+ * Supabase Auth con código por email (sin links ni deep links). La contraseña es solo para cuentas
+ * que ya tienen una, como la de los revisores de las tiendas (ADR 0111).
  */
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -72,6 +73,8 @@ interface AuthValue {
   email: string | null;
   sendCode: (email: string) => Promise<string | null>;
   verifyCode: (email: string, code: string) => Promise<string | null>;
+  /** Para cuentas que ya tienen contraseña: no crea cuentas (`null` = listo; si no, el error). */
+  signInWithPassword: (email: string, password: string) => Promise<string | null>;
   /** `accountDeleted`: recién eliminó la cuenta, así que no se le avisa nada más a la API. */
   signOut: (opts?: { accountDeleted?: boolean }) => Promise<void>;
 }
@@ -151,6 +154,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return error ? "Ese código no es correcto o ya venció. Revisá el último email o pedí otro." : null;
   }, []);
 
+  const signInWithPassword = useCallback(async (address: string, password: string) => {
+    if (!supabase) return "El login por email no está configurado en esta versión.";
+    const { error } = await supabase.auth.signInWithPassword({ email: address, password });
+    if (!error) return null;
+    if (error.code === "invalid_credentials") return "El email o la contraseña no coinciden.";
+    if (error.status === 429) return "Hubo muchos intentos seguidos. Esperá un minuto y probá de nuevo.";
+    return "No pudimos ingresar. Revisá tu conexión y probá de nuevo.";
+  }, []);
+
   const signOut = useCallback(async (opts?: { accountDeleted?: boolean }) => {
     stopAnalytics();
     // Antes de perder la sesión: este celular deja de recibir ofertas de esta cuenta.
@@ -161,8 +173,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, userId, email, sendCode, verifyCode, signOut }),
-    [status, userId, email, sendCode, verifyCode, signOut],
+    () => ({ status, userId, email, sendCode, verifyCode, signInWithPassword, signOut }),
+    [status, userId, email, sendCode, verifyCode, signInWithPassword, signOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

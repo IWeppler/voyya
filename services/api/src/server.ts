@@ -6,7 +6,7 @@ import { createDb } from "./db/client";
 import { initAnalytics, shutdownAnalytics } from "./lib/analytics";
 import { startIntervalWorker } from "./lib/interval-worker";
 import { processEmailOutbox } from "./modules/notifications/email";
-import { processOutbox } from "./modules/notifications/service";
+import { processOutbox, processPushReceipts } from "./modules/notifications/service";
 import { createResendSender } from "./modules/notifications/resend-sender";
 import { createExpoPushSender } from "./modules/notifications/expo-push-sender";
 import { createWebPushSender } from "./modules/notifications/web-push-sender";
@@ -97,6 +97,16 @@ const workers = workersOff ? [] : [
     intervalMs: config.push.outboxSweepMs,
     log: app.log,
     run: () => processOutbox(db, pushSender, new Date(), 50, expoPushSender),
+  }),
+  // ¿Llegaron los avisos a los celulares? (ADR 0114). Con las credenciales mal, Expo los acepta igual.
+  startIntervalWorker({
+    name: "push-receipts",
+    intervalMs: 5 * 60 * 1000,
+    log: app.log,
+    run: () =>
+      processPushReceipts(db, expoPushSender, new Date(), (errors) =>
+        app.log.error({ err: new Error(`Avisos push que no llegaron: ${Object.keys(errors).join(", ")}`), errors }, "los avisos no llegan a los celulares"),
+      ),
   }),
   startIntervalWorker({
     name: "email-outbox",

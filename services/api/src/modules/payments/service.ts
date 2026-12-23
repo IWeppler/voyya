@@ -1,15 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { OrderStatus, PaymentMethod, PaymentStatus } from "@pedilo/domain";
+import { formatARS, OrderStatus, PaymentMethod, PaymentStatus } from "@pedilo/domain";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, max, ne, notExists, or, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
-import { AppError, badRequest, conflict } from "../../lib/errors";
+import { AppError, badRequest, conflict, notFound } from "../../lib/errors";
 import type { SecretBox } from "../../lib/secret-box";
 import { type Actor, recordAudit } from "../audit/service";
 import { getMerchantAccess, setAcceptsMercadoPago } from "../merchants/service";
 import { handlePlatformPayment } from "../billing/merchant-debt";
+import { enqueueAdminAlert } from "../notifications/service";
 import {
   getOrderClaimSummary,
   getOrderClaimSummaryForCustomer,
@@ -744,7 +745,7 @@ export async function handleWebhook(
 }
 
 const isFinalError = (err: unknown) =>
-  (err instanceof GatewayError && err.permanent) ||
+  (err instanceof GatewayError && err.final) ||
   (err instanceof AppError && err.statusCode === 404) ||
   (err as { details?: { reason?: string } }).details?.reason === "PAYMENT_MISMATCH";
 
@@ -833,13 +834,19 @@ export async function requestRefund(
   return row!.id;
 }
 
-export const MAX_REFUND_ATTEMPTS = 5;
+/** Con las esperas crecientes son cerca de una hora y media: alcanza para una caída pasajera. */
+export const MAX_REFUND_ATTEMPTS = 8;
+/** Una devolución que Mercado Pago recibió y no resuelve en este tiempo la mira una persona. */
+const REFUND_IN_PROCESS_MS = 7 * 24 * 60 * 60 * 1000;
+/** Estados en los que Mercado Pago recibió la devolución y todavía no la resolvió. */
+const REFUND_IN_PROCESS = ["in_process", "pending", "authorized"];
 const refundBackoffMs = (attempts: number) => Math.min(60_000 * 2 ** (attempts - 1), 30 * 60 * 1000);
 
 /**
  * Manda los reembolsos pendientes. Errores permanentes del proveedor (p. ej. saldo insuficiente
  * del comercio) → FAILED y el pago queda en REFUND_BLOCKED: nunca un éxito falso (SPEC §8.2.6).
  * Errores transitorios → reintento con espera; tras el máximo, FAILED.
+ * Si Mercado Pago la recibió y la tiene en proceso, no se vuelve a pedir: se consulta esa misma.
  */
 export async function processRefunds(db: Db, ctx: PaymentsContext, now = new Date(), batch = 10): Promise<number> {
   const due: RefundRow[] = await db.transaction(async (tx) => {
@@ -864,24 +871,33 @@ export async function processRefunds(db: Db, ctx: PaymentsContext, now = new Dat
     const attempts = r.attempts + 1;
     let ok = false;
     let error: string | null = null;
-    let providerRefundId: string | null = null;
+    let providerRefundId = r.providerRefundId;
     let permanent = false;
+    /** Mercado Pago dijo que no: esta devolución no se hizo y otro intento es uno nuevo. */
+    let refused = false;
     try {
       const { token } = await sellerToken(db, ctx, payment!.merchantId, now);
-      const res = await ctx.gateway.refund(token, payment!.providerPaymentId!, r.amountMinor === null ? null : toPesos(r.amountMinor), r.idempotencyKey);
+      const res = providerRefundId
+        ? await ctx.gateway.getRefund(token, payment!.providerPaymentId!, providerRefundId)
+        : await ctx.gateway.refund(token, payment!.providerPaymentId!, r.amountMinor === null ? null : toPesos(r.amountMinor), r.idempotencyKey);
       ok = res.status === "approved";
       providerRefundId = res.id;
       if (!ok) error = `Reembolso en estado ${res.status}`;
+      refused = !ok && !REFUND_IN_PROCESS.includes(res.status);
+      permanent = refused;
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
-      permanent = (err instanceof GatewayError && err.permanent) || (err as { details?: { reason?: string } }).details?.reason === "MP_NEEDS_REAUTH";
+      permanent = (err instanceof GatewayError && err.final) || (err as { details?: { reason?: string } }).details?.reason === "MP_NEEDS_REAUTH";
+      // Un 401 o 403 habla de la cuenta conectada, no de la devolución. Ante la duda, se conserva la clave.
+      refused = !providerRefundId && err instanceof GatewayError && err.final && err.status !== 401 && err.status !== 403;
     }
 
-    if (!ok && !permanent && attempts < MAX_REFUND_ATTEMPTS) {
+    const canWait = providerRefundId ? now.getTime() - r.createdAt.getTime() < REFUND_IN_PROCESS_MS : attempts < MAX_REFUND_ATTEMPTS;
+    if (!ok && !permanent && canWait) {
       await db
         .update(refunds)
-        .set({ nextAttemptAt: new Date(now.getTime() + refundBackoffMs(attempts)), lastError: error?.slice(0, 300) })
-        .where(eq(refunds.id, r.id));
+        .set({ nextAttemptAt: new Date(now.getTime() + refundBackoffMs(attempts)), lastError: error?.slice(0, 300), providerRefundId })
+        .where(and(eq(refunds.id, r.id), eq(refunds.status, "PENDING")));
       continue;
     }
 
@@ -889,7 +905,13 @@ export async function processRefunds(db: Db, ctx: PaymentsContext, now = new Dat
       await lockOrder(tx, r.orderId);
       const [settled] = await tx
         .update(refunds)
-        .set({ status: ok ? "APPROVED" : "FAILED", providerRefundId, lastError: ok ? null : error?.slice(0, 300) })
+        .set({
+          status: ok ? "APPROVED" : "FAILED",
+          providerRefundId: refused ? null : providerRefundId,
+          lastError: ok ? null : error?.slice(0, 300),
+          // Con la misma clave Mercado Pago repetiría el rechazo. Si no se sabe qué pasó, se conserva: nunca dos devoluciones.
+          ...(refused && { idempotencyKey: newRefundKey() }),
+        })
         .where(and(eq(refunds.id, r.id), eq(refunds.status, "PENDING")))
         .returning({ id: refunds.id });
       if (!settled) return; // lo cerró otra máquina
@@ -911,9 +933,46 @@ export async function processRefunds(db: Db, ctx: PaymentsContext, now = new Dat
       for (const listener of refundListeners) {
         await listener(tx, { refundId: r.id, orderId: r.orderId, claimId: r.claimId, ok, amountMinor: amount, error });
       }
+      if (!ok) {
+        await enqueueAdminAlert(tx, {
+          kind: "REFUND_BLOCKED",
+          merchantId: current!.merchantId,
+          orderId: r.orderId,
+          payload: {
+            title: `Devolución trabada · ${formatARS(amount)}`,
+            body: `Mercado Pago no la completó: ${(error ?? "sin detalle").slice(0, 120)}. Entrá para reintentar.`,
+            url: "/live",
+            tag: `refund-${r.id}`,
+          },
+        });
+      }
     });
   }
   return due.length;
+}
+
+/** El admin vuelve a mandar la última devolución de un pago, si falló (ADR 0114). La manda el worker. */
+export async function retryRefund(db: Db, paymentId: string, actor: Actor): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [found] = await tx.select({ orderId: payments.orderId }).from(payments).where(eq(payments.id, paymentId));
+    if (!found) throw notFound("Pago");
+    await lockOrder(tx, found.orderId);
+    const [payment] = await tx.select().from(payments).where(eq(payments.id, paymentId)).for("update");
+    const [last] = await tx.select().from(refunds).where(eq(refunds.paymentId, paymentId)).orderBy(desc(refunds.createdAt)).limit(1).for("update");
+    if (last?.status !== "FAILED") throw conflict("Este pago no tiene una devolución fallida para reintentar", { reason: "NOTHING_TO_RETRY" });
+    const left = payment!.amountMinor - payment!.refundedMinor;
+    if (left <= 0 || (last.amountMinor ?? 0) > left) {
+      throw conflict("Lo que falta devolver de este pago es menos que esta devolución: revisalo en Mercado Pago", { reason: "REFUND_EXCEEDS_PAYMENT", leftMinor: left });
+    }
+    await tx.update(refunds).set({ status: "PENDING", attempts: 0, nextAttemptAt: new Date() }).where(eq(refunds.id, last.id));
+    if (last.reason !== DUPLICATE_REASON) await setOrderPaymentStatus(tx, found.orderId, PaymentStatus.REFUND_PENDING);
+    await recordAudit(tx, actor, {
+      action: "refund.retry",
+      entityType: "payment",
+      entityId: paymentId,
+      after: { refundId: last.id, amountMinor: last.amountMinor, previousError: last.lastError },
+    });
+  });
 }
 
 /** El pedido pagado no sigue (rechazo, cancelación, vencimiento): devolución total. */

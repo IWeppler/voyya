@@ -141,7 +141,7 @@ function Comments({ audience, comments }: { audience: SurveyAudience; comments: 
             <Card key={question}>
               <CardHeader>
                 <CardTitle>
-                  <h4>{q?.title ?? q?.label}</h4>
+                  <h4>{q?.title ?? q?.label ?? "Qué los haría dudar"}</h4>
                 </CardTitle>
               </CardHeader>
               <CardContent>

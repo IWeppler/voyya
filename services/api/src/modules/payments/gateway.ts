@@ -71,7 +71,15 @@ export class GatewayError extends Error {
   ) {
     super(message);
   }
+
+  /** Ya no va a salir bien solo. Pedir de más (429) pasa: conviene volver a probar más tarde. */
+  get final(): boolean {
+    return this.permanent && this.status !== 429;
+  }
 }
+
+/** Un 408 no dice si se hizo o no: no se toma como un rechazo. */
+const isPermanentStatus = (status: number | null) => status !== null && status >= 400 && status < 500 && status !== 408;
 
 export interface PaymentGateway {
   authorizationUrl(state: string): string;
@@ -85,6 +93,8 @@ export interface PaymentGateway {
   searchPayments(token: string, externalReference: string): Promise<ProviderPayment[]>;
   /** `amount` null = total. */
   refund(sellerToken: string, paymentId: string, amount: number | null, idempotencyKey: string): Promise<ProviderRefund>;
+  /** Cómo sigue una devolución que Mercado Pago ya recibió. */
+  getRefund(sellerToken: string, paymentId: string, refundId: string): Promise<ProviderRefund>;
 }
 
 export interface MercadoPagoSettings {
@@ -111,7 +121,7 @@ function toTokens(json: Record<string, unknown>): OAuthTokens {
 function wrapError(err: unknown): GatewayError {
   const e = err as { status?: number; message?: string; cause?: unknown };
   const status = typeof e.status === "number" ? e.status : null;
-  return new GatewayError(e.message ?? "Error de Mercado Pago", status, status !== null && status >= 400 && status < 500);
+  return new GatewayError(e.message ?? "Error de Mercado Pago", status, isPermanentStatus(status));
 }
 
 const toPayment = (p: { id?: number | string; status?: string; status_detail?: string; external_reference?: string; transaction_amount?: number }): ProviderPayment => ({
@@ -135,7 +145,7 @@ export function createMercadoPagoGateway(settings: MercadoPagoSettings): Payment
     });
     const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok) {
-      throw new GatewayError(String(json.message ?? json.error ?? `OAuth HTTP ${res.status}`), res.status, res.status < 500);
+      throw new GatewayError(String(json.message ?? json.error ?? `OAuth HTTP ${res.status}`), res.status, isPermanentStatus(res.status));
     }
     return toTokens(json);
   }
@@ -257,6 +267,15 @@ export function createMercadoPagoGateway(settings: MercadoPagoSettings): Payment
             ? await client.total({ payment_id: paymentId, requestOptions: { idempotencyKey } })
             : await client.create({ payment_id: paymentId, body: { amount }, requestOptions: { idempotencyKey } });
         return { id: String(res.id), status: String(res.status ?? "approved") };
+      } catch (err) {
+        throw wrapError(err);
+      }
+    },
+
+    async getRefund(sellerToken, paymentId, refundId) {
+      try {
+        const res = await new PaymentRefund(sdk(sellerToken)).get({ payment_id: paymentId, refund_id: refundId });
+        return { id: refundId, status: String(res.status ?? "approved") };
       } catch (err) {
         throw wrapError(err);
       }

@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { courierProfiles, notificationOutbox } from "../src/db/schema";
+import { sendCustomerMessage } from "../src/modules/chat/service";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
 /** Chat del pedido (ADR 0058): cliente ↔ comercio y cliente ↔ repartidor. */
@@ -195,5 +196,105 @@ describe("chat con el repartidor (ADR 0058)", () => {
 
     // El comercio no ve la conversación con el repartidor.
     expect((await merchantChat(o.id)).json().messages.every((m: { from: string }) => m.from !== "COURIER")).toBe(true);
+  });
+});
+
+describe("reintentos y leídos (ADR 0113)", () => {
+  it("un reintento con la misma clave no duplica el mensaje ni el aviso", async () => {
+    const o = await placeOrder();
+    const say = (body: string, clientKey: string) =>
+      req("POST", `/v1/public/orders/${o.id}/chat/MERCHANT`, { headers: { "x-order-token": o.token }, payload: { body, clientKey } });
+    // A la vez, como un reintento que alcanza al primero.
+    const both = await Promise.all([say("Estoy en la puerta", "clave-0001"), say("Estoy en la puerta", "clave-0001")]);
+    expect(both.map((r) => r.statusCode)).toEqual([200, 200]);
+    expect((await say("Estoy en la puerta", "clave-0001")).json().messages).toHaveLength(1);
+    expect(await chatPushes(o.id)).toHaveLength(1);
+    // Otra clave es otro mensaje, aunque diga lo mismo.
+    expect((await say("Estoy en la puerta", "clave-0002")).json().messages).toHaveLength(2);
+    // La clave es de quien escribe: el comercio puede usar la misma.
+    const reply = await req("POST", `/v1/merchants/${merchantId}/orders/${o.id}/chat`, { token: owner, payload: { body: "Voy", clientKey: "clave-0001" } });
+    expect(reply.json().messages).toHaveLength(3);
+  });
+
+  it("un mensaje que se guarda mientras el otro lee queda sin leer y avisa", async () => {
+    const o = await placeOrder();
+    const before = new Date();
+    await customerSays(o, "MERCHANT", "Hola");
+    await merchantChat(o.id);
+    // Se empezó a mandar antes de que el comercio leyera y se guarda después.
+    await sendCustomerMessage(ctx.db, o.id, o.token, "test-order-token-secret", "MERCHANT", "¿Están?", null, before);
+    const board = (await req("GET", `/v1/merchants/${merchantId}/orders`, { token: owner })).json() as Array<{ id: string; chatUnread: number }>;
+    expect(board.find((x) => x.id === o.id)!.chatUnread).toBe(1);
+    expect((await chatPushes(o.id)).filter((p) => p.audience === "MERCHANT")).toHaveLength(2);
+    expect((await merchantChat(o.id)).json().messages.map((m: { body: string }) => m.body)).toEqual(["Hola", "¿Están?"]);
+  });
+});
+
+describe("bloquear y denunciar (ADR 0112)", () => {
+  const withCourier = async () => {
+    const o = await placeOrder();
+    await transition(o.id, "ACCEPTED");
+    const deliveryId = (await req("POST", `/v1/merchants/${merchantId}/orders/${o.id}/delivery`, { token: owner })).json().dispatch.id as string;
+    expect((await req("POST", `/v1/courier/offers/${deliveryId}/accept`, { token: courier })).statusCode).toBe(200);
+    return { o, deliveryId };
+  };
+  const customerBlocks = (o: { id: string; token: string }, thread: string, blocked: boolean) =>
+    req("PUT", `/v1/public/orders/${o.id}/chat/${thread}/block`, { headers: { "x-order-token": o.token }, payload: { blocked } });
+  const courierSays = (id: string, body: string) => req("POST", `/v1/courier/deliveries/${id}/chat`, { token: courier, payload: { body } });
+  const courierBlocks = (id: string, blocked: boolean, token = courier) => req("PUT", `/v1/courier/deliveries/${id}/chat/block`, { token, payload: { blocked } });
+
+  it("bloquear corta la conversación para los dos y cada uno deshace solo lo suyo", async () => {
+    const { o, deliveryId } = await withCourier();
+    await customerSays(o, "COURIER", "Hola");
+    const blocked = await customerBlocks(o, "COURIER", true);
+    expect(blocked.json()).toMatchObject({ open: false, blocked: "MINE" });
+    expect((await chatPushes(o.id)).filter((p) => p.audience === "COURIER" && p.status === "PENDING")).toHaveLength(0);
+
+    const refused = await courierSays(deliveryId, "¿Hola?");
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.details.reason).toBe("CHAT_BLOCKED");
+    expect((await customerSays(o, "COURIER", "Hola")).statusCode).toBe(409);
+    // El repartidor no puede quitar el bloqueo del cliente.
+    expect((await courierBlocks(deliveryId, false)).json()).toMatchObject({ open: false, blocked: "OTHER" });
+    // La conversación con el comercio sigue igual.
+    expect((await customerChat(o, "MERCHANT")).json()).toMatchObject({ open: true, blocked: null });
+
+    expect((await customerBlocks(o, "COURIER", false)).json()).toMatchObject({ open: true, blocked: null });
+    expect((await courierSays(deliveryId, "Llego en 5")).statusCode).toBe(200);
+  });
+
+  it("vale también en otro pedido con la misma persona", async () => {
+    const first = await placeOrder();
+    await customerBlocks(first, "MERCHANT", true);
+    const second = await placeOrder();
+    expect((await customerChat(second, "MERCHANT")).json()).toMatchObject({ open: false, blocked: "MINE" });
+    expect((await merchantSays(second.id, "Hola")).statusCode).toBe(409);
+    // Se puede deshacer desde cualquiera de los dos.
+    await customerBlocks(second, "MERCHANT", false);
+    expect((await customerChat(first, "MERCHANT")).json()).toMatchObject({ open: true, blocked: null });
+  });
+
+  it("la denuncia llega al admin con la conversación, y se resuelve una sola vez", async () => {
+    const { o, deliveryId } = await withCourier();
+    await courierSays(deliveryId, "Algo feo");
+    const url = `/v1/public/orders/${o.id}/chat/COURIER/report`;
+    const headers = { "x-order-token": o.token };
+    expect((await req("POST", url, { headers, payload: { reason: "INSULTS" } })).statusCode).toBe(204);
+    // De nuevo: se actualiza, no se duplica.
+    expect((await req("POST", url, { headers, payload: { reason: "HARASSMENT", note: "Me insultó" } })).statusCode).toBe(204);
+    expect((await req("POST", `/v1/courier/deliveries/${deliveryId}/chat/report`, { token: courier, payload: { reason: "OTHER" } })).statusCode).toBe(204);
+    expect((await req("POST", `/v1/courier/deliveries/${deliveryId}/chat/report`, { token: otherCourier, payload: { reason: "OTHER" } })).statusCode).toBe(404);
+
+    const open = async () =>
+      ((await req("GET", "/v1/admin/chat-reports", { token: admin })).json() as Array<{ id: string; reporter: string; order: { id: string } }>).filter((r) => r.order.id === o.id);
+    const reports = await open();
+    expect(reports).toHaveLength(2);
+    const mine = reports.find((r) => r.reporter === "CUSTOMER")!;
+    expect(mine).toMatchObject({ reason: "HARASSMENT", note: "Me insultó", thread: "COURIER", courier: { name: "Juan Pérez" }, messages: [{ from: "COURIER", body: "Algo feo" }] });
+
+    const resolve = () => req("POST", `/v1/admin/chat-reports/${mine.id}/resolve`, { token: admin, payload: { resolution: "Suspendimos al repartidor" } });
+    expect((await resolve()).statusCode).toBe(204);
+    expect((await resolve()).statusCode).toBe(404);
+    expect(await open()).toHaveLength(1);
   });
 });

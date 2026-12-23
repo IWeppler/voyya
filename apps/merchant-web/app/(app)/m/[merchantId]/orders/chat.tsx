@@ -1,6 +1,6 @@
 "use client";
 
-import { CHAT_MAX_LENGTH, CHAT_QUICK_REPLIES } from "@pedilo/domain";
+import { CHAT_MAX_LENGTH, CHAT_QUICK_REPLIES, chatRetryKeys } from "@pedilo/domain";
 import { withConnection } from "@pedilo/web-utils";
 import { LoaderCircle, MessageCircle, SendHorizontal } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -31,6 +31,7 @@ export function OrderChatButton({ merchantId, orderId, unread }: { merchantId: s
   const [chat, setChat] = useState<OrderChat | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [retryKeys] = useState(() => chatRetryKeys());
   const [sending, startSending] = useTransition();
   const listRef = useRef<HTMLOListElement>(null);
   const lastCount = useRef(0);
@@ -71,10 +72,12 @@ export function OrderChatButton({ merchantId, orderId, unread }: { merchantId: s
     const text = body.trim();
     if (!text) return;
     startSending(async () => {
-      const res = await withConnection(() => sendOrderChat(merchantId, orderId, text));
+      const res = await withConnection(() => sendOrderChat(merchantId, orderId, text, retryKeys.keyFor(text)));
       if ("chat" in res) {
+        retryKeys.sent(text);
         setChat(res.chat);
-        setDraft("");
+        // Una respuesta rápida no borra lo que se estaba escribiendo.
+        setDraft((now) => (now.trim() === text ? "" : now));
         setError(null);
       } else setError("error" in res ? res.error : res.message);
     });
@@ -138,7 +141,9 @@ export function OrderChatButton({ merchantId, orderId, unread }: { merchantId: s
         {error && <p className="px-3 pb-2 text-xs text-destructive">{error}</p>}
 
         {chat && !chat.open ? (
-          <p className="border-t px-3 py-2 text-xs text-muted-foreground">El pedido terminó: la conversación quedó cerrada.</p>
+          <p className="border-t px-3 py-2 text-xs text-muted-foreground">
+            {chat.blocked ? "No se puede escribir en esta conversación." : "El pedido terminó: la conversación quedó cerrada."}
+          </p>
         ) : (
           <div className="flex flex-col gap-2 border-t p-2">
             <div className="flex flex-wrap gap-1">

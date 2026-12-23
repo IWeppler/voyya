@@ -1,5 +1,6 @@
 import { ApiError } from "@pedilo/api-client";
 import * as Sentry from "@sentry/react-native";
+import { chatFromUrl } from "@pedilo/domain";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
@@ -14,6 +15,7 @@ import { Platform } from "react-native";
 import { fontAssets } from "@/components/text";
 import { ConnectionBanner } from "@/components/connection-banner";
 import { ErrorState, Loading } from "@/components/ui";
+import { UpdateGate } from "@/components/update-gate";
 import { AnalyticsProvider, identifyCustomer, resetAnalytics } from "@/lib/analytics";
 import { useAccountOrders, useCustomerProfile } from "@/lib/api";
 import { AuthProvider, useAuth } from "@/lib/auth";
@@ -37,7 +39,7 @@ Sentry.init({
 void SplashScreen.preventAutoHideAsync();
 
 /**
- * Tocar un aviso abre la pantalla que trae (el seguimiento del pedido). Con la app abierta, un aviso
+ * Tocar un aviso abre la pantalla que trae (el seguimiento del pedido o un chat). Con la app abierta, un aviso
  * de un pedido lo vuelve a traer al momento, sin esperar la próxima consulta.
  */
 function NotificationRouter() {
@@ -46,12 +48,21 @@ function NotificationRouter() {
   const response = Notifications.useLastNotificationResponse();
   useEffect(() => {
     const url = response?.notification.request.content.data?.url;
-    if (typeof url === "string" && url.startsWith("/order/")) router.push(url as never);
+    if (typeof url !== "string") return;
+    // Mensaje del comercio o del repartidor (ADR 0058): abre esa conversación.
+    const chat = chatFromUrl(url);
+    if (chat) router.navigate({ pathname: "/chat/[orderId]", params: chat });
+    else if (url.startsWith("/order/")) router.push(url as never);
   }, [response, router]);
   useEffect(() => {
     const sub = Notifications.addNotificationReceivedListener((n) => {
       const url = n.request.content.data?.url;
-      if (typeof url === "string" && url.startsWith("/order/")) {
+      if (typeof url !== "string") return;
+      const chat = chatFromUrl(url);
+      if (chat) {
+        void queryClient.invalidateQueries({ queryKey: ["chat", chat.orderId] });
+        void queryClient.invalidateQueries({ queryKey: ["order", chat.orderId] });
+      } else if (url.startsWith("/order/")) {
         void queryClient.invalidateQueries({ queryKey: ["order", url.slice("/order/".length)] });
       }
     });
@@ -230,7 +241,9 @@ function RootLayout() {
           <MyOrdersProvider>
             <DeliveryAddressProvider>
               <StatusBar style="auto" />
-              <Routes />
+              <UpdateGate>
+                <Routes />
+              </UpdateGate>
               {!introDone && <BrandSplash onDone={finishIntro} />}
             </DeliveryAddressProvider>
           </MyOrdersProvider>

@@ -14,6 +14,7 @@ import { adminCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 import { PushSetup } from "./push-setup";
+import { RetryRefund } from "./retry-refund";
 
 /**
  * Pedidos en vivo y alertas (ADR 0060): lo que hay que atender ahora. Se recarga sola cada 15 s.
@@ -127,7 +128,7 @@ async function LiveSection() {
           <CardHeader>
             <CardTitle>Reembolsos bloqueados</CardTitle>
             <CardDescription>
-              Mercado Pago no pudo devolverle la plata al cliente (casi siempre por falta de saldo del comercio) o quedó para revisión manual.
+              Mercado Pago no pudo devolverle la plata al cliente (casi siempre por falta de saldo del comercio) o quedó para revisión manual. Cuando el comercio tenga saldo, reintentá: sale en menos de un minuto.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -141,6 +142,9 @@ async function LiveSection() {
                   <TableHead className="text-right">Devuelto</TableHead>
                   <TableHead>Último error</TableHead>
                   <TableHead className="text-right">Desde</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Acciones</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -164,6 +168,7 @@ async function LiveSection() {
                       {b.lastError ?? "—"}
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">{formatDateTime(b.updatedAt)}</TableCell>
+                    <TableCell>{b.retryable && <RetryRefund paymentId={b.paymentId} />}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

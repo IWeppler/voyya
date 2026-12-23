@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { checkSurvey, freeSpotsLeft, lostPerMonthMinor, signupAnswers, surveyQuestions, surveyScreens } from "./surveys";
+import { checkSurvey, discountSpotsLeft, lostPerMonthMinor, signupAnswers, surveyQuestions, surveyScreens } from "./surveys";
 
 const merchant = {
   businessName: "Pizzería Luis",
   category: "FOOD",
-  role: "OWNER",
-  channels: ["WHATSAPP", "PHONE"],
   weeklyOrders: "UP_TO_50",
   menuPlace: "ON_REQUEST",
+  pricesUpdated: "OLDER",
+  priceQuestions: "FROM_5_TO_20",
+  busyMessages: "SOME_LOST",
+  slowReply: "BUYS_ELSEWHERE",
+  buyersOfTen: "FROM_2_TO_4",
   lostOrders: 3,
   ticketMinor: 1_200_000,
   delivery: "HIRED",
-  peakDelivery: "SOMETIMES",
-  value: ["NEW_CUSTOMERS"],
   priceStyle: "FIXED",
   monthlyFee: "FROM_10_TO_20",
   nextStep: "DEMO",
@@ -42,8 +43,11 @@ describe("cuestionarios", () => {
   it("a quien no tuvo pedidos no le pregunta por ellos", () => {
     expect(ids("CUSTOMER", { orders30d: "NONE" })).not.toContain("last-order");
     expect(ids("CUSTOMER", { orders30d: "MORE_THAN_TEN" })).toContain("last-order");
-    expect(ids("MERCHANT", { weeklyOrders: "NONE" })).not.toContain("lost");
-    expect(ids("MERCHANT", { weeklyOrders: "UP_TO_20" })).toContain("lost");
+    const asksDelivery = (weeklyOrders: string) => surveyScreens("MERCHANT", { weeklyOrders }).flatMap((s) => s.questions).some((q) => q.key === "delivery");
+    expect(asksDelivery("NONE")).toBe(false);
+    expect(asksDelivery("UP_TO_20")).toBe(true);
+    // Las ventas perdidas se le preguntan igual: también las pierde quien no hace envíos.
+    expect(ids("MERCHANT", { weeklyOrders: "NONE" })).toContain("lost");
   });
 
   it("descarta lo que no corresponde: preguntas ocultas, claves y opciones inventadas", () => {
@@ -52,10 +56,10 @@ describe("cuestionarios", () => {
     expect(checkSurvey("CUSTOMER", { ...customer, nextOrder: "QUIZAS" })).toMatchObject({ ok: false, errors: { nextOrder: "Elegí una opción." } });
   });
 
-  it("dice qué falta y respeta el máximo de opciones", () => {
-    expect(checkSurvey("MERCHANT", { ...merchant, businessName: " ", priceStyle: undefined, value: ["NEW_CUSTOMERS", "FULL_ORDERS", "PAID"] })).toEqual({
+  it("dice qué falta", () => {
+    expect(checkSurvey("MERCHANT", { ...merchant, businessName: " ", priceStyle: undefined, monthlyFee: undefined })).toEqual({
       ok: false,
-      errors: { businessName: "Completá este dato.", priceStyle: "Elegí una opción.", value: "Elegí hasta 2." },
+      errors: { businessName: "Completá este dato.", priceStyle: "Elegí una opción." },
     });
     expect(checkSurvey("MERCHANT", { ...merchant, lostOrders: -1 })).toMatchObject({ ok: false, errors: { lostOrders: expect.any(String) } });
     expect(checkSurvey("MERCHANT", { ...merchant, lostOrders: 2.5 })).toMatchObject({ ok: false });
@@ -73,13 +77,23 @@ describe("cuestionarios", () => {
     expect(checkSurvey("MERCHANT", { ...merchant, monthlyFee: "El 5 por ciento" })).toMatchObject({ ok: false });
   });
 
-  it("los lugares sin cuota arrancan en 5 y no bajan de 0", () => {
-    expect([0, 1, 5, 9].map(freeSpotsLeft)).toEqual([5, 4, 0, 0]);
+  it("al comercio le pregunta cuánto solo por la forma de cobro que eligió (ADR 0115)", () => {
+    const asks = (priceStyle: string) =>
+      surveyScreens("MERCHANT", { priceStyle }).flatMap((s) => s.questions).map((q) => q.key).filter((k) => ["commissionRate", "saleFee", "monthlyFee"].includes(k));
+    expect(["COMMISSION", "PER_ORDER", "FIXED", "MIX", "UNSURE"].map(asks)).toEqual([["commissionRate"], ["saleFee"], ["monthlyFee"], [], []]);
+    expect(checkSurvey("MERCHANT", { ...merchant, priceStyle: "COMMISSION" })).toEqual({ ok: false, errors: { commissionRate: "Elegí una opción." } });
+    const { monthlyFee: _, ...rest } = merchant;
+    const byRate = { ...rest, priceStyle: "COMMISSION", commissionRate: "UP_TO_3" };
+    expect(checkSurvey("MERCHANT", { ...byRate, monthlyFee: "UP_TO_10" })).toEqual({ ok: true, answers: byRate });
   });
 
-  it("es corto: hasta 7 pantallas para un cliente y 10 para un comercio", () => {
+  it("los lugares con descuento arrancan en 5 y no bajan de 0", () => {
+    expect([0, 1, 5, 9].map(discountSpotsLeft)).toEqual([5, 4, 0, 0]);
+  });
+
+  it("es corto: hasta 7 pantallas para un cliente y 8 para un comercio", () => {
     expect(surveyScreens("CUSTOMER", {}).length).toBeLessThanOrEqual(7);
-    expect(surveyScreens("MERCHANT", {}).length).toBeLessThanOrEqual(10);
+    expect(surveyScreens("MERCHANT", {}).length).toBeLessThanOrEqual(8);
   });
 
   it("si vende otra cosa pregunta cuál, y farmacia no está", () => {
@@ -95,15 +109,14 @@ describe("cuestionarios", () => {
     expect(asks("MAYBE")).toBe(true);
   });
 
-  it("al comercio le pregunta qué le serviría antes de contarle qué es Voyya", () => {
+  it("al comercio le pregunta qué le falla y cuánto pierde antes de contarle qué es Voyya", () => {
     const order = ids("MERCHANT", {});
-    expect(order.indexOf("need")).toBeGreaterThan(-1);
-    expect(order.indexOf("need")).toBeLessThan(order.indexOf("voyya"));
+    expect(order.slice(-5)).toEqual(["messages", "slow-reply", "lost", "voyya", "contact"]);
   });
 
-  it("«Nada de esto» no se combina con otras opciones", () => {
-    expect(checkSurvey("MERCHANT", { ...merchant, value: ["NONE", "PAID"] })).toMatchObject({ ok: false, errors: { value: expect.any(String) } });
-    expect(checkSurvey("MERCHANT", { ...merchant, value: ["NONE"] })).toMatchObject({ ok: true });
+  it("«Nada, salió todo bien» no se combina con otras opciones", () => {
+    expect(checkSurvey("CUSTOMER", { ...customer, problems: ["NONE", "LATE"] })).toMatchObject({ ok: false, errors: { problems: expect.any(String) } });
+    expect(checkSurvey("CUSTOMER", { ...customer, problems: ["NONE"] })).toMatchObject({ ok: true });
   });
 });
 

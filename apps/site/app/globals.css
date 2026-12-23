@@ -1023,7 +1023,7 @@ img {
   }
 }
 
-/* Lugares sin cuota para comercios y compartir la encuesta (ADR 0107). */
+/* Lugares con descuento para comercios y compartir la encuesta (ADR 0107). */
 .spots {
   padding: 12px 16px;
   border: 1.5px solid var(--line);

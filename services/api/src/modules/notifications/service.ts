@@ -19,6 +19,7 @@ import {
   type PushPayload,
   type PushSubscriptionRow,
   pushSubscriptions,
+  pushTickets,
 } from "./schema";
 
 /**
@@ -30,7 +31,7 @@ import {
 // Envío (inyectable para tests)
 // ---------------------------------------------------------------------------
 
-export type PushResult = { ok: true } | { ok: false; gone: boolean; error: string };
+export type PushResult = { ok: true; ticketId?: string } | { ok: false; gone: boolean; error: string };
 
 export interface PushSender {
   send(subscription: Pick<PushSubscriptionRow, "endpoint" | "p256dh" | "auth">, payload: PushPayload): Promise<PushResult>;
@@ -200,6 +201,14 @@ export async function enqueueNotification(
   }
 }
 
+/** Alerta a los navegadores del admin. Con `orderId` y `merchantId` si es de un pedido. */
+export async function enqueueAdminAlert(
+  tx: DbOrTx,
+  n: { kind: "REFUND_BLOCKED" | "PUSH_FAILING"; merchantId?: string; orderId?: string; payload: PushPayload },
+): Promise<void> {
+  await tx.insert(notificationOutbox).values({ ...n, audience: NotificationAudience.ADMIN });
+}
+
 /** Aviso sobre la publicidad de un comercio (ADR 0105), para el admin o para el comercio. En la transacción del hecho. */
 export async function enqueueAdNotification(
   tx: DbOrTx,
@@ -366,6 +375,7 @@ export async function processOutbox(
     (t) => t.courierId,
   );
   const reachedCouriers: string[] = [];
+  const tickets: Array<typeof pushTickets.$inferInsert> = [];
 
   // De a varios a la vez: una oferta avisa a todos los repartidores y el último no puede esperar a que salgan los demás.
   await forEachConcurrent(claimed, SEND_CONCURRENCY, async (row) => {
@@ -387,7 +397,14 @@ export async function processOutbox(
 
     // Destinos: navegadores del comercio, o celulares del cliente que sigue el pedido o del repartidor.
     const expoTargets = (tokens: Array<{ id: string; expoToken: string }>) =>
-      tokens.map((t) => ({ id: t.id, send: () => expoSender!.send(t.expoToken, row.payload) }));
+      tokens.map((t) => ({
+        id: t.id,
+        send: async () => {
+          const result = await expoSender!.send(t.expoToken, row.payload);
+          if (result.ok && result.ticketId) tickets.push({ id: result.ticketId, expoToken: t.expoToken, checkAt: new Date(now.getTime() + RECEIPT_DELAY_MS) });
+          return result;
+        },
+      }));
     const targets: Array<{ id: string; send: () => Promise<PushResult> }> =
       audience === NotificationAudience.CUSTOMER
         ? expoTargets(await db.select().from(customerPushTokens).where(eq(customerPushTokens.orderId, row.orderId!)))
@@ -457,8 +474,87 @@ export async function processOutbox(
         .where(eq(notificationOutbox.id, row.id));
     }
   });
+  if (tickets.length) await db.insert(pushTickets).values(tickets).onConflictDoNothing();
   if (reachedCouriers.length) await db.update(courierPushTokens).set({ lastSuccessAt: now }).where(inArray(courierPushTokens.id, reachedCouriers));
   return claimed.length;
+}
+
+// ---------------------------------------------------------------------------
+// ¿Llegaron? (ADR 0114)
+// ---------------------------------------------------------------------------
+
+/** Resultado de un aviso: `error` null = lo recibió el servicio de Android o Apple. */
+export interface PushReceipt {
+  error: string | null;
+  message: string | null;
+}
+export interface ExpoReceiptReader {
+  /** Los que todavía no tienen resultado no vienen en el mapa. */
+  receipts(ticketIds: string[]): Promise<Map<string, PushReceipt>>;
+}
+
+/** Expo recomienda esperar 15 minutos y guarda los resultados un día. */
+const RECEIPT_DELAY_MS = 15 * 60 * 1000;
+const RECEIPT_RETRY_MS = 60 * 60 * 1000;
+const RECEIPT_KEPT_MS = 24 * 60 * 60 * 1000;
+/** Una alerta cada tanto alcanza: con la configuración mal fallan todos. */
+const PUSH_FAILING_EVERY_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * Pregunta a Expo si los avisos aceptados llegaron. Un celular que ya no tiene la app se olvida;
+ * cualquier otro error (credenciales de Android o Apple, por ejemplo) se registra y avisa al admin.
+ */
+export async function processPushReceipts(
+  db: Db,
+  reader: ExpoReceiptReader | null,
+  now = new Date(),
+  onFailing: (errors: Record<string, number>) => void = () => {},
+): Promise<number> {
+  await db.delete(pushTickets).where(lte(pushTickets.createdAt, new Date(now.getTime() - RECEIPT_KEPT_MS)));
+  if (!reader) return 0;
+  const due = await db.select().from(pushTickets).where(lte(pushTickets.checkAt, now)).orderBy(asc(pushTickets.checkAt)).limit(300);
+  if (due.length === 0) return 0;
+  const receipts = await reader.receipts(due.map((t) => t.id));
+
+  const waiting = due.filter((t) => !receipts.has(t.id));
+  const known = due.filter((t) => receipts.has(t.id));
+  const gone = known.filter((t) => receipts.get(t.id)!.error === "DeviceNotRegistered").map((t) => t.expoToken);
+  const errors: Record<string, number> = {};
+  let detail: string | null = null;
+  for (const t of known) {
+    const { error, message } = receipts.get(t.id)!;
+    if (!error || error === "DeviceNotRegistered") continue;
+    errors[error] = (errors[error] ?? 0) + 1;
+    detail ??= message;
+  }
+  const failed = Object.values(errors).reduce((n, x) => n + x, 0);
+
+  await db.transaction(async (tx) => {
+    if (waiting.length) await tx.update(pushTickets).set({ checkAt: new Date(now.getTime() + RECEIPT_RETRY_MS) }).where(inArray(pushTickets.id, waiting.map((t) => t.id)));
+    if (known.length) await tx.delete(pushTickets).where(inArray(pushTickets.id, known.map((t) => t.id)));
+    if (gone.length) {
+      await tx.delete(customerPushTokens).where(inArray(customerPushTokens.expoToken, gone));
+      await tx.delete(courierPushTokens).where(inArray(courierPushTokens.expoToken, gone));
+    }
+    if (failed === 0) return;
+    const [recent] = await tx
+      .select({ id: notificationOutbox.id })
+      .from(notificationOutbox)
+      .where(and(eq(notificationOutbox.kind, NotificationKind.PUSH_FAILING), gt(notificationOutbox.createdAt, new Date(now.getTime() - PUSH_FAILING_EVERY_MS))))
+      .limit(1);
+    if (recent) return;
+    await enqueueAdminAlert(tx, {
+      kind: "PUSH_FAILING",
+      payload: {
+        title: "Los avisos no llegan a los celulares",
+        body: `${failed} de ${known.length} fallaron (${Object.keys(errors).join(", ")}). ${detail ?? ""}`.trim().slice(0, 240),
+        url: "/live",
+        tag: "push-failing",
+      },
+    });
+  });
+  if (failed > 0) onFailing(errors);
+  return known.length;
 }
 
 /**

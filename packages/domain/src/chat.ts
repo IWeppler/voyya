@@ -11,6 +11,48 @@ export const ChatRole = { CUSTOMER: "CUSTOMER", MERCHANT: "MERCHANT", COURIER: "
 export type ChatRole = (typeof ChatRole)[keyof typeof ChatRole];
 
 export const CHAT_MAX_LENGTH = 500;
+
+/** Por qué se denuncia una conversación (ADR 0112). */
+export const ChatReportReason = { INSULTS: "INSULTS", HARASSMENT: "HARASSMENT", SCAM: "SCAM", OTHER: "OTHER" } as const;
+export type ChatReportReason = (typeof ChatReportReason)[keyof typeof ChatReportReason];
+export const CHAT_REPORT_REASON_LABELS: Record<ChatReportReason, string> = {
+  INSULTS: "Insultos o discriminación",
+  HARASSMENT: "Acoso o amenazas",
+  SCAM: "Estafa o pedido raro de plata",
+  OTHER: "Otra cosa",
+};
+export const CHAT_REPORT_NOTE_MAX = 500;
+
+/** Pasado este tiempo, repetir un texto es un mensaje nuevo y no un reintento. */
+const CHAT_RETRY_MS = 2 * 60_000;
+
+/**
+ * Claves para reintentar sin duplicar: si la respuesta se perdió en el camino, mandar el mismo texto
+ * otra vez usa la misma clave y la API no lo guarda dos veces.
+ */
+export function chatRetryKeys(now: () => number = Date.now) {
+  const pending = new Map<string, { key: string; at: number }>();
+  return {
+    keyFor(body: string): string {
+      const known = pending.get(body);
+      if (known && now() - known.at < CHAT_RETRY_MS) return known.key;
+      const key = `${now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+      pending.set(body, { key, at: now() });
+      return key;
+    },
+    /** Llegó: el mismo texto, de ahora en más, es otro mensaje. */
+    sent(body: string): void {
+      pending.delete(body);
+    },
+  };
+}
+
+/** El aviso de un mensaje al cliente trae `/chat/<pedido>?thread=COURIER`. null = no es un chat. */
+export function chatFromUrl(url: string): { orderId: string; thread: ChatThread } | null {
+  const m = /^\/chat\/([0-9a-f-]{36})\?thread=(MERCHANT|COURIER)$/.exec(url);
+  return m ? { orderId: m[1]!, thread: m[2] as ChatThread } : null;
+}
+
 /** Lo que queda en lugar de un teléfono, un mail o un link. */
 export const CHAT_HIDDEN = "[dato oculto]";
 

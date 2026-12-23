@@ -80,6 +80,10 @@ export const NotificationKind = {
   AD_PUBLISHED: "AD_PUBLISHED",
   /** Al comercio: novedades de su publicidad (ADR 0105). */
   AD_UPDATE: "AD_UPDATE",
+  /** Al admin: Mercado Pago no completó una devolución (ADR 0114). */
+  REFUND_BLOCKED: "REFUND_BLOCKED",
+  /** Al admin: Android o Apple rechazan los avisos a los celulares (ADR 0114). */
+  PUSH_FAILING: "PUSH_FAILING",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];
 
@@ -161,6 +165,22 @@ export const courierPushTokens = pgTable(
     ...timestamps,
   },
   (t) => [uniqueIndex("courier_push_tokens_token_unique").on(t.expoToken), index("courier_push_tokens_courier_idx").on(t.courierId)],
+);
+
+/**
+ * Avisos que Expo aceptó y todavía no se sabe si llegaron (ADR 0114). A los 15 minutos se le
+ * pregunta por cada uno y la fila se borra: esto es una lista de pendientes, no un historial.
+ */
+export const pushTickets = pgTable(
+  "push_tickets",
+  {
+    /** Id que devolvió Expo al aceptar el aviso. */
+    id: text("id").primaryKey(),
+    expoToken: text("expo_token").notNull(),
+    checkAt: timestamp("check_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("push_tickets_check_idx").on(t.checkAt)],
 );
 
 export interface PushPayload {

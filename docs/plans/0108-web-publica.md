@@ -15,7 +15,7 @@ comercio; los nombres, precios y números del boceto son de ejemplo).
 | Ciudad | Solo Tostado (`citySlug = "tostado"`), abre toda a la vez |
 | Antes de abrir | «Abrimos pronto», aviso, número de vecinos desde 20, «Comercios que se suman», links a encuestas |
 | Comercios que se suman | **Solo aprobados.** Para aprobar un comercio tiene que tener el catálogo cargado (hoy no se exige: paso 1) |
-| Comercios (lugares sin cuota) | «Los primeros 10 comercios no pagan la cuota por 3 meses. Quedan N lugares», N empieza en 5 (ADR 0107, ya hecho) |
+| Comercios (lugares con descuento) | «Los primeros 5 comercios tienen grandes descuentos en Voyya por un mes. Quedan N lugares» (ADR 0115) |
 | Publicidad | Los lugares pagos se ven igual que en la app, con «Publicidad», y se miden marcados como web |
 | Idioma | Español rioplatense. Textos cortos, sin tecnicismos, como el resto de `apps/site` |
 
@@ -53,7 +53,7 @@ comercio; los nombres, precios y números del boceto son de ejemplo).
 | `GET /v1/categories?kind=…&featured=…` | Rubros |
 | `GET /v1/public/merchants/{slug}` | Comercio completo: sucursales, horarios, zonas y costo de envío, secciones del menú, productos, ofertas |
 | `POST /v1/public/{offers|featured|banners|campaigns}/{id}/events` | Vistas y toques de la publicidad (`kind`; destacados también `surface`) |
-| `GET /v1/public/survey-spots` | Lugares sin cuota que quedan (ADR 0107) |
+| `GET /v1/public/survey-spots` | Lugares con descuento que quedan (ADR 0115) |
 
 Los tipos están en `packages/api-client/src/schema.ts`. Si cambiás la API: `npm run openapi` en `services/api` y
 `npm run generate` en `packages/api-client`.
@@ -177,4 +177,4 @@ que usa la app.
 - **Paso B: pedir desde la web** (carrito, `POST /v1/public/orders/quote`, `POST /v1/public/orders`, pago con Mercado
   Pago, seguimiento con `GET /v1/public/orders/{orderId}`). Se decide con los datos de «¿Qué celular tenés?».
 - Comprar el dominio y configurarlo en Vercel.
-- Que los 3 meses sin cuota se apliquen solos en la facturación (hoy solo hay una etiqueta en el admin, ADR 0107).
+- Que el descuento del primer mes se aplique solo en la facturación (hoy solo hay una etiqueta en el admin, ADR 0115).

@@ -1,6 +1,34 @@
 import { describe, expect, it } from "vitest";
 
-import { CHAT_HIDDEN, ContactKind, hideContactData } from "./chat";
+import { CHAT_HIDDEN, chatFromUrl, chatRetryKeys, ContactKind, hideContactData } from "./chat";
+
+describe("chat: reintentos y avisos (ADR 0113)", () => {
+  it("repite la clave al reintentar el mismo texto, y la cambia cuando ya llegó", () => {
+    const keys = chatRetryKeys();
+    const first = keys.keyFor("Hola");
+    expect(keys.keyFor("Hola")).toBe(first);
+    expect(keys.keyFor("Chau")).not.toBe(first);
+    keys.sent("Hola");
+    expect(keys.keyFor("Hola")).not.toBe(first);
+  });
+
+  it("pasados dos minutos, el mismo texto es otro mensaje", () => {
+    let now = 0;
+    const keys = chatRetryKeys(() => now);
+    const first = keys.keyFor("¿Cuánto falta?");
+    now = 119_000;
+    expect(keys.keyFor("¿Cuánto falta?")).toBe(first);
+    now = 120_000;
+    expect(keys.keyFor("¿Cuánto falta?")).not.toBe(first);
+  });
+
+  it("entiende el link del aviso de un mensaje, y ningún otro", () => {
+    const id = "0b9f6f0e-1c5b-4a53-9a55-0d8a2f7f1c11";
+    expect(chatFromUrl(`/chat/${id}?thread=COURIER`)).toEqual({ orderId: id, thread: "COURIER" });
+    expect(chatFromUrl(`/chat/${id}?thread=OTRO`)).toBeNull();
+    expect(chatFromUrl(`/order/${id}`)).toBeNull();
+  });
+});
 
 describe("chat: datos de contacto ocultos (ADR 0058)", () => {
   it.each([

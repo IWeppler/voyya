@@ -25,17 +25,18 @@ const merchant = {
   answers: {
     businessName: "Pizzería Luis",
     category: "FOOD",
-    role: "OWNER",
-    channels: ["WHATSAPP"],
     weeklyOrders: "UP_TO_20",
     menuPlace: "ON_REQUEST",
     lostOrders: 3,
     ticketMinor: 1_200_000,
     delivery: "NONE",
-    value: ["NEW_CUSTOMERS"],
+    pricesUpdated: "OLDER",
+    priceQuestions: "FROM_5_TO_20",
+    busyMessages: "SOME_LOST",
+    slowReply: "BUYS_ELSEWHERE",
+    buyersOfTen: "FROM_2_TO_4",
     priceStyle: "COMMISSION",
-    monthlyFee: "UP_TO_10",
-    doubts: "Los repartidores",
+    commissionRate: "UP_TO_3",
     nextStep: "NOTHING",
     personName: "Luis",
   },
@@ -63,7 +64,7 @@ describe("cuestionarios (ADR 0089)", () => {
 
   it("la persona entra a «Interesados» y si contesta de nuevo cuenta una vez", async () => {
     await post({ ...merchant, contact });
-    await post({ ...merchant, contact: "+54 9 3491 555124", answers: { ...merchant.answers, priceStyle: "FIXED" } });
+    await post({ ...merchant, contact: "+54 9 3491 555124", answers: { ...merchant.answers, priceStyle: "FIXED", monthlyFee: "UP_TO_10" } });
     const report = await get("/v1/admin/interest?audience=MERCHANT");
     expect(report.total).toBe(1);
     expect(report.items[0]).toMatchObject({
@@ -103,7 +104,7 @@ describe("cuestionarios (ADR 0089)", () => {
 
   it("el admin ve el conteo de cada pregunta, lo que pierden los comercios y lo que escribieron, sin decir quién", async () => {
     await post(merchant);
-    await post({ ...merchant, answers: { ...merchant.answers, lostOrders: 0, priceStyle: "FIXED" } });
+    await post({ ...merchant, answers: { ...merchant.answers, lostOrders: 0, priceStyle: "FIXED", monthlyFee: "UP_TO_10" } });
     await post(customer);
     const { CUSTOMER, MERCHANT } = await get("/v1/admin/interest/results");
     expect(MERCHANT).toMatchObject({ total: 2, lostPerMonthMinor: 15_500_000, merchantsLosing: 1 });
@@ -111,14 +112,16 @@ describe("cuestionarios (ADR 0089)", () => {
       key: "priceStyle",
       answered: 2,
       counts: [
-        { option: "FIXED", count: 1 },
         { option: "COMMISSION", count: 1 },
+        { option: "PER_ORDER", count: 0 },
+        { option: "FIXED", count: 1 },
         { option: "MIX", count: 0 },
         { option: "UNSURE", count: 0 },
       ],
     });
-    expect(MERCHANT.comments).toEqual([{ question: "doubts", texts: ["Los repartidores", "Los repartidores"] }]);
-    expect(MERCHANT.questions.find((q: { key: string }) => q.key === "monthlyFee")).toMatchObject({ answered: 2 });
+    expect(MERCHANT.comments).toEqual([]);
+    expect(MERCHANT.questions.find((q: { key: string }) => q.key === "monthlyFee")).toMatchObject({ answered: 1 });
+    expect(MERCHANT.questions.find((q: { key: string }) => q.key === "commissionRate")).toMatchObject({ answered: 1 });
     expect(CUSTOMER.comments).toEqual([{ question: "fairPrice", texts: ["Lo que sale un alfajor"] }]);
     expect(JSON.stringify(MERCHANT)).not.toContain("Luis");
     const { token } = await ctx.tokenFor();
@@ -147,7 +150,7 @@ describe("cuestionarios (ADR 0089)", () => {
     await post(merchant);
     const report = await read();
     expect(report.json().declared.results.MERCHANT).toMatchObject({ total: 5, lostPerMonthMinor: 15_500_000, merchantsLosing: 5 });
-    expect(report.body).not.toMatch(/Luis|Los repartidores|comments|wantedMerchants/);
+    expect(report.body).not.toMatch(/Luis|comments|wantedMerchants/);
   });
 
   it("al cliente le dice qué número es recién desde el 20", async () => {
@@ -157,19 +160,18 @@ describe("cuestionarios (ADR 0089)", () => {
     expect((await ctx.app.inject({ method: "GET", url: "/v1/public/survey-count" })).json()).toEqual({ customers: 20 });
   });
 
-  it("el contador arranca en 5, los 10 primeros no pagan, y quien vuelve a contestar conserva su lugar", async () => {
+  it("los 5 primeros tienen descuento, y quien vuelve a contestar conserva su lugar", async () => {
     const spots = async () => (await ctx.app.inject({ method: "GET", url: "/v1/public/survey-spots" })).json().spotsLeft;
     expect(await spots()).toBe(5);
-    const phones = Array.from({ length: 11 }, (_, i) => `3491 5552${String(i).padStart(2, "0")}`);
+    const phones = Array.from({ length: 6 }, (_, i) => `3491 5552${String(i).padStart(2, "0")}`);
     const taken = [];
     for (const [i, phone] of phones.entries()) {
       taken.push((await post({ ...merchant, contact: phone })).json().freeSpot);
       if (i === 4) expect(await spots()).toBe(0);
     }
-    // El contador llega a 0 con 5, pero la promesa es para los primeros 10.
-    expect(taken).toEqual([...Array(10).fill(true), false]);
+    expect(taken).toEqual([...Array(5).fill(true), false]);
     const { items } = await get("/v1/admin/merchant-directory");
-    expect(items.filter((i: { freeSpot: boolean }) => i.freeSpot)).toHaveLength(10);
+    expect(items.filter((i: { freeSpot: boolean }) => i.freeSpot)).toHaveLength(5);
     expect((await post({ ...merchant, contact: phones[0] })).json()).toMatchObject({ freeSpot: true });
   });
 

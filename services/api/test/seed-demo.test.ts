@@ -11,7 +11,7 @@ import { seedDemoAds } from "../src/db/demo-ads";
 import { DEMO_BANNERS, DEMO_FEATURED } from "../src/db/demo-extra";
 import { type DemoImageSource, seedDemoImages } from "../src/db/demo-images";
 import { seedDemo } from "../src/db/demo-seed";
-import { adCheckouts, deliveries, merchantRatings, merchants, orders, products } from "../src/db/schema";
+import { adCheckouts, businessHours, deliveries, merchantRatings, merchants, orders, products } from "../src/db/schema";
 import { configureMedia, createLocalStorage } from "../src/lib/media";
 import { createTestContext, type TestContext } from "./helpers";
 
@@ -83,6 +83,8 @@ describe("seed demo", () => {
   it("publica anuncios y destacados sin cobrarlos, una sola vez", async () => {
     expect(await seedDemoAds(ctx.db)).toEqual({ banners: DEMO_BANNERS.length, featured: DEMO_FEATURED.length, skipped: [] });
     expect(await seedDemoAds(ctx.db)).toEqual({ banners: 0, featured: 0, skipped: [] });
+    // El inicio solo muestra anuncios de comercios abiertos: que no dependa de la hora en que corre el test.
+    await ctx.db.update(businessHours).set({ opensAt: 0, closesAt: 24 * 60 });
     const banners = (await ctx.app.inject({ method: "GET", url: "/v1/public/cities/tostado/banners" })).json() as unknown[];
     expect(banners.length).toBeGreaterThan(0);
     const [{ n: charged } = { n: 0 }] = await ctx.db.select({ n: count() }).from(adCheckouts);

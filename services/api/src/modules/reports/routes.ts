@@ -43,6 +43,7 @@ const liveBoardSchema = z.object({
       amountMinor: z.number().int(),
       refundedMinor: z.number().int(),
       lastError: z.string().nullable(),
+      retryable: z.boolean().describe("La última devolución falló y se puede reintentar"),
       updatedAt: z.string(),
     }),
   ),

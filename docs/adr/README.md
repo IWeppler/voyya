@@ -97,6 +97,11 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0104](0104-campanas-y-momentos-del-inicio.md) | Campañas y momentos del día en el inicio | Aceptada |
 | [0105](0105-publicidad-agil-e-inicio-del-admin.md) | Publicidad ágil e inicio del admin | Aceptada |
 | [0106](0106-paquetes-de-publicidad.md) | Publicidad por paquetes: qué, dónde y cuánto | Aceptada |
+| [0111](0111-ingreso-con-contrasena-para-revisores.md) | Ingreso con contraseña en la app del repartidor | Aceptada |
+| [0112](0112-denunciar-y-bloquear-en-el-chat.md) | Denunciar y bloquear en el chat | Aceptada |
+| [0113](0113-chat-con-mala-senal.md) | El chat con mala señal | Aceptada |
+| [0114](0114-que-aguante-los-errores.md) | Pedidos, devoluciones y avisos cuando algo falla | Aceptada |
+| [0115](0115-descuento-de-arranque-y-como-cobrar.md) | La encuesta de comercios: qué les falla, descuento de arranque y cómo cobrarles | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

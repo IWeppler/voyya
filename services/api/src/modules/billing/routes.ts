@@ -240,7 +240,7 @@ export const billingRoutes: FastifyPluginAsyncZod<{
           category: z.string().nullable(),
           phone: z.string().nullable().describe("En formato internacional; null si no es un celular válido"),
           contactPhone: z.string(),
-          freeSpot: z.boolean().describe("Entró entre los 10 primeros de la encuesta: no paga la cuota por 3 meses (ADR 0107)"),
+          freeSpot: z.boolean().describe("Entró entre los 5 primeros de la encuesta: grandes descuentos por un mes (ADR 0115)"),
           situation: z.enum(MERCHANT_SITUATIONS),
           missingCard: z.boolean().describe("Aprobado, sin Mercado Pago ni excepción"),
           fee: subscriptionSummary.pick({ status: true }).extend({ amountMinor: z.number().int() }).nullable().describe("Cuota de este mes; null = sin acuerdo"),

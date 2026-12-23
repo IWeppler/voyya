@@ -3,6 +3,7 @@ import { useState } from "react";
 import { FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { type ChatSafety, ChatSafetySheet } from "@/components/chat-safety";
 import { Icon } from "@/components/icon";
 import { Text, TextInput } from "@/components/text";
 import { font, radius, space, useTheme } from "@/lib/theme";
@@ -37,6 +38,8 @@ export function OrderChat({
   error,
   onSend,
   onBack,
+  offline = false,
+  safety,
 }: {
   title: string;
   subtitle: string;
@@ -49,15 +52,22 @@ export function OrderChat({
   error: string | null;
   onSend: (body: string) => Promise<boolean>;
   onBack: () => void;
+  /** Falló la última consulta: se ve lo que ya había. */
+  offline?: boolean;
+  /** Denunciar y bloquear (ADR 0112); null mientras carga. */
+  safety: ChatSafety | null;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState("");
+  const [safetyOpen, setSafetyOpen] = useState(false);
   const canSend = open && !sending && draft.trim().length > 0;
 
-  const send = async (body: string) => {
-    if (!body.trim() || sending) return;
-    if (await onSend(body.trim())) setDraft("");
+  const sendDraft = async () => {
+    const body = draft.trim();
+    if (!body || sending) return;
+    // Si mientras tanto siguió escribiendo, eso queda.
+    if (await onSend(body)) setDraft((now) => (now.trim() === body ? "" : now));
   };
 
   return (
@@ -74,6 +84,17 @@ export function OrderChat({
             {subtitle}
           </Text>
         </View>
+        {safety && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Denunciar o bloquear"
+            onPress={() => setSafetyOpen(true)}
+            hitSlop={8}
+            style={[styles.round, { backgroundColor: t.surface }]}
+          >
+            <Icon name="more" size={20} color={t.text} />
+          </Pressable>
+        )}
       </View>
 
       <FlatList
@@ -120,7 +141,7 @@ export function OrderChat({
                   accessibilityRole="button"
                   accessibilityHint="Lo manda ya"
                   disabled={sending}
-                  onPress={() => void send(q)}
+                  onPress={() => void onSend(q)}
                   style={({ pressed }) => [styles.chip, { borderColor: t.border, backgroundColor: t.card, opacity: pressed ? 0.7 : 1 }]}
                 >
                   <Text style={[styles.chipText, { color: t.text }]}>{q}</Text>
@@ -128,7 +149,11 @@ export function OrderChat({
               ))}
             </ScrollView>
           )}
-          {error && <Text style={[styles.error, { color: t.danger }]}>{error}</Text>}
+          {error ? (
+            <Text style={[styles.error, { color: t.danger }]}>{error}</Text>
+          ) : (
+            offline && <Text style={[styles.error, { color: t.muted }]}>Sin conexión. Puede haber mensajes que todavía no ves.</Text>
+          )}
           <View style={styles.inputRow}>
             <TextInput
               value={draft}
@@ -145,7 +170,7 @@ export function OrderChat({
               accessibilityLabel="Enviar"
               accessibilityState={{ disabled: !canSend }}
               disabled={!canSend}
-              onPress={() => void send(draft)}
+              onPress={() => void sendDraft()}
               style={({ pressed }) => [styles.sendButton, { backgroundColor: canSend ? t.primary : t.surface, transform: [{ scale: pressed ? 0.94 : 1 }] }]}
             >
               <Icon name="send" size={18} color={canSend ? t.primaryText : t.muted} />
@@ -154,9 +179,16 @@ export function OrderChat({
         </View>
       ) : (
         <View style={[styles.closed, { paddingBottom: insets.bottom + space.md, borderTopColor: t.border }]}>
-          <Text style={[styles.subtitle, { color: t.muted, textAlign: "center" }]}>{closedNote}</Text>
+          <Text style={[styles.subtitle, { color: t.muted, textAlign: "center" }]}>
+            {safety?.blocked === "MINE"
+              ? `Bloqueaste a ${title}. Para escribirse de nuevo, desbloquealo desde los tres puntos.`
+              : safety?.blocked === "OTHER"
+                ? "No se puede escribir en esta conversación."
+                : closedNote}
+          </Text>
         </View>
       )}
+      {safety && safetyOpen && <ChatSafetySheet name={title} safety={safety} onClose={() => setSafetyOpen(false)} />}
     </KeyboardAvoidingView>
   );
 }

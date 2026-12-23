@@ -59,7 +59,7 @@ export const sendInterest = (body: InterestBody) => send(() => unwrap(api.POST("
 export interface SurveyOutcome {
   /** Qué número de vecino es. Solo desde el 20. */
   position: number | null;
-  /** Si el comercio entró entre los lugares sin cuota. */
+  /** Si el comercio entró entre los lugares con descuento. */
   freeSpot: boolean;
 }
 
@@ -73,7 +73,7 @@ export async function sendSurvey(body: SurveyBody): Promise<{ outcome: SurveyOut
   return problem ? { problem } : { outcome };
 }
 
-/** Lugares sin cuota que quedan para comercios. Si no se puede saber, no se muestra nada. */
+/** Lugares con descuento que quedan para comercios. Si no se puede saber, no se muestra nada. */
 export async function freeSpotsLeft(): Promise<number | null> {
   try {
     return (await unwrap(api.GET("/v1/public/survey-spots"))).spotsLeft;

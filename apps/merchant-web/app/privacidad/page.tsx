@@ -101,6 +101,7 @@ export default function PrivacyPage() {
             Twilio (código de ingreso por WhatsApp o SMS), OpenAI (lectura de cartas),
             Photon y OpenStreetMap (búsqueda de direcciones y mapa del panel del comercio), PostHog (datos de uso) y Sentry (errores).
           </li>
+          <li>Si alguien denuncia un chat, el equipo de Voyya lee esa conversación para decidir qué hacer.</li>
           <li>Autoridades, cuando la ley lo exige.</li>
         </List>
         <p>Algunos de estos proveedores guardan o procesan datos fuera de la Argentina, por ejemplo en Estados Unidos y Brasil.</p>

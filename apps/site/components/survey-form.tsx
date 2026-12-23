@@ -3,9 +3,8 @@
 import type { SurveyBody } from "@pedilo/api-client";
 import {
   CUSTOMER_COUNT_FROM,
+  DISCOUNT_SPOTS,
   formatARSWhole,
-  FREE_MERCHANT_SPOTS,
-  FREE_MONTHS,
   lostPerMonthMinor,
   parseContact,
   type SurveyAnswers,
@@ -24,7 +23,7 @@ import { ShareSurvey } from "./share-survey";
 import { ADVANCE_MS, Progress, StepActions, StepTitle } from "./step";
 
 /** Lo contestado se guarda mientras dure la visita: volver atrás en el celular no borra nada. El contacto no se guarda. */
-const storageKey = (audience: SurveyAudience) => `voyya-cuestionario-3-${audience}`;
+const storageKey = (audience: SurveyAudience) => `voyya-cuestionario-4-${audience}`;
 interface Draft {
   step: number;
   answers: SurveyAnswers;
@@ -67,7 +66,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [sent, setSent] = useState<({ name: string } & SurveyOutcome) | null>(null);
-  /** Lugares sin cuota que quedan, solo para comercios. null: no se sabe o no corresponde. */
+  /** Lugares con descuento que quedan, solo para comercios. null: no se sabe o no corresponde. */
   const [spots, setSpots] = useState<number | null>(null);
 
   const { answers, numbers } = draft;
@@ -170,8 +169,8 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
           )}
           {sent.freeSpot && (
             <p className="loss">
-              <strong>Te tocó un lugar sin cuota</strong>
-              No pagás la cuota por {FREE_MONTHS} meses.
+              <strong>Te tocó un lugar con descuento</strong>
+              Tenés grandes descuentos en Voyya por un mes.
             </p>
           )}
           <p>{thanks(audience, answers)}</p>
@@ -301,11 +300,11 @@ function Question({ question: q, value, labelledBy, typed, onAnswer, onTap, onTy
   );
 }
 
-/** Los lugares sin cuota que quedan (ADR 0107). El contador arranca en 5; con 0 no se muestra. */
+/** Los lugares con descuento que quedan (ADR 0115). Con 0 no se muestra. */
 function FreeSpots({ left }: { left: number }) {
   return (
     <p className="spots">
-      Los primeros {FREE_MERCHANT_SPOTS} comercios no pagan la cuota por {FREE_MONTHS} meses.{" "}
+      Los primeros {DISCOUNT_SPOTS} comercios tienen grandes descuentos en Voyya por un mes.{" "}
       <strong>
         {left === 1 ? "Queda 1 lugar" : `Quedan ${left} lugares`}
       </strong>

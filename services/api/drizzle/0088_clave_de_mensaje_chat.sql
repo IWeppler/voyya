@@ -1,0 +1,2 @@
+ALTER TABLE "order_messages" ADD COLUMN "client_key" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "order_messages_client_key_unique" ON "order_messages" USING btree ("order_id","thread","sender","client_key");

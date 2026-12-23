@@ -13,7 +13,8 @@ primary_region = "gru"
   NODE_ENV = "production"
   PORT = "4000"
   MEDIA_STORAGE = "supabase"
-  TRUST_PROXY_HOPS = "1"
+  # Dos saltos: el proxy de la máquina y la IP pública de Fly, que Fly también suma a x-forwarded-for (ADR 0114).
+  TRUST_PROXY_HOPS = "2"
   DB_POOL_MAX = "5"
   API_PUBLIC_URL = "https://pedilo.fly.dev"
   # A dónde vuelve el comercio después de pagar en Mercado Pago.

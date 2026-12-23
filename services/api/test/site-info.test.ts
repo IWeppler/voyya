@@ -21,3 +21,15 @@ it("contacto y tiendas de la web: arrancan con Google Play y solo un admin los c
   const bad = await ctx.app.inject({ method: "PUT", url: "/v1/admin/site-info", headers, payload: { ...body, appStoreUrl: "javascript:alert(1)" } });
   expect(bad.statusCode).toBe(400);
 });
+
+it("actualización obligatoria: solo un admin la cambia y no toca el contacto de la web", async () => {
+  const read = async () => (await ctx.app.inject({ method: "GET", url: "/v1/public/app-versions" })).json();
+  expect(await read()).toEqual({ minCustomerBuild: null, minCourierBuild: null });
+  const payload = { minCustomerBuild: 12, minCourierBuild: null };
+  expect((await ctx.app.inject({ method: "PUT", url: "/v1/admin/app-versions", payload })).statusCode).toBe(401);
+  const headers = bearer(await ctx.adminToken());
+  const site = (await ctx.app.inject({ method: "GET", url: "/v1/admin/site-info", headers })).json();
+  expect((await ctx.app.inject({ method: "PUT", url: "/v1/admin/app-versions", headers, payload })).json()).toEqual(payload);
+  expect((await ctx.app.inject({ method: "GET", url: "/v1/admin/site-info", headers })).json()).toEqual(site);
+  expect((await ctx.app.inject({ method: "PUT", url: "/v1/admin/app-versions", headers, payload: { ...payload, minCourierBuild: 0 } })).statusCode).toBe(400);
+});

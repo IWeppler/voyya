@@ -1,7 +1,8 @@
 import { ApiError, unwrap } from "@pedilo/api-client";
-import { CHAT_QUICK_REPLIES } from "@pedilo/domain";
+import { CHAT_QUICK_REPLIES, chatRetryKeys } from "@pedilo/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
 import { View } from "react-native";
 
 import { OrderChat } from "@/components/order-chat";
@@ -21,22 +22,28 @@ export default function DeliveryChatScreen() {
   const chat = useQuery({
     queryKey: key,
     queryFn: () => unwrap(api.GET("/v1/courier/deliveries/{deliveryId}/chat", params)),
-    refetchInterval: (q) => (q.state.data?.open === false ? false : 4_000),
+    refetchInterval: (q) => (q.state.data?.open === false && !q.state.data.blocked ? false : 4_000),
   });
+  const [retryKeys] = useState(() => chatRetryKeys());
   const send = useMutation({
-    mutationFn: (body: string) => unwrap(api.POST("/v1/courier/deliveries/{deliveryId}/chat", { ...params, body: { body } })),
-    onSuccess: (data) => {
+    mutationFn: (body: string) => unwrap(api.POST("/v1/courier/deliveries/{deliveryId}/chat", { ...params, body: { body, clientKey: retryKeys.keyFor(body) } })),
+    onSuccess: async (data, body) => {
+      retryKeys.sent(body);
+      // Una consulta que salió antes de mandar no tiene que tapar el mensaje nuevo.
+      await queryClient.cancelQueries({ queryKey: key });
       queryClient.setQueryData(key, data);
       void queryClient.invalidateQueries({ queryKey: ["courier", "deliveries"] });
     },
   });
   const back = () => (router.canGoBack() ? router.back() : router.replace("/active"));
 
-  if (chat.isError) {
+  // Con mensajes ya cargados, un corte de señal no los tapa ni borra lo que se está escribiendo.
+  const lost = chat.error instanceof ApiError && chat.error.status === 404;
+  if (chat.isError && (!chat.data || lost)) {
     return (
       <View style={{ flex: 1, backgroundColor: t.background, justifyContent: "center", padding: space.xl, gap: space.md }}>
         <Text style={{ color: t.text, textAlign: "center", fontSize: 16 }}>
-          {chat.error instanceof ApiError && chat.error.status === 404
+          {lost
             ? "Esta conversación ya no es tuya: el envío se reasignó o se canceló."
             : "No pudimos abrir la conversación. Revisá la señal."}
         </Text>
@@ -67,6 +74,30 @@ export default function DeliveryChatScreen() {
         }
       }}
       onBack={back}
+      offline={chat.isError}
+      safety={
+        data
+          ? {
+              blocked: data.blocked,
+              onBlock: async (blocked) => {
+                try {
+                  queryClient.setQueryData(key, await unwrap(api.PUT("/v1/courier/deliveries/{deliveryId}/chat/block", { ...params, body: { blocked } })));
+                  return true;
+                } catch {
+                  return false;
+                }
+              },
+              onReport: async (reason, note) => {
+                try {
+                  const { error } = await api.POST("/v1/courier/deliveries/{deliveryId}/chat/report", { ...params, body: { reason, ...(note && { note }) } });
+                  return !error;
+                } catch {
+                  return false;
+                }
+              },
+            }
+          : null
+      }
     />
   );
 }
