@@ -31,6 +31,7 @@ import {
   registerCourier,
   registerCourierPushToken,
   removeMerchantCourier,
+  releaseCourier,
   reofferDelivery,
   unregisterCourierPushToken,
   reviewCourier,
@@ -133,6 +134,8 @@ const deliverySchema = z.object({
     .describe("Última ubicación del repartidor con el reparto en curso. Solo para el comercio (ADR 0022)"),
   offerExpiresAt: z.string().nullable(),
   priorityUntil: z.string().nullable().describe("Con la oferta publicada: hasta cuándo es solo para los repartidores del comercio (ADR 0052)"),
+  teamUnavailable: z.boolean().describe("«Solo los míos» y nadie del equipo la puede tomar ahora: no le llega a nadie (ADR 0116)"),
+  releaseAt: z.string().nullable().describe("Desde cuándo el comercio puede buscar otro repartidor (ADR 0118)"),
   statusReason: z.string().nullable(),
   assignedAt: z.string().nullable(),
   pickedUpAt: z.string().nullable(),
@@ -464,6 +467,22 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: Ac
         { feeMinor: request.body.feeMinor, offerMinutes: request.body.offerMinutes ?? DEFAULT_OFFER_MINUTES },
         authOf(request).userId,
       ),
+  );
+
+  app.post(
+    "/merchants/:merchantId/deliveries/:deliveryId/release",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["deliveries"],
+        summary: "El repartidor no vino a buscarlo: buscar otro (ADR 0118)",
+        description: "Desde `releaseAt`. Antes responde 409 `TOO_EARLY`. Se le avisa y no se le vuelve a ofrecer.",
+        security,
+        params: merchantDeliveryParams,
+        response: { 200: deliverySchema, ...errorResponses },
+      },
+    },
+    (request) => releaseCourier(db, request.params.merchantId, request.params.deliveryId, authOf(request).userId),
   );
 
   app.post(

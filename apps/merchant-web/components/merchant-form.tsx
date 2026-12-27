@@ -10,9 +10,11 @@ import { useActionState } from "react";
 import { FormField, fieldA11y } from "@/components/form-field";
 import { LocationFields } from "@/components/location-fields";
 import { NativeSelect } from "@/components/native-select";
+import { SaveButton } from "@/components/save-button";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 /**
@@ -31,7 +33,8 @@ export function MerchantForm({
   rubros: Category[];
   merchant?: MerchantDetail;
   cities?: City[];
-  cancelHref: string;
+  /** Solo en el alta: en «Mi comercio» se guarda sin salir de la página. */
+  cancelHref?: string;
 }) {
   const [state, formAction] = useActionState(async (prev: FormState, formData: FormData) => {
     const result = await action(prev, formData);
@@ -48,17 +51,17 @@ export function MerchantForm({
   const value = (key: string, fallback: string) => v?.[key] ?? fallback;
   const fiscalLocked = merchant !== undefined && !["DRAFT", "REJECTED"].includes(merchant.status);
 
-  return (
-    <form key={formKey(v)} action={formAction} className="grid max-w-xl gap-4">
+  const fields = (
+    <>
       {state.message && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="sm:col-span-full">
           <AlertDescription>{state.message}</AlertDescription>
         </Alert>
       )}
 
-      <FormField id="displayName" label="Nombre del comercio" error={err.displayName} hint="Como lo van a ver los clientes.">
+      <FormField id="displayName" label="Nombre del comercio" error={err.displayName} hint={merchant ? undefined : "Como lo van a ver los clientes."}>
         <Input
-          {...fieldA11y("displayName", err.displayName, true)}
+          {...fieldA11y("displayName", err.displayName, !merchant)}
           defaultValue={value("displayName", merchant?.displayName ?? "")}
           required
           minLength={2}
@@ -96,9 +99,9 @@ export function MerchantForm({
         />
       </FormField>
 
-      <FormField id="taxId" label="CUIT" error={err.taxId} hint="Con o sin guiones. Lo usamos para verificar el comercio.">
+      <FormField id="taxId" label="CUIT" error={err.taxId} hint={fiscalLocked ? undefined : "Con o sin guiones. Lo usamos para verificar el comercio."}>
         <Input
-          {...fieldA11y("taxId", err.taxId, true)}
+          {...fieldA11y("taxId", err.taxId, !fiscalLocked)}
           defaultValue={value("taxId", merchant ? formatCuit(merchant.taxId) : "")}
           required
           inputMode="numeric"
@@ -139,17 +142,35 @@ export function MerchantForm({
       )}
 
       {fiscalLocked && (
-        <p className="text-sm text-muted-foreground">
-          Rubro, razón social y CUIT ya fueron verificados. Para cambiarlos, escribile al equipo de Voyya.
+        <p className="text-xs text-muted-foreground sm:col-span-full">
+          Rubro, razón social y CUIT están verificados. Para cambiarlos, escribile a Voyya.
         </p>
       )}
 
-      <div className="flex gap-2">
-        <SubmitButton>{merchant ? "Guardar cambios" : "Registrar comercio"}</SubmitButton>
-        <Link href={cancelHref} className={buttonVariants({ variant: "outline" })}>
-          Cancelar
-        </Link>
+      <div className="flex gap-2 sm:col-span-full">
+        {merchant ? <SaveButton state={state}>Guardar cambios</SaveButton> : <SubmitButton>Registrar comercio</SubmitButton>}
+        {!merchant && (
+          <Link href={cancelHref ?? "/"} className={buttonVariants({ variant: "outline" })}>
+            Cancelar
+          </Link>
+        )}
       </div>
+    </>
+  );
+
+  return (
+    // React resetea el formulario al terminar la acción y el rubro volvía a lo que había antes.
+    <form key={formKey(v)} action={formAction} onReset={merchant ? (e) => e.preventDefault() : undefined} className={merchant ? undefined : "grid max-w-xl gap-4"}>
+      {merchant ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Tu comercio</CardTitle>
+          </CardHeader>
+          <CardContent className="grid max-w-xl gap-4 sm:grid-cols-2">{fields}</CardContent>
+        </Card>
+      ) : (
+        fields
+      )}
     </form>
   );
 }

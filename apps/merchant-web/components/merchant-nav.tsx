@@ -1,6 +1,6 @@
 "use client";
 
-import { Bike, BookOpen, ChartColumn, ClipboardList, type LucideIcon, Megaphone, MessageSquareWarning, Star, Store, TicketPercent } from "lucide-react";
+import { Bicycle as Bike, BookOpen, ChartBar as ChartColumn, ClipboardList, type IconComponent as LucideIcon, Bullhorn as Megaphone, MessageQuestion as MessageSquareWarning, Star, Store, TicketPercent } from "reicon-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -22,12 +22,12 @@ const GROUPS: { key: Group; label: string }[] = [
 const ITEMS: { key: NavKey; label: string; icon: LucideIcon; path: string; group: Group }[] = [
   { key: "orders", label: "Pedidos", icon: ClipboardList, path: "/orders", group: "operations" },
   { key: "couriers", label: "Repartidores", icon: Bike, path: "/couriers", group: "operations" },
+  { key: "claims", label: "Reclamos", icon: MessageSquareWarning, path: "/claims", group: "operations" },
   { key: "menu", label: "Catálogo", icon: BookOpen, path: "/menu", group: "business" },
   { key: "promotions", label: "Promociones", icon: TicketPercent, path: "/promotions", group: "business" },
   { key: "banners", label: "Publicidad", icon: Megaphone, path: "/banners", group: "business" },
   { key: "reports", label: "Estadísticas", icon: ChartColumn, path: "/reports", group: "performance" },
   { key: "ratings", label: "Calificaciones", icon: Star, path: "/ratings", group: "performance" },
-  { key: "claims", label: "Reclamos", icon: MessageSquareWarning, path: "/claims", group: "performance" },
   { key: "store", label: "Mi comercio", icon: Store, path: "", group: "settings" },
 ];
 

@@ -3,13 +3,15 @@
 import type { PaymentSettings } from "@pedilo/api-client";
 import { formKey, type FormState, initialFormState } from "@pedilo/web-utils";
 import { useActionState, useState } from "react";
+import { Bank, Money } from "reicon-react";
 
 import { FormField, fieldA11y } from "@/components/form-field";
-import { SubmitButton } from "@/components/submit-button";
+import { PaymentIcon, paymentRowClass } from "@/components/payment-method-row";
+import { SaveButton } from "@/components/save-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 
-/** Medios de pago del comercio y datos para transferir (ADR 0011). */
+/** Efectivo, transferencia y los datos para transferir (ADR 0011). */
 export function PaymentSettingsForm({
   action,
   payment,
@@ -20,80 +22,86 @@ export function PaymentSettingsForm({
   const [state, formAction] = useActionState(action, initialFormState);
   const v = state.values;
   const err = state.fieldErrors ?? {};
-  const [transfer, setTransfer] = useState(v ? v.acceptsTransfer === "on" : payment.acceptsTransfer);
+  const [cash, setCash] = useState(payment.acceptsCash);
+  const [transfer, setTransfer] = useState(payment.acceptsTransfer);
   const value = (key: string, fallback: string | null | undefined) => v?.[key] ?? fallback ?? "";
 
   return (
-    <form key={formKey(v)} action={formAction} className="grid max-w-xl gap-4">
+    // React resetea el formulario al terminar la acción y destildaba las casillas ya guardadas.
+    <form key={formKey(v)} action={formAction} onReset={(e) => e.preventDefault()} className="grid gap-3">
       {state.message && (
         <Alert variant="destructive">
           <AlertDescription>{state.message}</AlertDescription>
         </Alert>
       )}
-      {state.saved && !state.message && <p className="text-sm text-emerald-700">Medios de pago guardados.</p>}
 
-      <div className="grid gap-2">
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            name="acceptsCash"
-            defaultChecked={v ? v.acceptsCash === "on" : payment.acceptsCash}
-            className="size-4 accent-primary"
-          />
-          Efectivo
+      <div className="divide-y rounded-lg border">
+        <label className={`${paymentRowClass} cursor-pointer`}>
+          <PaymentIcon>
+            <Money />
+          </PaymentIcon>
+          <span className="flex-1">Efectivo</span>
+          <Switch name="acceptsCash" checked={cash} onChange={setCash} />
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            name="acceptsTransfer"
-            checked={transfer}
-            onChange={(e) => setTransfer(e.target.checked)}
-            className="size-4 accent-primary"
-          />
-          Transferencia bancaria o billetera virtual
-        </label>
-      </div>
 
-      {transfer && (
-        <div className="grid gap-4 rounded-lg border p-4">
-          <p className="text-sm text-muted-foreground">
-            El cliente ve estos datos recién después de hacer el pedido. Vos confirmás en el panel cuando te llegue la
-            plata: Voyya nunca lo marca como cobrado solo.
-          </p>
-          <FormField id="holder" label="Titular de la cuenta" error={err["transfer.holder"]}>
-            <Input
-              {...fieldA11y("holder", err["transfer.holder"])}
-              defaultValue={value("holder", payment.transfer?.holder)}
-              maxLength={120}
-              required
-              placeholder="José Pérez"
-            />
-          </FormField>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField id="alias" label="Alias" error={err["transfer.alias"]} hint="Alias o CBU/CVU: al menos uno.">
-              <Input
-                {...fieldA11y("alias", err["transfer.alias"], true)}
-                defaultValue={value("alias", payment.transfer?.alias)}
-                maxLength={40}
-                placeholder="don.pepe.mp"
-              />
-            </FormField>
-            <FormField id="cbu" label="CBU o CVU" error={err["transfer.cbu"]}>
-              <Input
-                {...fieldA11y("cbu", err["transfer.cbu"])}
-                defaultValue={value("cbu", payment.transfer?.cbu)}
-                inputMode="numeric"
-                maxLength={30}
-                placeholder="22 dígitos"
-              />
-            </FormField>
-          </div>
+        <div>
+          <label className={`${paymentRowClass} cursor-pointer`}>
+            <PaymentIcon>
+              <Bank />
+            </PaymentIcon>
+            <span className="flex-1">Transferencia o billetera virtual</span>
+            <Switch name="acceptsTransfer" checked={transfer} onChange={setTransfer} />
+          </label>
+
+          {transfer && (
+            <div className="grid gap-3 px-4 pt-1 pb-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <FormField id="holder" label="Titular" error={err["transfer.holder"]}>
+                  <Input
+                    {...fieldA11y("holder", err["transfer.holder"])}
+                    defaultValue={value("holder", payment.transfer?.holder)}
+                    maxLength={120}
+                    required
+                    placeholder="José Pérez"
+                  />
+                </FormField>
+              </div>
+              <FormField id="alias" label="Alias" error={err["transfer.alias"]}>
+                <Input
+                  {...fieldA11y("alias", err["transfer.alias"])}
+                  defaultValue={value("alias", payment.transfer?.alias)}
+                  maxLength={40}
+                  placeholder="don.pepe.mp"
+                />
+              </FormField>
+              <FormField id="cbu" label="o CBU / CVU" error={err["transfer.cbu"]}>
+                <Input
+                  {...fieldA11y("cbu", err["transfer.cbu"])}
+                  defaultValue={value("cbu", payment.transfer?.cbu)}
+                  inputMode="numeric"
+                  maxLength={30}
+                  placeholder="22 dígitos"
+                />
+              </FormField>
+            </div>
+          )}
         </div>
-      )}
-
-      <div>
-        <SubmitButton>Guardar medios de pago</SubmitButton>
       </div>
+
+      <SaveButton state={state} />
     </form>
+  );
+}
+
+function Switch({ name, checked, onChange }: { name: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <input
+      type="checkbox"
+      role="switch"
+      name={name}
+      checked={checked}
+      onChange={(e) => onChange(e.target.checked)}
+      className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-muted-foreground/30 transition-colors before:absolute before:top-0.5 before:left-0.5 before:size-4 before:rounded-full before:bg-background before:transition-transform checked:bg-primary checked:before:translate-x-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none motion-reduce:before:transition-none"
+    />
   );
 }

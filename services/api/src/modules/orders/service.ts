@@ -32,7 +32,7 @@ import {
   FREE_DELIVERY_LABEL,
   autoCourierOffer,
 } from "@pedilo/domain";
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, max, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, max, not, notInArray, or, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import type { OrderLimits } from "../../config";
@@ -51,6 +51,8 @@ import { accrueOrderCommission, accrueServiceFee, creditPlatformPromotion, curre
 import { assertOfflineOrderCredit } from "../billing/settlements";
 import {
   cancelDeliveriesForOrder,
+  deliveredCash,
+  recordCashReceived,
   markPickupReady,
   DEFAULT_OFFER_MINUTES,
   type DeliveryDto,
@@ -58,6 +60,7 @@ import {
   getCustomerDeliveryInfo,
   getDeliveriesForOrders,
   lastDeliveryChange,
+  teamVersion,
   orderIdsPickedUpByCourier,
   requestDelivery,
 } from "../deliveries/service";
@@ -1044,6 +1047,36 @@ export async function getOrderClaimSummary(db: DbOrTx, orderId: string) {
   return claimSummary(db, row);
 }
 
+export interface ClaimOrderDetails {
+  customer: { name: string; phone: string };
+  paymentMethod: PaymentMethod;
+  items: Array<{ name: string; quantity: number; totalMinor: number }>;
+}
+
+/** Qué se pidió y a quién llamar, para que el comercio resuelva el reclamo sin buscar el pedido (ADR 0117). */
+export async function claimOrderDetails(db: DbOrTx, orderIds: string[]): Promise<Map<string, ClaimOrderDetails>> {
+  if (orderIds.length === 0) return new Map();
+  const [rows, items] = await Promise.all([
+    db
+      .select({ id: orders.id, name: orders.customerName, phone: orders.customerPhone, paymentMethod: orders.paymentMethod })
+      .from(orders)
+      .where(inArray(orders.id, orderIds)),
+    db.select().from(orderItems).where(inArray(orderItems.orderId, orderIds)).orderBy(asc(orderItems.sortOrder)),
+  ]);
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      {
+        customer: { name: r.name, phone: r.phone },
+        paymentMethod: r.paymentMethod,
+        items: items
+          .filter((i) => i.orderId === r.id)
+          .map((i) => ({ name: i.variantName ? `${i.productName} (${i.variantName})` : i.productName, quantity: i.quantity, totalMinor: i.totalMinor })),
+      },
+    ]),
+  );
+}
+
 /** Total de cada pedido, para listados de reclamos. */
 export async function orderTotals(db: DbOrTx, orderIds: string[]): Promise<Map<string, number>> {
   if (orderIds.length === 0) return new Map();
@@ -1184,12 +1217,17 @@ export async function cancelOrderByCustomer(
   token: string | undefined,
   secret: string,
   reason: string | null,
+  onlyIfUnpaid = false,
 ): Promise<void> {
   assertTrackingToken(secret, orderId, token);
   await db.transaction(async (tx) => {
     const [row] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("update");
     if (!row) throw notFound("Pedido");
-    if (!customerCanCancel(row.status)) {
+    // Para cambiar de medio de pago solo se anula lo que falta pagar; el comercio todavía no lo vio.
+    if (onlyIfUnpaid && row.status !== OrderStatus.PENDING_PAYMENT) {
+      throw conflict("Este pedido ya no está esperando el pago", { reason: "NOT_PAYABLE", status: row.status });
+    }
+    if (!onlyIfUnpaid && !customerCanCancel(row.status)) {
       throw conflict("El comercio ya aceptó el pedido: para cancelarlo, comunicate con el comercio", {
         reason: "NOT_CANCELLABLE",
         status: row.status,
@@ -1238,35 +1276,61 @@ async function merchantOrder(db: DbOrTx, o: OrderDto): Promise<MerchantView<Orde
 // Comercio
 // ---------------------------------------------------------------------------
 
-/** `active`: pedidos en curso (más antiguos primero). `done`: últimos 50 finalizados. */
+/** Entregados o retirados cuya plata el comercio todavía no marcó como recibida (ADR 0118). */
+const unpaidOrders = (merchantId: string) =>
+  and(
+    eq(orders.merchantId, merchantId),
+    inArray(orders.status, [OrderStatus.DELIVERED, OrderStatus.PICKED_UP]),
+    inArray(orders.paymentMethod, [PaymentMethod.CASH, PaymentMethod.TRANSFER]),
+    eq(orders.paymentStatus, PaymentStatus.PENDING),
+  );
+
+/** Pedidos con tarjeta nunca pagados (esperando el pago o vencidos sin pagar): el comercio no los ve. */
+const SEEN_BY_MERCHANT = sql`not (${orders.paymentMethod} = ${PaymentMethod.MERCADO_PAGO} and ${orders.paymentConfirmedAt} is null)`;
+
+const finalOrders = (merchantId: string) =>
+  and(eq(orders.merchantId, merchantId), inArray(orders.status, Object.values(OrderStatus).filter(isOrderFinal)), SEEN_BY_MERCHANT);
+
+/** `active`: pedidos en curso (más antiguos primero). `done`: últimos 50 finalizados. `unpaid`: entregados sin cobrar. */
 export async function listMerchantOrders(
   db: Db,
   merchantId: string,
   userId: string,
-  scope: "active" | "done",
+  scope: "active" | "done" | "unpaid",
 ): Promise<Array<MerchantView<OrderDto> & { dispatch: DeliveryDto | null }>> {
   await getMerchantAccess(db, merchantId, userId);
-  const finals = Object.values(OrderStatus).filter(isOrderFinal);
-  // Pedidos con tarjeta nunca pagados (esperando el pago o vencidos sin pagar): el comercio no los ve.
-  const seen = sql`not (${orders.paymentMethod} = ${PaymentMethod.MERCADO_PAGO} and ${orders.paymentConfirmedAt} is null)`;
   const rows =
     scope === "active"
       ? await db
           .select()
           .from(orders)
-          .where(and(eq(orders.merchantId, merchantId), inArray(orders.status, ACTIVE_ORDER_STATUSES), seen))
+          .where(and(eq(orders.merchantId, merchantId), inArray(orders.status, ACTIVE_ORDER_STATUSES), SEEN_BY_MERCHANT))
           .orderBy(asc(orders.createdAt))
-      : await db
-          .select()
-          .from(orders)
-          .where(and(eq(orders.merchantId, merchantId), inArray(orders.status, finals), seen))
-          .orderBy(desc(orders.updatedAt))
-          .limit(50);
+      : scope === "unpaid"
+        ? await db.select().from(orders).where(unpaidOrders(merchantId)).orderBy(asc(orders.updatedAt)).limit(200)
+        : await db
+            .select()
+            .from(orders)
+            .where(finalOrders(merchantId))
+            .orderBy(desc(orders.updatedAt))
+            .limit(50);
+  return withDispatches(db, rows);
+}
+
+/** Finalizados de verdad, del más nuevo al más viejo y por páginas: lo entregado sin cobrar no está (ADR 0118). */
+export async function listFinishedOrders(db: Db, merchantId: string, userId: string, page: { limit: number; offset: number }) {
+  await getMerchantAccess(db, merchantId, userId);
+  const where = and(finalOrders(merchantId), not(unpaidOrders(merchantId)!));
+  const [rows, [all]] = await Promise.all([
+    db.select().from(orders).where(where).orderBy(desc(orders.updatedAt), desc(orders.id)).limit(page.limit).offset(page.offset),
+    db.select({ n: count() }).from(orders).where(where),
+  ]);
+  return { total: all?.n ?? 0, orders: await withDispatches(db, rows) };
+}
+
+async function withDispatches(db: Db, rows: OrderRow[]) {
   const [list, byOrder] = await Promise.all([loadOrders(db, rows), getDeliveriesForOrders(db, rows.map((r) => r.id))]);
-  return list.map((o) => {
-    const dispatch = byOrder.get(o.id) ?? null;
-    return withMerchantDispatch(o, dispatch);
-  });
+  return list.map((o) => withMerchantDispatch(o, byOrder.get(o.id) ?? null));
 }
 
 /**
@@ -1713,28 +1777,81 @@ export async function confirmMerchantPayment(db: Db, merchantId: string, orderId
     if (!paymentStateMachine.canTransition(row.paymentStatus, PaymentStatus.APPROVED)) {
       throw conflict("Este pago ya no se puede confirmar", { reason: "INVALID_PAYMENT_STATUS", paymentStatus: row.paymentStatus });
     }
-    const confirmedAt = new Date();
-    await tx
-      .update(orders)
-      .set({ paymentStatus: PaymentStatus.APPROVED, paymentConfirmedAt: confirmedAt, paymentConfirmedBy: actor.userId })
-      .where(eq(orders.id, row.id));
-    if (row.status === OrderStatus.PICKED_UP || row.status === OrderStatus.DELIVERED) {
-      await accrueServiceFee(tx, row);
-    }
-    await publishLive(
-      tx,
-      { topic: `merchant:${row.merchantId}`, event: { type: "orders", orderId: row.id } },
-      { topic: `order:${row.id}`, event: { type: "order", orderId: row.id } },
-    );
-    await recordAudit(tx, actor, {
-      action: "order.payment_confirmed",
-      entityType: "order",
-      entityId: row.id,
-      before: { paymentStatus: row.paymentStatus },
-      after: { paymentStatus: PaymentStatus.APPROVED, paymentMethod: row.paymentMethod, confirmedAt: confirmedAt.toISOString() },
-    });
+    // El efectivo que cobró un repartidor entra también en su cuenta: si no, le seguiría debiendo (ADR 0118).
+    const cash = row.paymentMethod === PaymentMethod.CASH ? (await deliveredCash(tx, [row.id])).get(row.id) : undefined;
+    if (cash) await recordCashReceived(tx, { merchantId, courierId: cash.courierId, amountMinor: cash.cashMinor, codes: [row.code] }, actor);
+    await approveManualPayment(tx, row, actor);
   });
   return merchantOrder(db, await loadOrder(db, orderId));
+}
+
+/**
+ * El repartidor volvió con el efectivo de uno o más pedidos (ADR 0118): quedan cobrados y el monto entra
+ * en su cuenta. Puede ser menos de lo que cobró (se quedó con su envío o faltó plata): la diferencia
+ * queda en la cuenta entre los dos.
+ */
+export async function receiveCourierCash(
+  db: Db,
+  merchantId: string,
+  input: { courierId: string; orderIds: string[]; amountMinor: number },
+  actor: Actor,
+): Promise<void> {
+  await getMerchantAccess(db, merchantId, actor.userId);
+  const ids = [...new Set(input.orderIds)];
+  await db.transaction(async (tx) => {
+    const rows = await tx
+      .select()
+      .from(orders)
+      .where(and(eq(orders.merchantId, merchantId), inArray(orders.id, ids)))
+      .orderBy(asc(orders.id))
+      .for("update");
+    const cash = await deliveredCash(tx, rows.map((r) => r.id));
+    if (rows.length !== ids.length || rows.some((r) => cash.get(r.id)?.courierId !== input.courierId)) throw notFound("Efectivo de ese repartidor");
+    if (rows.some((r) => r.paymentMethod !== PaymentMethod.CASH || r.paymentStatus !== PaymentStatus.PENDING)) {
+      throw conflict("Ese efectivo ya está registrado", { reason: "PAYMENT_NOT_PENDING" });
+    }
+    if (input.amountMinor > rows.reduce((sum, r) => sum + cash.get(r.id)!.cashMinor, 0)) {
+      throw badRequest("Es más de lo que cobró por esos pedidos", { field: "amount" });
+    }
+    await recordCashReceived(tx, { merchantId, courierId: input.courierId, amountMinor: input.amountMinor, codes: rows.map((r) => r.code) }, actor);
+    for (const row of rows) await approveManualPayment(tx, row, actor);
+  });
+}
+
+/** La cuenta con el repartidor quedó saldada: los pedidos cuyo efectivo tenía quedan cobrados. */
+export async function confirmSettledCash(tx: Tx, event: { merchantId: string; courierId: string; actor: Actor }): Promise<void> {
+  const rows = await tx
+    .select()
+    .from(orders)
+    .where(and(unpaidOrders(event.merchantId), eq(orders.paymentMethod, PaymentMethod.CASH)))
+    .orderBy(asc(orders.id))
+    .for("update");
+  const cash = await deliveredCash(tx, rows.map((r) => r.id));
+  for (const row of rows) if (cash.get(row.id)?.courierId === event.courierId) await approveManualPayment(tx, row, event.actor);
+}
+
+/** Efectivo o transferencia recibidos: el pedido queda cobrado. Bajo el lock del pedido. */
+async function approveManualPayment(tx: Tx, row: OrderRow, actor: Actor): Promise<void> {
+  const confirmedAt = new Date();
+  await tx
+    .update(orders)
+    .set({ paymentStatus: PaymentStatus.APPROVED, paymentConfirmedAt: confirmedAt, paymentConfirmedBy: actor.userId })
+    .where(eq(orders.id, row.id));
+  if (row.status === OrderStatus.PICKED_UP || row.status === OrderStatus.DELIVERED) {
+    await accrueServiceFee(tx, row);
+  }
+  await publishLive(
+    tx,
+    { topic: `merchant:${row.merchantId}`, event: { type: "orders", orderId: row.id } },
+    { topic: `order:${row.id}`, event: { type: "order", orderId: row.id } },
+  );
+  await recordAudit(tx, actor, {
+    action: "order.payment_confirmed",
+    entityType: "order",
+    entityId: row.id,
+    before: { paymentStatus: row.paymentStatus },
+    after: { paymentStatus: PaymentStatus.APPROVED, paymentMethod: row.paymentMethod, confirmedAt: confirmedAt.toISOString() },
+  });
 }
 
 export async function reportMerchantPaymentDifference(
@@ -1870,7 +1987,7 @@ export interface MerchantOrdersPulse {
 export async function getMerchantOrdersPulse(db: Db, merchantId: string, userId: string): Promise<MerchantOrdersPulse> {
   await getMerchantAccess(db, merchantId, userId);
   // Dos consultas en vez de una: así cada una sale de un índice y no recorre todo el historial del comercio.
-  const [[last], [active], waiting, deliveriesVersion] = await Promise.all([
+  const [[last], [active], waiting, deliveriesVersion, team] = await Promise.all([
     db.select({ update: max(orders.updatedAt) }).from(orders).where(eq(orders.merchantId, merchantId)),
     db
       .select({ n: count() })
@@ -1883,9 +2000,11 @@ export async function getMerchantOrdersPulse(db: Db, merchantId: string, userId:
       .orderBy(asc(orders.createdAt)),
     // Un repartidor que acepta o avanza no cambia el pedido, pero el tablero tiene que enterarse.
     lastDeliveryChange(db, merchantId),
+    // Quién del equipo está disponible (ADR 0116).
+    teamVersion(db, merchantId),
   ]);
   return {
-    version: `${last?.update?.toISOString() ?? "0"}:${active?.n ?? 0}|${deliveriesVersion}`,
+    version: `${last?.update?.toISOString() ?? "0"}:${active?.n ?? 0}|${deliveriesVersion}|${team}`,
     activeCount: active?.n ?? 0,
     waiting: waiting.map((w) => ({
       id: w.id,

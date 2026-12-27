@@ -9,7 +9,7 @@ import {
   type Vehicle,
 } from "@pedilo/domain";
 import { minorToPesosInput } from "@pedilo/web-utils";
-import { Bike, ChevronDown, LoaderCircle } from "lucide-react";
+import { Bicycle as Bike, ChevronDown, Loader as LoaderCircle } from "reicon-react";
 import { useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 
 import {
   cancelDispatch,
+  releaseDispatch,
   reofferDispatch,
   requestDispatch,
   resetDispatchPin,
@@ -29,12 +30,11 @@ type Dispatch = NonNullable<MerchantOrder["dispatch"]>;
 const REQUESTABLE = ["ACCEPTED", "PREPARING", "READY"];
 /** Estados cuyo motivo ya lo dice el resumen («nadie aceptó») o lo escribió el propio comercio. */
 const QUIET_REASON: DeliveryStatus[] = ["OFFERED", "OFFER_EXPIRED", "CANCELLED"];
+/** Sin nadie yendo a buscarlo. Una vez que alguien lo tomó, ya no se lo puede sacar (ADR 0118). */
 const CANCELLABLE: DeliveryStatus[] = [
   "OFFERED",
   "OFFER_EXPIRED",
   "COURIER_CANCELLED",
-  "ASSIGNED",
-  "ARRIVING_PICKUP",
   "DELIVERY_NEEDED",
 ];
 /** Motivo que queda registrado cuando el comercio cancela la búsqueda para llevarlo él. */
@@ -193,6 +193,44 @@ function OwnDeliveryButton({
   );
 }
 
+/**
+ * El repartidor lo tomó y no viene (ADR 0118). Aparece solo, a los 10 minutos de que el pedido está listo.
+ * Pide confirmar: puede estar llegando.
+ */
+export function ReleaseCourier({ merchantId, d }: { merchantId: string; d: Pick<Dispatch, "id" | "releaseAt" | "courier"> }) {
+  const late = useReached(d.releaseAt);
+  const [confirming, setConfirming] = useState(false);
+  const [state, action, pending] = useBoardAction(releaseDispatch.bind(null, merchantId, d.id));
+  if (!late || !d.courier) return null;
+  return (
+    <form action={action} className="grid grid-cols-1 gap-1.5" aria-busy={pending}>
+      <p className="text-amber-900 dark:text-amber-200">
+        {confirming ? `Le avisamos a ${d.courier.name} que ya no venga. ¿Seguís?` : "Hace más de 10 min que lo esperás."}
+      </p>
+      {confirming ? (
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="submit" size="sm" disabled={pending} className="min-h-9 pointer-coarse:min-h-11">
+            {pending && <LoaderCircle className="animate-spin" aria-hidden />}
+            Sí, buscar otro
+          </Button>
+          <Button type="button" size="sm" variant="ghost" disabled={pending} className="min-h-9 pointer-coarse:min-h-11" onClick={() => setConfirming(false)}>
+            Lo espero
+          </Button>
+        </div>
+      ) : (
+        <Button type="button" size="sm" variant="outline" className="min-h-9 pointer-coarse:min-h-11" onClick={() => setConfirming(true)}>
+          Buscar otro
+        </Button>
+      )}
+      {state.message && (
+        <p role="alert" className="text-xs text-destructive">
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
 function DispatchStatus({ merchantId, d, departOrderId }: { merchantId: string; d: Dispatch; departOrderId: string | null }) {
   const status = d.status as DeliveryStatus;
   const searching = status === "OFFERED";
@@ -202,30 +240,37 @@ function DispatchStatus({ merchantId, d, departOrderId }: { merchantId: string; 
   const [confirming, setConfirming] = useState(false);
   const [pinState, pinAction, pinPending] = useBoardAction(resetDispatchPin.bind(null, merchantId, d.id));
 
+  // «Solo los míos» y nadie del equipo la puede tomar: esperar no sirve (ADR 0116).
+  const stuck = searching && d.teamUnavailable;
+  // «Solo los míos»: la prioridad dura toda la oferta, no pasa a los demás.
+  const teamOnly = teamFirst && d.priorityUntil === d.offerExpiresAt;
   // Hay que hacer algo: nadie aceptó, el repartidor canceló o falta uno. Los botones quedan a la vista.
-  const needsYou = status === "OFFER_EXPIRED" || status === "COURIER_CANCELLED" || status === "DELIVERY_NEEDED";
+  const late = useReached(d.releaseAt);
+  const needsYou = stuck || late || status === "OFFER_EXPIRED" || status === "COURIER_CANCELLED" || status === "DELIVERY_NEEDED";
   const canLeave = CANCELLABLE.includes(status);
   const reoffer =
     status === "OFFER_EXPIRED"
       ? { feeMinor: raisedFee(d.courierFeeMinor), label: `Subir a ${formatARS(raisedFee(d.courierFeeMinor))}` }
       : status === "COURIER_CANCELLED"
         ? { feeMinor: d.courierFeeMinor, label: "Buscar otro" }
-        : null;
-  const hasDetails =
-    Boolean(d.courier) || Boolean(d.pin && status !== "DELIVERED") || (Boolean(d.statusReason) && !QUIET_REASON.includes(status)) || (canLeave && !needsYou);
-  const expanded = (open && hasDetails) || d.pinLocked;
+        : stuck
+          ? { feeMinor: d.courierFeeMinor, label: "Ofrecer a todos" }
+          : null;
+  // Con alguien en camino no hay nada que decidir: quién es, cómo ubicarlo y el PIN, sin desplegar.
+  const hasDetails = !d.courier && (Boolean(d.pin) || (Boolean(d.statusReason) && !QUIET_REASON.includes(status)) || (canLeave && !needsYou));
+  const expanded = Boolean(d.courier) || (open && hasDetails) || d.pinLocked;
   const detailsId = `dispatch-${d.id}`;
 
   const summary = (
     <span className="min-w-0 flex-1">
-      <span className="font-medium">{status === "OFFER_EXPIRED" ? "Nadie aceptó" : DELIVERY_STATUS_LABELS[status]}</span>
+      <span className="font-medium">{stuck ? "Nadie de tu equipo puede tomarlo" : DELIVERY_STATUS_LABELS[status]}</span>
       {d.courier && <span className="text-muted-foreground"> · {d.courier.name}</span>}
       <span className="text-muted-foreground">
         {status === "OFFER_EXPIRED" ? " por " : " · le pagás "}
         {formatARS(d.courierFeeMinor)}
       </span>
-      {teamFirst ? (
-        <span className="text-muted-foreground"> · primero a tu equipo</span>
+      {stuck ? null : teamFirst ? (
+        <span className="text-muted-foreground"> · {teamOnly ? "solo a tu equipo" : "primero a tu equipo"}</span>
       ) : (
         searching && minutes !== null && <span className="text-muted-foreground"> · vence en {minutes} min</span>
       )}
@@ -233,7 +278,7 @@ function DispatchStatus({ merchantId, d, departOrderId }: { merchantId: string; 
   );
   const icon = (
     <span className="flex h-5 items-center">
-      {searching ? <SearchingDot still /> : <Bike className="size-4 shrink-0" aria-hidden />}
+      {searching && !stuck ? <SearchingDot still /> : <Bike className="size-4 shrink-0" aria-hidden />}
     </span>
   );
 
@@ -304,6 +349,7 @@ function DispatchStatus({ merchantId, d, departOrderId }: { merchantId: string; 
               )}
             </p>
           )}
+          <ReleaseCourier merchantId={merchantId} d={d} />
           {d.pin && status !== "DELIVERED" && (
             <p title="Lo tiene el cliente y se lo da al repartidor al recibir">
               <span className="text-muted-foreground">PIN de entrega </span>
@@ -349,6 +395,12 @@ const tickServerSnapshot = () => null;
 function useUntil(until: string | null | undefined): boolean {
   const now = useSyncExternalStore(subscribeTick, tickSnapshot, tickServerSnapshot);
   return Boolean(until) && now !== null && new Date(until!).getTime() > now;
+}
+
+/** true desde la hora indicada. */
+function useReached(at: string | null | undefined): boolean {
+  const now = useSyncExternalStore(subscribeTick, tickSnapshot, tickServerSnapshot);
+  return Boolean(at) && now !== null && new Date(at!).getTime() <= now;
 }
 
 export function SearchingDot({ still = false }: { still?: boolean }) {

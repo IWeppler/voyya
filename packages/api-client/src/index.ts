@@ -134,7 +134,10 @@ export type AdminCourier = JsonOf<paths["/v1/admin/couriers"]["get"]["responses"
 export type MerchantSubscription = JsonOf<paths["/v1/admin/merchants/{merchantId}/subscription"]["get"]["responses"][200]>;
 export type MerchantDebt = JsonOf<paths["/v1/merchants/{merchantId}/debt"]["get"]["responses"][200]>;
 export type Settlement = MerchantBilling["settlements"][number];
-export type Claim = JsonOf<paths["/v1/merchants/{merchantId}/claims/{claimId}"]["get"]["responses"][200]>;
+/** Lo que ve el comercio: el reclamo con el pedido (ADR 0117). */
+export type MerchantClaim = JsonOf<paths["/v1/merchants/{merchantId}/claims/{claimId}"]["get"]["responses"][200]>;
+export type Claim = Omit<MerchantClaim, "order">;
+export type MerchantRatings = JsonOf<paths["/v1/merchants/{merchantId}/ratings"]["get"]["responses"][200]>;
 export type SettlementStatus = Settlement["status"];
 export type SettlementDetail = JsonOf<paths["/v1/admin/settlements/{settlementId}"]["get"]["responses"][200]>;
 

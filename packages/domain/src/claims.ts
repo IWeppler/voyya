@@ -88,5 +88,20 @@ export const CLAIM_WINDOW_HOURS = 48;
 /** Plazo del comercio para proponer una solución; vencido, se escala a Voyya. */
 export const MERCHANT_CLAIM_SLA_HOURS = 24;
 
+/** Cuánto antes de que venza el plazo se le recuerda al comercio (ADR 0117). */
+export const CLAIM_REMINDER_HOURS = 3;
+
+/** Lo que el comercio tiene que hacer en un reclamo; null = espera al cliente o a Voyya, o ya terminó (ADR 0117). */
+export type ClaimTodo = "RESPOND" | "PROPOSE_AGAIN" | "REFUND" | "REPLY";
+
+export function claimTodo(status: ClaimStatus, lastEvent: { actor: string; kind: string } | null | undefined): ClaimTodo | null {
+  if (status === ClaimStatus.OPEN) return "RESPOND";
+  if (status === ClaimStatus.DISPUTED) return "PROPOSE_AGAIN";
+  if (status === ClaimStatus.AGREED_REFUND) return "REFUND";
+  // Le escribieron y todavía no contestó.
+  const asked = lastEvent?.kind === "MESSAGE" && (lastEvent.actor === "CUSTOMER" || lastEvent.actor === "ADMIN");
+  return isClaimOpen(status) && asked ? "REPLY" : null;
+}
+
 /** Estados en los que el reclamo todavía espera a alguien. */
 export const isClaimOpen = (s: ClaimStatus) => s !== ClaimStatus.RESOLVED && s !== ClaimStatus.CLOSED;

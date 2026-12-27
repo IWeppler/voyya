@@ -263,12 +263,16 @@ describe("avisos de reclamos (ADR 0020)", () => {
     await merchantPost(claimId, "propose", { type: "REFUND_PARTIAL", amountMinor: 150_000 });
 
     const rows = (await outboxFor(o.orderId)).filter((r) => r.kind.startsWith("CLAIM_"));
-    expect(rows.map((r) => [r.kind, r.audience])).toEqual([
+    expect(rows.map((r) => [r.kind, r.audience]).sort()).toEqual([
+      ["CLAIM_DUE", "MERCHANT"],
       ["CLAIM_OPENED", "MERCHANT"],
       ["CLAIM_UPDATE", "CUSTOMER"],
     ]);
-    expect(rows[0]!.payload).toMatchObject({ url: `/m/${merchantId}/claims/${claimId}`, title: expect.stringMatching(/^Reclamo nuevo/) });
-    expect(rows[1]!.payload).toMatchObject({ url: `/order/${o.orderId}`, body: expect.stringContaining("devolución parcial de $ 1.500") });
+    const byKind = (kind: string) => rows.find((r) => r.kind === kind)!;
+    // Ya propuso: el recordatorio del plazo no sale (ADR 0117).
+    expect(byKind("CLAIM_DUE").status).toBe("SKIPPED");
+    expect(byKind("CLAIM_OPENED").payload).toMatchObject({ url: `/m/${merchantId}/claims/${claimId}`, title: expect.stringMatching(/^Reclamo nuevo/) });
+    expect(byKind("CLAIM_UPDATE").payload).toMatchObject({ url: `/order/${o.orderId}`, body: expect.stringContaining("devolución parcial de $ 1.500") });
     // Al cliente también por email (ADR 0032), con el mismo texto.
     const emails = (await ctx.db.select().from(emailOutbox).where(eq(emailOutbox.orderId, o.orderId))).filter((e) => e.kind === "CLAIM_UPDATE");
     expect(emails).toHaveLength(1);
@@ -322,5 +326,58 @@ describe("métricas de reclamos (ADR 0020)", () => {
     const all = (await req("GET", "/v1/admin/claims/metrics", { token: admin })).json();
     expect(all.find((x: { merchant: { id: string } }) => x.merchant.id === merchantId).claims).toBe(m.claims);
     expect((await req("GET", "/v1/admin/claims/metrics", { token: owner })).statusCode).toBe(403);
+  });
+});
+
+describe("reclamos en el panel (ADR 0117)", () => {
+  type Pending = { id: string; todo: string; dueAt: string | null; eventAt: string };
+  const pulse = async () => (await req("GET", `/v1/merchants/${merchantId}/orders/pulse`, { token: owner })).json() as { version: string; claims: Pending[] };
+
+  it("el pulso trae lo que espera al comercio y cambia con cada novedad", async () => {
+    const o = await completedOrder();
+    const before = await pulse();
+    const claimId = (await customer(o.orderId, o.token).open({ reason: "MISSING_ITEM", description: "Faltó la gaseosa grande" })).json().id;
+    const mine = (p: { claims: Pending[] }) => p.claims.find((c) => c.id === claimId);
+
+    const opened = await pulse();
+    expect(opened.version).not.toBe(before.version);
+    expect(mine(opened)).toMatchObject({ todo: "RESPOND", dueAt: expect.any(String) });
+
+    await merchantPost(claimId, "propose", { type: "RESEND" });
+    expect(mine(await pulse())).toBeUndefined();
+
+    // Con la propuesta hecha, un mensaje sin contestar vuelve a esperar al comercio.
+    const say = (body: string) => req("POST", `/v1/public/orders/${o.orderId}/claim/messages`, { headers: { "x-order-token": o.token }, payload: { body } });
+    await say("¿A qué hora llega?");
+    expect(mine(await pulse())).toMatchObject({ todo: "REPLY", dueAt: null });
+    await merchantPost(claimId, "messages", { body: "En 20 minutos" });
+    expect(mine(await pulse())).toBeUndefined();
+
+    await customer(o.orderId, o.token).respond(false);
+    expect(mine(await pulse())).toMatchObject({ todo: "PROPOSE_AGAIN" });
+    await merchantPost(claimId, "propose", { type: "REFUND_FULL" });
+    await customer(o.orderId, o.token).respond(true);
+    expect(mine(await pulse())).toMatchObject({ todo: "REFUND" });
+    await merchantPost(claimId, "refunded", {});
+    expect(mine(await pulse())).toBeUndefined();
+  });
+
+  it("recuerda 3 h antes de que venza y el comercio ve el pedido; el cliente no recibe esos datos", async () => {
+    const o = await completedOrder();
+    const opened = (await customer(o.orderId, o.token).open({ reason: "QUALITY", description: "Vino todo aplastado" })).json();
+    expect(opened).not.toHaveProperty("order");
+    const [due] = await ctx.db
+      .select()
+      .from(notificationOutbox)
+      .where(and(eq(notificationOutbox.orderId, o.orderId), eq(notificationOutbox.kind, "CLAIM_DUE")));
+    expect(due!.status).toBe("PENDING");
+    expect(new Date(opened.merchantDueAt).getTime() - due!.nextAttemptAt.getTime()).toBe(3 * 60 * 60 * 1000);
+
+    const list = (await req("GET", `/v1/merchants/${merchantId}/claims?scope=open`, { token: owner })).json() as Array<{ id: string; order: unknown }>;
+    expect(list.find((c) => c.id === opened.id)!.order).toMatchObject({
+      customer: { name: expect.any(String), phone: expect.any(String) },
+      paymentMethod: "CASH",
+      items: [{ name: "Canasta", quantity: 1, totalMinor: 1_000_000 }],
+    });
   });
 });

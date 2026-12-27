@@ -1,16 +1,20 @@
 import type { MerchantOrder as Order } from "@pedilo/api-client";
 import {
+  type CourierCash,
   formatARS,
+  groupCourierCash,
   isOrderFinal,
   merchantOrderActions,
   ORDER_STATUS_LABELS,
 } from "@pedilo/domain";
 import { formatDateTime, formatSlot } from "@pedilo/web-utils";
-import { Bike, MapPin, ShoppingBag } from "lucide-react";
+import { Bicycle as Bike, Pin as MapPin, ShoppingBag } from "reicon-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
+import { pageParam, Pagination } from "@/components/pagination";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Card, CardContent } from "@/components/ui/card";
 import { getMyMerchant, merchantCall } from "@/lib/api";
@@ -27,6 +31,7 @@ import { Elapsed } from "./elapsed";
 import { OrderActions } from "./order-actions";
 import { PaymentConfirm, PaymentDifference } from "./payment-confirm";
 import { PrintButton } from "./print";
+import { ReceiveCash } from "./receive-cash";
 
 type Props = PageProps<"/m/[merchantId]/orders">;
 
@@ -48,11 +53,13 @@ const scheduleDue = (o: Order) => waitingSchedule(o) && minutesUntil(o.scheduled
 
 const searchingCourier = (o: Order) =>
   o.dispatch?.status === "OFFERED" || o.dispatch?.status === "OFFER_EXPIRED";
-/** Efectivo o transferencia que el comercio todavía no marcó como cobrado, en un pedido que se completó. */
-const awaitingMoney = (o: Order) =>
-  o.paymentStatus === "PENDING" &&
-  o.paymentMethod !== "MERCADO_PAGO" &&
-  ["DELIVERED", "PICKED_UP"].includes(o.status);
+/** El efectivo lo cobró un repartidor de Voyya y te lo tiene que traer. */
+const courierHasCash = (o: Order) => o.paymentMethod === "CASH" && o.dispatch?.status === "DELIVERED" && Boolean(o.dispatch.courier) && o.dispatch.cashToCollectMinor > 0;
+
+/** Filas completas con tres y con dos columnas. */
+const PAGE_SIZE = 12;
+/** Cuántos «Por cobrar» se fijan arriba de los finalizados; el resto, con el filtro. */
+const PINNED_UNPAID = 6;
 
 async function Orders({
   params,
@@ -60,16 +67,33 @@ async function Orders({
 }: Pick<Props, "params" | "searchParams">) {
   const [{ merchantId }, query] = await Promise.all([params, searchParams]);
   const scope = query.scope === "done" ? "done" : "active";
-  const [orders, merchant] = await Promise.all([
-    merchantCall(
-      (api) =>
-        api.GET("/v1/merchants/{merchantId}/orders", {
-          params: { path: { merchantId }, query: { scope } },
-        }),
-      { notFoundOn404: true },
-    ),
+  const page = pageParam(query.page);
+  // Finalizados, solo lo que falta cobrar.
+  const onlyUnpaid = scope === "done" && query.filter === "unpaid";
+  const unpaidHref = `/m/${merchantId}/orders?scope=done&filter=unpaid`;
+  const doneHref = (to: number) => `/m/${merchantId}/orders?scope=done${to > 1 ? `&page=${to}` : ""}`;
+  const list = (of: "active" | "unpaid") =>
+    merchantCall((api) => api.GET("/v1/merchants/{merchantId}/orders", { params: { path: { merchantId }, query: { scope: of } } }), {
+      notFoundOn404: true,
+    });
+  // Lo entregado sin cobrar va aparte (ADR 0118): fijado arriba de los finalizados hasta que recibís la plata.
+  const [{ orders, total }, unpaid, merchant] = await Promise.all([
+    onlyUnpaid
+      ? { orders: [], total: 0 }
+      : scope === "done"
+        ? merchantCall(
+            (api) =>
+              api.GET("/v1/merchants/{merchantId}/orders/finished", {
+                params: { path: { merchantId }, query: { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE } },
+              }),
+            { notFoundOn404: true },
+          )
+        : list("active").then((active) => ({ orders: active, total: active.length })),
+    list("unpaid"),
     getMyMerchant(merchantId),
   ]);
+  // Un link a una página que ya no existe lleva a la última.
+  if (scope === "done" && orders.length === 0 && total > 0) redirect(doneHref(Math.ceil(total / PAGE_SIZE)));
   const prep = merchant.prepMinutes;
   const oldestFirst = [...orders].sort((a, b) =>
     a.createdAt.localeCompare(b.createdAt),
@@ -79,7 +103,8 @@ async function Orders({
     .filter(waitingSchedule)
     .sort((a, b) => a.scheduledFor!.localeCompare(b.scheduledFor!));
   const due = scheduled.filter(scheduleDue).length;
-  const unpaid = orders.filter(awaitingMoney).length;
+  const money = scope === "done" && (onlyUnpaid || page === 1) ? moneyCards(unpaid, merchantId) : [];
+  const pinned = onlyUnpaid ? money : money.slice(0, PINNED_UNPAID);
 
   return (
     <OrderMovesProvider>
@@ -104,13 +129,22 @@ async function Orders({
               href={`/m/${merchantId}/orders?scope=${value}`}
               aria-current={scope === value ? "page" : undefined}
               className={cn(
-                "rounded-md px-3 py-1 text-sm font-medium pointer-coarse:py-2.5",
+                "inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm font-medium pointer-coarse:py-2.5",
                 scope === value
                   ? "bg-background shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               {label}
+              {value === "done" && unpaid.length > 0 && (
+                <span
+                  className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-amber-950 tabular-nums"
+                  title={`${unpaid.length} por cobrar`}
+                >
+                  {unpaid.length}
+                  <span className="sr-only"> por cobrar</span>
+                </span>
+              )}
             </Link>
           ))}
         </nav>
@@ -127,20 +161,37 @@ async function Orders({
             {due === 1 ? "1 programado para empezar ya" : `${due} programados para empezar ya`}
           </span>
         )}
-        {unpaid > 0 && (
-          <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-            {unpaid === 1
-              ? "1 entregado sin cobrar"
-              : `${unpaid} entregados sin cobrar`}
-          </span>
+        {scope === "done" && (
+          <nav className="flex gap-1.5" aria-label="Filtrar finalizados">
+            {(
+              [
+                [false, "Todos", doneHref(1)],
+                [true, "Por cobrar", unpaidHref],
+              ] as const
+            ).map(([value, label, href]) => (
+              <Link
+                key={label}
+                href={href}
+                aria-current={onlyUnpaid === value ? "true" : undefined}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-sm font-medium pointer-coarse:py-2.5",
+                  onlyUnpaid === value ? "border-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
         )}
       </div>
 
-      {orders.length === 0 && (
+      {orders.length === 0 && pinned.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {scope === "active"
             ? "No hay pedidos en curso. Los nuevos aparecen acá y suenan."
-            : "Todavía no hay pedidos finalizados."}
+            : onlyUnpaid
+              ? "No te falta cobrar nada."
+              : "Todavía no hay pedidos finalizados."}
         </p>
       )}
 
@@ -164,13 +215,25 @@ async function Orders({
           />
         )
       ) : (
-        <div className="@container">
-          <div className="grid gap-3 @3xl:grid-cols-2 @[56rem]:grid-cols-3">
-            {/* Finalizados: primero los que falta cobrar, después del más nuevo al más viejo. */}
-            {[
-              ...orders.filter(awaitingMoney),
-              ...orders.filter((o) => !awaitingMoney(o)),
-            ].map((o) => (
+        <div className="@container grid grid-cols-1 gap-4">
+          {pinned.length > 0 && (
+            <section aria-label="Por cobrar" className="grid grid-cols-1 gap-2.5">
+              <h2 className="flex items-center gap-2 text-sm font-semibold">
+                Por cobrar
+                <span className="font-normal text-muted-foreground tabular-nums">{formatARS(unpaid.reduce((sum, o) => sum + o.totalMinor, 0))}</span>
+              </h2>
+              <div className="grid grid-cols-1 items-start gap-3 @3xl:grid-cols-2 @[56rem]:grid-cols-3">{pinned}</div>
+              {pinned.length < money.length && (
+                <Link href={unpaidHref} className="w-fit text-sm font-medium underline underline-offset-4 pointer-coarse:py-2">
+                  Ver los {money.length}
+                </Link>
+              )}
+            </section>
+          )}
+          {pinned.length > 0 && orders.length > 0 && <h2 className="mt-2 text-sm font-semibold">Terminados</h2>}
+          <div className="grid grid-cols-1 gap-3 @3xl:grid-cols-2 @[56rem]:grid-cols-3">
+            {/* Del más nuevo al más viejo. */}
+            {orders.map((o) => (
               <OrderCard
                 key={o.id}
                 order={o}
@@ -180,9 +243,64 @@ async function Orders({
               />
             ))}
           </div>
+          <Pagination page={page} pageSize={PAGE_SIZE} total={total} label="Páginas de pedidos finalizados" href={doneHref} scroll />
         </div>
       )}
     </OrderMovesProvider>
+  );
+}
+
+/** «Por cobrar» (ADR 0118): los pedidos de un mismo repartidor quedan juntos, porque trae todo de una vez. */
+function moneyCards(unpaid: Order[], merchantId: string) {
+  const byId = new Map(unpaid.map((o) => [o.id, o]));
+  const groups = groupCourierCash(
+    unpaid.filter(courierHasCash).map((o) => ({
+      id: o.id,
+      code: o.code,
+      courier: o.dispatch!.courier!,
+      cashMinor: o.dispatch!.cashToCollectMinor,
+      feeMinor: o.dispatch!.courierFeeMinor + o.dispatch!.tipMinor,
+      deliveredAt: o.dispatch!.deliveredAt ?? o.updatedAt,
+    })),
+  );
+  return [
+    ...groups.flatMap((group) => group.orders.map((o) => <MoneyCard key={o.id} order={byId.get(o.id)!} merchantId={merchantId} group={group} />)),
+    ...unpaid.filter((o) => !courierHasCash(o)).map((o) => <MoneyCard key={o.id} order={o} merchantId={merchantId} />),
+  ];
+}
+
+/** Ya se entregó: quién tiene la plata, hace cuánto y recibirla. Qué llevaba está en el detalle. */
+function MoneyCard({ order: o, merchantId, group }: { order: Order; merchantId: string; group?: CourierCash }) {
+  const pickup = o.fulfillmentType === "PICKUP";
+  const where = group
+    ? `Lo tiene ${group.courier.name}`
+    : o.paymentMethod === "TRANSFER"
+      ? "Transferencia a confirmar"
+      : pickup
+        ? "Efectivo del mostrador"
+        : "Efectivo: lo llevaste vos";
+  return (
+    <Card className="gap-0 border-l-4 border-l-amber-500 py-0">
+      <CardContent className="grid grid-cols-1 gap-3 p-3 text-sm break-words">
+        <div className="grid gap-1">
+          <div className="flex items-start justify-between gap-3">
+            <span className="font-mono text-base font-semibold">{o.code}</span>
+            <span className="shrink-0 text-base font-semibold tabular-nums">{formatARS(o.totalMinor)}</span>
+          </div>
+          <p className="font-medium">{where}</p>
+          <p className="text-muted-foreground tabular-nums">
+            {o.customer.name} · <Elapsed since={reachedAt(o, o.status) ?? o.updatedAt} prefix={pickup ? "Retiró" : "Entregado"} />
+          </p>
+        </div>
+        {group ? (
+          <ReceiveCash merchantId={merchantId} group={group} />
+        ) : (
+          <PaymentConfirm merchantId={merchantId} orderId={o.id} method={o.paymentMethod as "CASH" | "TRANSFER"} totalMinor={o.totalMinor} />
+        )}
+        {o.chatUnread > 0 && <OrderChatButton merchantId={merchantId} orderId={o.id} unread={o.chatUnread} />}
+        <PaymentDetails o={o} />
+      </CardContent>
+    </Card>
   );
 }
 
@@ -302,6 +420,7 @@ function OrderCard({
     o.paymentMethod === "CASH" &&
     o.cashPaysWithMinor !== null &&
     o.cashPaysWithMinor > o.totalMinor;
+  // Entregado, se cobra desde «Por cobrar» (MoneyCard).
   const canConfirmPayment =
     o.paymentStatus === "PENDING" &&
     (o.paymentMethod === "TRANSFER" || (o.paymentMethod === "CASH" && cashInHand(o)));
@@ -518,7 +637,6 @@ function OrderCard({
                     orderId={o.id}
                     method={o.paymentMethod as "CASH" | "TRANSFER"}
                     totalMinor={o.totalMinor}
-                    viaCourier={Boolean(o.dispatch?.courier)}
                   />
                 )}
               </>
@@ -534,10 +652,10 @@ function OrderCard({
 
 /**
  * Cuándo el efectivo ya puede estar en la mano del comercio: al retirar el cliente, en el envío
- * propio cuando sale o se entrega, y con un repartidor de Voyya recién cuando volvió de entregar.
+ * propio cuando sale o se entrega. Con un repartidor de Voyya se recibe desde «Por cobrar».
  */
 function cashInHand(o: Order): boolean {
-  if (o.dispatch?.courier) return o.status === "DELIVERED";
+  if (o.dispatch?.courier) return false;
   return ["READY_FOR_PICKUP", "PICKED_UP", "PICKED_UP_BY_COURIER", "DELIVERED"].includes(o.status);
 }
 
@@ -656,7 +774,7 @@ function PaymentDetails({ o }: { o: Order }) {
             completar el pedido
           </p>
         )}
-        {o.paymentMethod !== "MERCADO_PAGO" && o.paymentStatus === "PENDING" && (
+        {o.paymentMethod !== "MERCADO_PAGO" && o.paymentStatus === "PENDING" && !courierHasCash(o) && (
           <PaymentDifference merchantId={o.merchant.id} orderId={o.id} />
         )}
       </div>

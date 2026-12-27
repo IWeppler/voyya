@@ -19,7 +19,7 @@ Una auditoría del panel del comercio, usado con un pico de pedidos simulado, en
 - **Región:** `apps/merchant-web/vercel.json` fija `gru1`.
 - **Cambios al instante:** la acción principal de un pedido mueve la tarjeta enseguida (`OrderMovesProvider`, `useOptimistic`); lo mismo pausar un producto o cambiarle el precio. Si falla, vuelve a su lugar con el motivo. Rechazar y cancelar no se adelantan. El estado final sale de `orderStatusAfterAction` (domain).
 - **Un solo refresco:** las acciones del tablero devuelven la versión del pulso, leída antes de dibujar. `createRefreshGate` ignora el aviso de ese cambio y recarga solo si cambió otra cosa.
-- **Conexión:** dos consultas fallidas, o el navegador sin red, muestran «Sin conexión» en todas las páginas. Con la sesión vencida se ofrece volver a ingresar, y se sigue probando.
+- **Conexión:** dos consultas fallidas, o el navegador sin red, muestran «Sin conexión» en todas las páginas (desde diciembre de 2026, como un ícono rojo en el navbar que explica el corte al tocarlo, en lugar del banner). Con la sesión vencida se ofrece volver a ingresar, y se sigue probando.
 - **Nada se repite solo, salvo leer:** una acción cortada muestra un mensaje que pide fijarse si quedó. Las lecturas del panel a la API se reintentan una vez.
 - **Error de una sección:** quedan el menú y los avisos, y se reintenta cada 10 s.
 - **Alarma:** Pedidos ofrece activarla hasta que el comercio elija, y avisa si el navegador todavía no la deja sonar.

@@ -1,4 +1,4 @@
-import { ClaimReason, ClaimResolutionType, ClaimStatus } from "@pedilo/domain";
+import { ClaimReason, ClaimResolutionType, ClaimStatus, PaymentMethod } from "@pedilo/domain";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
@@ -58,6 +58,15 @@ const claimSchema = z.object({
   ),
   createdAt: z.string(),
   updatedAt: z.string(),
+});
+
+/** Lo que ve el comercio: además, el pedido, para resolverlo sin ir a buscarlo (ADR 0117). */
+const merchantClaimSchema = claimSchema.extend({
+  order: z.object({
+    customer: z.object({ name: z.string(), phone: z.string() }),
+    paymentMethod: z.enum(Object.values(PaymentMethod) as [PaymentMethod, ...PaymentMethod[]]),
+    items: z.array(z.object({ name: z.string(), quantity: z.number().int(), totalMinor: z.number().int() })),
+  }),
 });
 
 const metricsSchema = z.object({
@@ -196,7 +205,7 @@ export const claimRoutes: FastifyPluginAsyncZod<{ db: Db; orderTokenSecret: stri
         security,
         params: z.object({ merchantId: z.uuid() }),
         querystring: z.object({ scope: z.enum(["open", "all"]).default("open") }),
-        response: { 200: z.array(claimSchema), ...errorResponses },
+        response: { 200: z.array(merchantClaimSchema), ...errorResponses },
       },
     },
     (request) => listMerchantClaims(db, request.params.merchantId, authOf(request).userId, request.query.scope),
@@ -222,7 +231,7 @@ export const claimRoutes: FastifyPluginAsyncZod<{ db: Db; orderTokenSecret: stri
     "/merchants/:merchantId/claims/:claimId",
     {
       onRequest: requireAuth,
-      schema: { tags: ["claims"], summary: "Detalle de un reclamo", security, params: merchantClaimParams, response: { 200: claimSchema, ...errorResponses } },
+      schema: { tags: ["claims"], summary: "Detalle de un reclamo", security, params: merchantClaimParams, response: { 200: merchantClaimSchema, ...errorResponses } },
     },
     (request) => getMerchantClaim(db, request.params.merchantId, request.params.claimId, authOf(request).userId),
   );
@@ -242,7 +251,7 @@ export const claimRoutes: FastifyPluginAsyncZod<{ db: Db; orderTokenSecret: stri
           amountMinor: z.number().int().min(1).max(100_000_000).nullable().optional(),
           note: z.string().trim().max(500).nullable().optional(),
         }),
-        response: { 200: claimSchema, ...errorResponses },
+        response: { 200: merchantClaimSchema, ...errorResponses },
       },
     },
     (request) => proposeResolution(db, request.params.merchantId, request.params.claimId, request.body, actorOf(request)),
@@ -259,7 +268,7 @@ export const claimRoutes: FastifyPluginAsyncZod<{ db: Db; orderTokenSecret: stri
         security,
         params: merchantClaimParams,
         body: z.object({ note: z.string().trim().max(300).nullable().optional() }).nullish(),
-        response: { 200: claimSchema, ...errorResponses },
+        response: { 200: merchantClaimSchema, ...errorResponses },
       },
     },
     (request) => markRefunded(db, request.params.merchantId, request.params.claimId, request.body?.note ?? null, actorOf(request)),
@@ -269,7 +278,7 @@ export const claimRoutes: FastifyPluginAsyncZod<{ db: Db; orderTokenSecret: stri
     "/merchants/:merchantId/claims/:claimId/messages",
     {
       onRequest: requireAuth,
-      schema: { tags: ["claims"], summary: "Mensaje del comercio", security, params: merchantClaimParams, body: message, response: { 200: claimSchema, ...errorResponses } },
+      schema: { tags: ["claims"], summary: "Mensaje del comercio", security, params: merchantClaimParams, body: message, response: { 200: merchantClaimSchema, ...errorResponses } },
     },
     (request) => merchantMessage(db, request.params.merchantId, request.params.claimId, request.body.body, authOf(request).userId),
   );

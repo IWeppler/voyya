@@ -56,6 +56,8 @@ export const NotificationKind = {
   /** Reclamos (ADR 0020): nuevo reclamo para el comercio; novedades para comercio o cliente. */
   CLAIM_OPENED: "CLAIM_OPENED",
   CLAIM_UPDATE: "CLAIM_UPDATE",
+  /** Al comercio: está por vencer el plazo para proponer una solución (ADR 0117). */
+  CLAIM_DUE: "CLAIM_DUE",
   /** Oferta de reparto nueva (o con mejor pago) para un repartidor. */
   DELIVERY_OFFERED: "DELIVERY_OFFERED",
   /** Control de fugas (ADR 0038): al cliente, un rato después de que el comercio canceló. */

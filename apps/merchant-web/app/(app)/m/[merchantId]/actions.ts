@@ -53,8 +53,9 @@ export async function updateProfile(merchantId: string, _prev: FormState, formDa
   } catch (err) {
     return errorToFormState(err, values);
   }
-  revalidatePath(home(merchantId));
-  redirect(home(merchantId));
+  // «layout»: el nombre también está en el menú lateral.
+  revalidatePath(home(merchantId), "layout");
+  return { saved: true };
 }
 
 async function renameLocations(merchantId: string, name: string) {
@@ -429,7 +430,7 @@ export async function setDeliveryCouriers(merchantId: string, _prev: FormState, 
   }
   revalidatePath(home(merchantId));
   revalidatePath(`${home(merchantId)}/couriers`);
-  return { saved: true, message: "Guardado" };
+  return { saved: true };
 }
 
 // --- Pago de la cuota y los cargos (ADR 0068) ---

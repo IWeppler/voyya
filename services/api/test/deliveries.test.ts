@@ -318,8 +318,7 @@ describe("vencimiento, cancelaciones y reasignación", () => {
   it("el comercio no recibe incidencias por lo que hace él mismo", async () => {
     const { orderId, deliveryId } = await offeredOrder();
     await accept(c1, deliveryId);
-    const cancel = await req("POST", `/v1/merchants/${merchantId}/deliveries/${deliveryId}/cancel`, { token: owner, payload: { reason: "Lo llevo yo" } });
-    expect(cancel.json().status).toBe("CANCELLED");
+    expect((await transition(orderId, "CANCELLED", "Sin stock")).statusCode).toBe(200);
     const incident = (await ctx.db.select().from(notificationOutbox))
       .filter((n) => n.kind === "DELIVERY_INCIDENT" && n.orderId === orderId);
     expect(incident).toHaveLength(0);
@@ -338,6 +337,49 @@ describe("vencimiento, cancelaciones y reasignación", () => {
     await courierStatus(c1, b.deliveryId, "PICKED_UP");
     const cancel = await req("POST", `/v1/merchants/${merchantId}/deliveries/${b.deliveryId}/cancel`, { token: owner, payload: { reason: "Me arrepentí" } });
     expect(cancel.json().error.details.reason).toBe("ALREADY_PICKED_UP");
+  });
+
+  it("con alguien yendo a buscarlo, el comercio ya no se lo puede sacar (ADR 0118)", async () => {
+    const { orderId, deliveryId } = await offeredOrder();
+    await accept(c1, deliveryId);
+    const cancel = () => req("POST", `/v1/merchants/${merchantId}/deliveries/${deliveryId}/cancel`, { token: owner, payload: { reason: "Lo llevo yo" } });
+    expect((await cancel()).json().error.details.reason).toBe("COURIER_ASSIGNED");
+    await courierStatus(c1, deliveryId, "ARRIVING_PICKUP");
+    expect((await cancel()).json().error.details.reason).toBe("COURIER_ASSIGNED");
+    // Si lo suelta, el comercio vuelve a decidir.
+    await courierStatus(c1, deliveryId, "COURIER_CANCELLED", undefined, "Se me rompió la moto");
+    expect((await cancel()).json().status).toBe("CANCELLED");
+    expect((await orderStatus(orderId)).status).toBe("PREPARING");
+  });
+
+  it("si no viene a buscarlo, a los 10 minutos el comercio busca otro (ADR 0118)", async () => {
+    const { orderId, deliveryId } = await offeredOrder();
+    const release = () => req("POST", `/v1/merchants/${merchantId}/deliveries/${deliveryId}/release`, { token: owner });
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+    const releaseAt = async () => ((await orderStatus(orderId)).dispatch as unknown as { releaseAt: string | null }).releaseAt;
+    expect((await release()).json().error.details.reason).toBe("INVALID_TRANSITION");
+    await accept(c1, deliveryId);
+    // En cocina no corre el plazo, por más que haya pasado el tiempo.
+    await ctx.db.update(deliveries).set({ assignedAt: ago(60) }).where(eq(deliveries.id, deliveryId));
+    expect(await releaseAt()).toBeNull();
+    expect((await release()).json().error.details.reason).toBe("TOO_EARLY");
+    await transition(orderId, "READY");
+    expect(new Date((await releaseAt())!).getTime()).toBeGreaterThan(Date.now() + 9 * 60_000);
+    expect((await release()).json().error.details.reason).toBe("TOO_EARLY");
+    await ctx.db.update(deliveries).set({ pickupReadyAt: ago(11) }).where(eq(deliveries.id, deliveryId));
+    // Volver a ofertar no saltea el plazo ni sirve para sacárselo a alguien.
+    const reoffer = await req("POST", `/v1/merchants/${merchantId}/deliveries/${deliveryId}/reoffer`, { token: owner, payload: { feeMinor: 160000 } });
+    expect(reoffer.json().error.details.reason).toBe("COURIER_ASSIGNED");
+
+    expect((await release()).json()).toMatchObject({ status: "OFFERED", courier: null, releaseAt: null });
+    expect((await offers(c1)).json().map((o: { id: string }) => o.id)).not.toContain(deliveryId);
+    expect((await req("GET", "/v1/courier/deliveries", { token: c1 })).json().map((d: { id: string }) => d.id)).not.toContain(deliveryId);
+    expect((await courierStatus(c1, deliveryId, "PICKED_UP")).statusCode).toBe(404);
+    const told = (await ctx.db.select().from(notificationOutbox)).filter((n) => n.kind === "DELIVERY_UPDATE" && n.orderId === orderId);
+    expect(told.at(-1)!.payload.title).toContain("pasó a otro repartidor");
+    expect((await accept(c2, deliveryId)).json()).toMatchObject({ status: "ASSIGNED" });
+    await courierStatus(c2, deliveryId, "PICKED_UP");
+    expect((await release()).json().error.details.reason).toBe("INVALID_TRANSITION");
   });
 
   it("el comercio cancela la búsqueda y lo manda por su cuenta", async () => {
@@ -464,6 +506,109 @@ describe("saldos comercio ↔ repartidor (ADR 0016)", () => {
 
     const mine = (await req("GET", "/v1/courier/balances", { token: c1 })).json();
     expect(mine).toEqual([expect.objectContaining({ merchant: { id: merchantId, name: "Pizzería Centro" }, balanceMinor: start + 400000 })]);
+  });
+
+  describe("efectivo por recibir (ADR 0118)", () => {
+    let courier: string;
+    let courierId: string;
+    const unpaid = async () => (await req("GET", `/v1/merchants/${merchantId}/orders?scope=unpaid`, { token: owner })).json() as Array<{ id: string }>;
+    const isUnpaid = async (id: string) => (await unpaid()).some((o) => o.id === id);
+    const receive = (orderIds: string[], amountMinor: number, token = owner) =>
+      req("POST", `/v1/merchants/${merchantId}/orders/cash-received`, { token, payload: { courierId, orderIds, amountMinor } });
+    const settle = (direction: string, amountMinor: number) =>
+      req("POST", `/v1/merchants/${merchantId}/courier-balances/${courierId}/payments`, { token: owner, payload: { direction, amountMinor } });
+    const delivered = async () => {
+      const o = await offeredOrder({ feeMinor: 200000, requirePin: false });
+      expect((await accept(courier, o.deliveryId)).statusCode).toBe(200);
+      await courierStatus(courier, o.deliveryId, "PICKED_UP");
+      expect(await isUnpaid(o.orderId)).toBe(false);
+      expect((await courierStatus(courier, o.deliveryId, "DELIVERED")).statusCode).toBe(200);
+      expect(await isUnpaid(o.orderId)).toBe(true);
+      return o;
+    };
+
+    beforeAll(async () => {
+      courier = (await ctx.tokenFor()).token;
+      courierId = (await registerCourier(courier)).json().id;
+      await req("POST", `/v1/admin/couriers/${courierId}/review`, { token: admin, payload: { status: "APPROVED" } });
+      await req("PATCH", "/v1/courier/me", { token: courier, payload: { available: true } });
+    });
+
+    it("trae todo junto: los pedidos quedan cobrados, se le deben los envíos y no se registra dos veces", async () => {
+      const [a, b] = [await delivered(), await delivered()];
+      const total = a.totalMinor + b.totalMinor;
+      expect((await receive([a.orderId], a.totalMinor + 1)).statusCode).toBe(400);
+      expect((await receive([a.orderId, b.orderId], total, c1)).statusCode).not.toBe(200);
+      expect((await receive([a.orderId, b.orderId], total)).statusCode).toBe(200);
+      expect(await isUnpaid(a.orderId)).toBe(false);
+      expect(await isUnpaid(b.orderId)).toBe(false);
+      expect((await account(courierId)).balanceMinor).toBe(400000);
+      expect((await receive([a.orderId], a.totalMinor)).json().error.details.reason).toBe("PAYMENT_NOT_PENDING");
+      expect((await account(courierId)).balanceMinor).toBe(400000);
+      await settle("TO_COURIER", 400000);
+    });
+
+    it("si se queda con su envío quedan a mano; si falta plata, lo debe", async () => {
+      const a = await delivered();
+      expect((await receive([a.orderId], a.totalMinor - 200000)).statusCode).toBe(200);
+      expect((await account(courierId)).balanceMinor).toBe(0);
+      const b = await delivered();
+      expect((await receive([b.orderId], b.totalMinor - 250000)).statusCode).toBe(200);
+      expect(await isUnpaid(b.orderId)).toBe(false);
+      expect((await account(courierId)).balanceMinor).toBe(-50000);
+      await settle("FROM_COURIER", 50000);
+    });
+
+    it("confirmar el cobro en el pedido también lo anota en su cuenta, una sola vez", async () => {
+      const a = await delivered();
+      for (let i = 0; i < 2; i++) {
+        expect((await req("POST", `/v1/merchants/${merchantId}/orders/${a.orderId}/payment/confirm`, { token: owner })).statusCode).toBe(200);
+        expect((await account(courierId)).balanceMinor).toBe(200000);
+      }
+      await settle("TO_COURIER", 200000);
+    });
+
+    it("saldar la cuenta en Repartidores cobra sus pedidos; un pago parcial no", async () => {
+      const a = await delivered();
+      const owed = a.totalMinor - 200000;
+      await settle("FROM_COURIER", 10000);
+      expect(await isUnpaid(a.orderId)).toBe(true);
+      await settle("FROM_COURIER", owed - 10000);
+      expect((await account(courierId)).balanceMinor).toBe(0);
+      expect(await isUnpaid(a.orderId)).toBe(false);
+    });
+
+    it("los finalizados vienen por páginas y sin lo que falta cobrar", async () => {
+      const page = async (limit: number, offset: number) =>
+        (await req("GET", `/v1/merchants/${merchantId}/orders/finished?limit=${limit}&offset=${offset}`, { token: owner })).json() as { total: number; orders: Array<{ id: string }> };
+      const before = (await page(1, 0)).total;
+      const a = await delivered();
+      expect((await page(50, 0)).total).toBe(before);
+      await receive([a.orderId], a.totalMinor);
+      const first = await page(2, 0);
+      expect(first.total).toBe(before + 1);
+      expect(first.orders[0]!.id).toBe(a.orderId);
+      const next = await page(2, 2);
+      const ids = [...first.orders, ...next.orders].map((o) => o.id);
+      expect(ids).toEqual((await page(4, 0)).orders.map((o) => o.id));
+      expect(new Set(ids).size).toBe(4);
+      expect((await page(2, first.total)).orders).toEqual([]);
+      expect((await req("GET", `/v1/merchants/${merchantId}/orders/finished`, { token: c1 })).statusCode).not.toBe(200);
+      await settle("TO_COURIER", 200000);
+    });
+
+    it("no se cobra con otro repartidor ni un pedido que no entregó", async () => {
+      const a = await delivered();
+      const other = await offeredOrder();
+      expect((await receive([other.orderId], 0)).statusCode).toBe(404);
+      const wrong = await req("POST", `/v1/merchants/${merchantId}/orders/cash-received`, {
+        token: owner,
+        payload: { courierId: await courierIdOf(c2), orderIds: [a.orderId], amountMinor: a.totalMinor },
+      });
+      expect(wrong.statusCode).toBe(404);
+      expect((await receive([a.orderId], a.totalMinor)).statusCode).toBe(200);
+      await settle("TO_COURIER", 200000);
+    });
   });
 
   it("ganancias por día, semana y mes, en la hora de su ciudad (ADR 0084)", async () => {
@@ -913,12 +1058,17 @@ describe("repartidores del comercio: 90 s de prioridad (ADR 0052)", () => {
   it("el dueño suma a su repartidor por teléfono; el repartidor ve que es del equipo", async () => {
     const stranger = (await ctx.tokenFor()).token;
     expect((await req("POST", `/v1/merchants/${merchantId}/couriers`, { token: stranger, payload: { phone: "3491 400-111" } })).statusCode).toBe(404);
-    expect((await req("POST", `/v1/merchants/${merchantId}/couriers`, { token: owner, payload: { phone: "3491 999-999" } })).statusCode).toBe(404);
+    const unknown = await req("POST", `/v1/merchants/${merchantId}/couriers`, { token: owner, payload: { phone: "3491 999-999" } });
+    expect(unknown.statusCode).toBe(404);
+    expect(unknown.json().error.message).toMatch(/app de repartidores\.$/);
 
     // Con otro formato (+54 9) también lo encuentra.
     const added = await req("POST", `/v1/merchants/${merchantId}/couriers`, { token: owner, payload: { phone: "+54 9 3491 400111" } });
     expect(added.statusCode).toBe(200);
     expect(added.json()).toEqual([expect.objectContaining({ id: c1Id, available: true })]);
+    // Como se escribe para llamar, con 0 y 15, también.
+    expect((await req("POST", `/v1/merchants/${merchantId}/couriers`, { token: owner, payload: { phone: "03491 15 400111" } })).json()).toHaveLength(1);
+    expect((await req("POST", `/v1/merchants/${merchantId}/couriers`, { token: owner, payload: { phone: "15400111" } })).statusCode).toBe(400);
     // Repetido no duplica.
     expect((await req("POST", `/v1/merchants/${merchantId}/couriers`, { token: owner, payload: { phone: "3491 400-111" } })).json()).toHaveLength(1);
     expect((await req("GET", "/v1/courier/me", { token: c1 })).json().teams).toEqual([{ merchantId, name: "Pizzería Centro" }]);
@@ -1146,5 +1296,37 @@ describe("quién reparte (ADR 0101)", () => {
     const [after] = await ctx.db.select().from(deliveries).where(eq(deliveries.id, delivery!.id));
     expect(after!.teamOnly).toBe(false);
     expect(after!.priorityUntil!.getTime() - Date.now()).toBeLessThanOrEqual(90_000);
+  });
+
+  it("solo los míos sin nadie disponible: el comercio se entera, y también cuando vuelven (ADR 0116)", async () => {
+    await setCouriers("OWN");
+    const pulse = async () => (await req("GET", `/v1/merchants/${merchantId}/orders/pulse`, { token: owner })).json().version as string;
+    const available = (value: boolean) => req("PATCH", "/v1/courier/me", { token: c1, payload: { available: value } });
+    const heard: string[] = [];
+    const off = ctx.live.subscribe(`merchant:${merchantId}`, (e) => heard.push(e.type));
+
+    const before = await pulse();
+    await available(false);
+    expect(await pulse()).not.toBe(before);
+    await expect.poll(() => heard.length).toBe(1);
+    // Repetir lo mismo no avisa de nuevo.
+    await available(false);
+
+    const order = await placeOrder();
+    await transition(order.id, "ACCEPTED");
+    await transition(order.id, "READY");
+    expect((await orderStatus(order.id)).dispatch).toMatchObject({ status: "OFFERED", teamUnavailable: true });
+
+    await available(true);
+    expect(await pulse()).toContain("+");
+    expect((await orderStatus(order.id)).dispatch).toMatchObject({ teamUnavailable: false });
+    // Con un pago menor al mínimo que acepta, o si la rechazó, tampoco hay quien la tome.
+    const [delivery] = await ctx.db.select().from(deliveries).where(eq(deliveries.orderId, order.id));
+    await req("POST", `/v1/courier/offers/${delivery!.id}/decline`, { token: c1 });
+    expect((await orderStatus(order.id)).dispatch).toMatchObject({ status: "OFFERED", teamUnavailable: true });
+    // Al ofrecerlo a todos deja de ser un problema.
+    await req("POST", `/v1/merchants/${merchantId}/deliveries/${delivery!.id}/reoffer`, { token: owner, payload: { feeMinor: 150000 } });
+    expect((await orderStatus(order.id)).dispatch).toMatchObject({ teamUnavailable: false });
+    off();
   });
 });

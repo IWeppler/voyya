@@ -1,5 +1,6 @@
 import {
   CLAIM_REASON_LABELS,
+  CLAIM_REMINDER_HOURS,
   formatARSWhole,
   CLAIM_RESOLUTION_LABELS,
   CLAIM_WINDOW_HOURS,
@@ -12,7 +13,7 @@ import {
   MERCHANT_CLAIM_SLA_HOURS,
   OrderStatus,
 } from "@pedilo/domain";
-import { and, asc, count, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { badRequest, conflict, isUniqueViolation, notFound } from "../../lib/errors";
@@ -20,10 +21,10 @@ import { media, mediaPath, mediaUrl, processImage } from "../../lib/media";
 import { type Actor, recordAudit } from "../audit/service";
 import { adjustCommissionForRefund } from "../billing/service";
 import { enqueueClaimEmail } from "../notifications/email";
-import { enqueueNotification } from "../notifications/service";
+import { enqueueNotification, skipPendingNotifications } from "../notifications/service";
 import { type RefundSettledEvent, requestRefund } from "../payments/service";
 import { getMerchantAccess, getMerchantNames } from "../merchants/service";
-import { countCompletedOrders, getOrderClaimSummary, getOrderClaimSummaryForCustomer, type OrderClaimSummary, orderTotals } from "../orders/service";
+import { claimOrderDetails, type ClaimOrderDetails, countCompletedOrders, getOrderClaimSummary, getOrderClaimSummaryForCustomer, type OrderClaimSummary, orderTotals } from "../orders/service";
 import { type ClaimActor, claimEvents, type ClaimEventKind, claimEvidence, type ClaimRow, claims } from "./schema";
 
 /**
@@ -142,11 +143,31 @@ async function notify(tx: Tx, row: ClaimRow, to: "MERCHANT" | "CUSTOMER", title:
   }
 }
 
+const reminderTag = (claimId: string) => `claim-due-${claimId}`;
+
+/** Recordatorio antes de que venza el plazo (ADR 0117). Se descarta en cuanto el reclamo deja de esperar la propuesta. */
+async function remindBeforeDue(tx: Tx, row: ClaimRow): Promise<void> {
+  await enqueueNotification(tx, {
+    kind: "CLAIM_DUE",
+    audience: "MERCHANT",
+    merchantId: row.merchantId,
+    orderId: row.orderId,
+    sendAt: new Date(row.merchantDueAt.getTime() - CLAIM_REMINDER_HOURS * HOUR),
+    payload: {
+      title: `Reclamo ${row.orderCode} sin responder`,
+      body: `Quedan ${CLAIM_REMINDER_HOURS} h para proponer una solución. Después lo revisa Voyya.`,
+      url: `/m/${row.merchantId}/claims/${row.id}`,
+      tag: reminderTag(row.id),
+    },
+  });
+}
+
 async function move(tx: Tx, row: ClaimRow, to: ClaimStatus, set: Partial<typeof claims.$inferInsert> = {}): Promise<void> {
   if (!claimStateMachine.canTransition(row.status, to)) {
     throw conflict("Ese paso no es válido en el estado actual del reclamo", { reason: "INVALID_TRANSITION", status: row.status, to });
   }
   await tx.update(claims).set({ status: to, ...set }).where(eq(claims.id, row.id));
+  if (row.status === ClaimStatus.OPEN) await skipPendingNotifications(tx, reminderTag(row.id), "El reclamo ya no espera la propuesta");
 }
 
 const lockClaim = async (tx: Tx, where: ReturnType<typeof eq>) => {
@@ -212,6 +233,7 @@ export async function openClaim(
           : `${CLAIM_REASON_LABELS[input.reason]}. Tenés ${MERCHANT_CLAIM_SLA_HOURS} h para proponer una solución.`,
         true,
       );
+      if (!sensitive) await remindBeforeDue(tx, created!);
       return row!.id;
     });
     return claimDto(db, (await db.select().from(claims).where(eq(claims.id, id)))[0]!);
@@ -333,18 +355,32 @@ async function merchantClaim(tx: Tx, merchantId: string, claimId: string) {
   return lockClaim(tx, and(eq(claims.id, claimId), eq(claims.merchantId, merchantId))!);
 }
 
-export async function listMerchantClaims(db: Db, merchantId: string, userId: string, scope: "open" | "all"): Promise<ClaimDto[]> {
-  await getMerchantAccess(db, merchantId, userId);
-  const rows = await db.select().from(claims).where(eq(claims.merchantId, merchantId)).orderBy(desc(claims.createdAt)).limit(100);
-  const filtered = scope === "open" ? rows.filter((r) => isClaimOpen(r.status)) : rows;
-  return loadClaims(db, filtered, await orderTotals(db, filtered.map((r) => r.orderId)));
+/** Lo que ve el comercio: el reclamo y, para resolverlo ahí mismo, el pedido (ADR 0117). */
+export interface MerchantClaimDto extends ClaimDto {
+  order: ClaimOrderDetails;
 }
 
-export async function getMerchantClaim(db: Db, merchantId: string, claimId: string, userId: string): Promise<ClaimDto> {
+async function withOrders(db: DbOrTx, list: ClaimDto[]): Promise<MerchantClaimDto[]> {
+  const details = await claimOrderDetails(db, list.map((c) => c.orderId));
+  return list.map((c) => ({ ...c, order: details.get(c.orderId)! }));
+}
+
+export async function listMerchantClaims(db: Db, merchantId: string, userId: string, scope: "open" | "all"): Promise<MerchantClaimDto[]> {
+  await getMerchantAccess(db, merchantId, userId);
+  const rows = await db
+    .select()
+    .from(claims)
+    .where(and(eq(claims.merchantId, merchantId), scope === "open" ? notInArray(claims.status, [ClaimStatus.RESOLVED, ClaimStatus.CLOSED]) : undefined))
+    .orderBy(desc(claims.createdAt))
+    .limit(100);
+  return withOrders(db, await loadClaims(db, rows, await orderTotals(db, rows.map((r) => r.orderId))));
+}
+
+export async function getMerchantClaim(db: Db, merchantId: string, claimId: string, userId: string): Promise<MerchantClaimDto> {
   await getMerchantAccess(db, merchantId, userId);
   const [row] = await db.select().from(claims).where(and(eq(claims.id, claimId), eq(claims.merchantId, merchantId)));
   if (!row) throw notFound("Reclamo");
-  return claimDto(db, row);
+  return (await withOrders(db, [await claimDto(db, row)]))[0]!;
 }
 
 /**
@@ -358,7 +394,7 @@ export async function proposeResolution(
   input: { type: ClaimResolutionType; amountMinor?: number | null | undefined; note?: string | null | undefined },
   actor: Actor,
   now = new Date(),
-): Promise<ClaimDto> {
+): Promise<MerchantClaimDto> {
   await getMerchantAccess(db, merchantId, actor.userId);
   const note = input.note?.trim() || null;
   if (input.type === ClaimResolutionType.REJECT && !note) throw badRequest("Explicá por qué rechazás el reclamo (lo ve el cliente)", { field: "note" });
@@ -408,7 +444,7 @@ export async function markRefunded(
   note: string | null,
   actor: Actor,
   now = new Date(),
-): Promise<ClaimDto> {
+): Promise<MerchantClaimDto> {
   await getMerchantAccess(db, merchantId, actor.userId);
   await db.transaction(async (tx) => {
     const row = await merchantClaim(tx, merchantId, claimId);
@@ -468,7 +504,7 @@ export async function applyRefundToClaim(tx: Tx, e: RefundSettledEvent): Promise
   }
 }
 
-export async function merchantMessage(db: Db, merchantId: string, claimId: string, body: string, userId: string): Promise<ClaimDto> {
+export async function merchantMessage(db: Db, merchantId: string, claimId: string, body: string, userId: string): Promise<MerchantClaimDto> {
   await getMerchantAccess(db, merchantId, userId);
   await db.transaction(async (tx) => {
     const row = await merchantClaim(tx, merchantId, claimId);

@@ -120,6 +120,11 @@ describe("calificaciones (ADR 0031)", () => {
     expect(panel).toMatchObject({ public: true, summary: { average: 4.6, count: 5, distribution: [0, 0, 0, 2, 3] } });
     expect(panel.recent[0]).toMatchObject({ stars: 5, comment: "El mejor de Tostado", orderCode: expect.stringMatching(/^P-/) });
     expect(panel.recent.map((r: { comment: string | null }) => r.comment)).toContain("Rico, pero tardó un poco");
+    // De a páginas: el resumen siempre es de todas.
+    const page = async (offset: number) => (await req("GET", `/v1/merchants/${merchantId}/ratings?limit=2&offset=${offset}`, { token: owner })).json();
+    const ids = (p: { recent: { id: string }[] }) => p.recent.map((r) => r.id);
+    expect([...ids(await page(0)), ...ids(await page(2)), ...ids(await page(4))]).toEqual(ids(panel));
+    expect((await page(4)).summary.count).toBe(5);
     // Otro usuario no ve las calificaciones del comercio; el público nunca ve comentarios.
     expect((await req("GET", `/v1/merchants/${merchantId}/ratings`, { token: (await ctx.tokenFor()).token })).statusCode).toBe(404);
     expect(JSON.stringify((await req("GET", "/v1/public/merchants/heladeria-estrellas")).json())).not.toContain("El mejor de Tostado");
