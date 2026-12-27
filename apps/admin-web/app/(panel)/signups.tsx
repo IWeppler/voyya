@@ -1,7 +1,7 @@
 import type { AdminMerchantDetail } from "@pedilo/api-client";
 import { formatARS, formatCuit, OnboardingIssue, toArgentineMobile, VEHICLE_LABELS } from "@pedilo/domain";
 import { formatDateTime, ONBOARDING_ISSUE_LABELS, scheduleByDay } from "@pedilo/web-utils";
-import { Check } from "lucide-react";
+import { Check } from "reicon-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 

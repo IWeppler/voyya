@@ -2,7 +2,7 @@
 
 import { addDays, format, parse, startOfMonth, subDays, subMonths } from "date-fns";
 import { es as esDateFns } from "date-fns/locale";
-import { CalendarIcon } from "lucide-react";
+import { Calendar as CalendarIcon } from "reicon-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { DateRange } from "react-day-picker";

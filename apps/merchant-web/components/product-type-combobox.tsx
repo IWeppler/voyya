@@ -1,7 +1,7 @@
 "use client";
 
 import { Combobox } from "@base-ui/react/combobox";
-import { Check, ChevronsUpDown, X } from "lucide-react";
+import { Check, ChevronExpandY as ChevronsUpDown, X } from "reicon-react";
 
 import { Input } from "@/components/ui/input";
 

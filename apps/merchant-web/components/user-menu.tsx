@@ -1,7 +1,7 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { ChevronsUpDown, LogOut } from "lucide-react";
+import { ChevronExpandY as ChevronsUpDown, Logout as LogOut } from "reicon-react";
 import { type ReactNode, useEffect } from "react";
 import posthog from "posthog-js";
 

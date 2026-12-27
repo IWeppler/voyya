@@ -2,7 +2,7 @@
 
 import type { City } from "@pedilo/api-client";
 import { formatPoint, type MapPoint, parsePoint } from "@pedilo/web-utils";
-import { LoaderCircle, LocateFixed, MapPin, Search } from "lucide-react";
+import { Loader as LoaderCircle, Gps as LocateFixed, Pin as MapPin, Search } from "reicon-react";
 import dynamic from "next/dynamic";
 import { useRef, useState, useTransition } from "react";
 
@@ -114,8 +114,8 @@ export function LocationPicker({ cities, saved, initial, error }: { cities: City
           <MapCanvas view={view} interactive={editing !== null} onMove={(p) => setCoords(formatPoint(p))} onFail={() => setFailed(true)} />
           {/* La punta marca el centro del mapa. */}
           <MapPin
-            className="pointer-events-none absolute bottom-1/2 left-1/2 z-[1000] size-10 -translate-x-1/2 translate-y-[3px] fill-primary text-primary-foreground drop-shadow-md"
-            strokeWidth={1.5}
+            className="pointer-events-none absolute bottom-1/2 left-1/2 z-[1000] size-10 -translate-x-1/2 translate-y-[3px] text-primary drop-shadow-md"
+            weight="Filled"
             aria-hidden
           />
         </div>

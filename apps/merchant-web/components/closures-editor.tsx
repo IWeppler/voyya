@@ -1,7 +1,7 @@
 "use client";
 
 import { formKey, type FormState, initialFormState } from "@pedilo/web-utils";
-import { Trash2 } from "lucide-react";
+import { Trash6 as Trash2 } from "reicon-react";
 import { useActionState } from "react";
 
 import { SubmitButton } from "@/components/submit-button";

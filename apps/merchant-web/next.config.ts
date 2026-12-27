@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
     agentFeedback: true,
     // Fotos de productos y del comercio (ADR 0017): la API acepta hasta 8 MB; margen para el multipart.
     serverActions: { bodySizeLimit: "9mb" },
+    optimizePackageImports: ["reicon-react"],
   },
   cacheComponents: true,
   // Fotos en almacenamiento local (ADR 0017): la API devuelve `/media/...`. El navegador nunca

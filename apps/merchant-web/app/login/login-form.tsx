@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormState, initialFormState } from "@pedilo/web-utils";
-import { MailCheck } from "lucide-react";
+import { EnvelopeCheck as MailCheck } from "reicon-react";
 import Link from "next/link";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";

@@ -1,54 +1,95 @@
-import { SymbolView } from "expo-symbols";
-import type { ComponentProps } from "react";
 import type { ColorValue, StyleProp, ViewStyle } from "react-native";
+import type { IconComponent, IconWeight } from "reicon-react-native";
+import BagIcon from "reicon-react-native/icons/Bag";
+import BankIcon from "reicon-react-native/icons/Bank";
+import BanknoteIcon from "reicon-react-native/icons/Banknote";
+import BellIcon from "reicon-react-native/icons/Bell";
+import BicycleIcon from "reicon-react-native/icons/Bicycle";
+import BoltIcon from "reicon-react-native/icons/Bolt";
+import CakeIcon from "reicon-react-native/icons/Cake";
+import CalendarIcon from "reicon-react-native/icons/Calendar";
+import CartIcon from "reicon-react-native/icons/Cart";
+import CategoryIcon from "reicon-react-native/icons/Category";
+import ChatDotsIcon from "reicon-react-native/icons/ChatDots";
+import CheckIcon from "reicon-react-native/icons/Check";
+import ChevronDownIcon from "reicon-react-native/icons/ChevronDown";
+import ChevronLeftIcon from "reicon-react-native/icons/ChevronLeft";
+import ChevronRightIcon from "reicon-react-native/icons/ChevronRight";
+import ClockIcon from "reicon-react-native/icons/Clock";
+import CupHotIcon from "reicon-react-native/icons/CupHot";
+import EnvelopeIcon from "reicon-react-native/icons/Envelope";
+import ForkKnifeIcon from "reicon-react-native/icons/ForkKnife";
+import HeadphonesIcon from "reicon-react-native/icons/Headphones";
+import HomeIcon from "reicon-react-native/icons/Home";
+import InfoCircleIcon from "reicon-react-native/icons/InfoCircle";
+import LogoutIcon from "reicon-react-native/icons/Logout";
+import MapIcon from "reicon-react-native/icons/Map";
+import PinIcon from "reicon-react-native/icons/Pin";
+import MinusIcon from "reicon-react-native/icons/Minus";
+import MoreHIcon from "reicon-react-native/icons/MoreH";
+import PenSquareIcon from "reicon-react-native/icons/PenSquare";
+import PhoneIcon from "reicon-react-native/icons/Phone";
+import PlusIcon from "reicon-react-native/icons/Plus";
+import ReceiptIcon from "reicon-react-native/icons/Receipt";
+import RefreshIcon from "reicon-react-native/icons/Refresh";
+import SearchIcon from "reicon-react-native/icons/Search";
+import SendIcon from "reicon-react-native/icons/Send";
+import ShoppingBagIcon from "reicon-react-native/icons/ShoppingBag";
+import SlidersIcon from "reicon-react-native/icons/Sliders";
+import StoreIcon from "reicon-react-native/icons/Store";
+import Trash6Icon from "reicon-react-native/icons/Trash6";
+import TriangleWarningIcon from "reicon-react-native/icons/TriangleWarning";
+import UserCircleIcon from "reicon-react-native/icons/UserCircle";
+import XIcon from "reicon-react-native/icons/X";
 
 /**
- * Íconos de la app: SF Symbols en iOS y Material Symbols en Android/web (vía `expo-symbols`).
- * Se nombran por intención para no repetir el par iOS/Android en cada pantalla.
+ * Íconos de la app: Reicon (https://reicon.dev), iguales en iOS, Android y web. Se importan de a uno
+ * porque Metro no descarta lo que no se usa.
+ * Se nombran por intención, no por dibujo.
  */
 const ICONS = {
-  home: { ios: "house.fill", android: "home" },
-  orders: { ios: "list.bullet.rectangle.portrait", android: "receipt_long" },
-  cart: { ios: "bag.fill", android: "shopping_bag" },
-  search: { ios: "magnifyingglass", android: "search" },
-  location: { ios: "mappin.and.ellipse", android: "location_on" },
-  chevronDown: { ios: "chevron.down", android: "expand_more" },
-  chevronRight: { ios: "chevron.right", android: "chevron_right" },
-  filter: { ios: "slider.horizontal.3", android: "tune" },
-  store: { ios: "storefront.fill", android: "storefront" },
-  food: { ios: "fork.knife", android: "lunch_dining" },
-  kiosk: { ios: "cup.and.saucer.fill", android: "local_convenience_store" },
-  grocery: { ios: "cart.fill", android: "local_grocery_store" },
-  electronics: { ios: "headphones", android: "devices" },
-  handmade: { ios: "birthday.cake.fill", android: "cake" },
-  delivery: { ios: "bicycle", android: "delivery_dining" },
-  pickup: { ios: "bag", android: "takeout_dining" },
-  clock: { ios: "clock", android: "schedule" },
-  grid: { ios: "square.grid.2x2.fill", android: "category" },
-  back: { ios: "chevron.left", android: "arrow_back" },
-  more: { ios: "ellipsis", android: "more_vert" },
-  chat: { ios: "bubble.left.and.bubble.right.fill", android: "chat" },
-  send: { ios: "paperplane.fill", android: "send" },
-  add: { ios: "plus", android: "add" },
-  remove: { ios: "minus", android: "remove" },
-  close: { ios: "xmark", android: "close" },
-  check: { ios: "checkmark", android: "check" },
-  trash: { ios: "trash", android: "delete" },
-  cash: { ios: "banknote", android: "payments" },
-  bank: { ios: "building.columns", android: "account_balance" },
-  calendar: { ios: "calendar", android: "calendar_month" },
-  bolt: { ios: "bolt.fill", android: "bolt" },
-  warning: { ios: "exclamationmark.triangle.fill", android: "warning" },
-  note: { ios: "square.and.pencil", android: "edit_note" },
-  info: { ios: "info.circle", android: "info" },
-  bell: { ios: "bell.fill", android: "notifications" },
-  person: { ios: "person.crop.circle", android: "account_circle" },
-  phone: { ios: "phone.fill", android: "call" },
-  mail: { ios: "envelope.fill", android: "mail" },
-  map: { ios: "map", android: "map" },
-  logout: { ios: "rectangle.portrait.and.arrow.right", android: "logout" },
-  sync: { ios: "arrow.triangle.2.circlepath", android: "sync" },
-} as const satisfies Record<string, ComponentProps<typeof SymbolView>["name"]>;
+  home: { glyph: HomeIcon, weight: "Filled" },
+  orders: { glyph: ReceiptIcon },
+  cart: { glyph: ShoppingBagIcon, weight: "Filled" },
+  search: { glyph: SearchIcon },
+  location: { glyph: PinIcon },
+  chevronDown: { glyph: ChevronDownIcon },
+  chevronRight: { glyph: ChevronRightIcon },
+  filter: { glyph: SlidersIcon },
+  store: { glyph: StoreIcon, weight: "Filled" },
+  food: { glyph: ForkKnifeIcon },
+  kiosk: { glyph: CupHotIcon, weight: "Filled" },
+  grocery: { glyph: CartIcon, weight: "Filled" },
+  electronics: { glyph: HeadphonesIcon },
+  handmade: { glyph: CakeIcon, weight: "Filled" },
+  delivery: { glyph: BicycleIcon },
+  pickup: { glyph: BagIcon },
+  clock: { glyph: ClockIcon },
+  grid: { glyph: CategoryIcon, weight: "Filled" },
+  back: { glyph: ChevronLeftIcon },
+  more: { glyph: MoreHIcon },
+  chat: { glyph: ChatDotsIcon, weight: "Filled" },
+  send: { glyph: SendIcon, weight: "Filled" },
+  add: { glyph: PlusIcon },
+  remove: { glyph: MinusIcon },
+  close: { glyph: XIcon },
+  check: { glyph: CheckIcon },
+  trash: { glyph: Trash6Icon },
+  cash: { glyph: BanknoteIcon },
+  bank: { glyph: BankIcon },
+  calendar: { glyph: CalendarIcon },
+  bolt: { glyph: BoltIcon, weight: "Filled" },
+  warning: { glyph: TriangleWarningIcon, weight: "Filled" },
+  note: { glyph: PenSquareIcon },
+  info: { glyph: InfoCircleIcon },
+  bell: { glyph: BellIcon },
+  person: { glyph: UserCircleIcon },
+  phone: { glyph: PhoneIcon, weight: "Filled" },
+  mail: { glyph: EnvelopeIcon, weight: "Filled" },
+  map: { glyph: MapIcon },
+  logout: { glyph: LogoutIcon },
+  sync: { glyph: RefreshIcon },
+} satisfies Record<string, { glyph: IconComponent; weight?: IconWeight }>;
 
 export type IconName = keyof typeof ICONS;
 
@@ -63,15 +104,8 @@ export function Icon({
   color: ColorValue;
   style?: StyleProp<ViewStyle>;
 }) {
-  const symbol = ICONS[name];
-  return (
-    <SymbolView
-      name={{ ios: symbol.ios, android: symbol.android, web: symbol.android }}
-      size={size}
-      tintColor={color}
-      style={style}
-    />
-  );
+  const { glyph: Glyph, weight }: { glyph: IconComponent; weight?: IconWeight } = ICONS[name];
+  return <Glyph size={size} weight={weight} color={color as string} style={style} />;
 }
 
 /** Ícono de cada rubro según su slug (los define el seed). Rubros nuevos caen en «comercio». */

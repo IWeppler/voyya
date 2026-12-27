@@ -3,7 +3,7 @@
 import type { AdPackage, AdSubject, Banner } from "@pedilo/api-client";
 import { adDurationLabel, AdPlacement, adSavingPercent, AdTarget, formatARS } from "@pedilo/domain";
 import { type FormState, initialFormState } from "@pedilo/web-utils";
-import { Check, ImagePlus } from "lucide-react";
+import { Check, ImagePlus } from "reicon-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ComponentProps, type DragEvent, useActionState, useEffect, useRef, useState } from "react";

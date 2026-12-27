@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormState, initialFormState } from "@pedilo/web-utils";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { ImagePlus, Trash6 as Trash2 } from "reicon-react";
 import { startTransition, useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";

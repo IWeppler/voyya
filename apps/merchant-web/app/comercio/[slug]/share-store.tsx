@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Share2 } from "lucide-react";
+import { Check, Share as Share2 } from "reicon-react";
 import { useState } from "react";
 
 export function ShareStore({ name }: { name: string }) {

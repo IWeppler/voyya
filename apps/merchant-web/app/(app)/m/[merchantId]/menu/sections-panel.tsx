@@ -2,7 +2,7 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import type { MenuSection } from "@pedilo/api-client";
-import { ChevronRight, ListTree, X } from "lucide-react";
+import { ChevronRight, HierarchySquare as ListTree, X } from "reicon-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";

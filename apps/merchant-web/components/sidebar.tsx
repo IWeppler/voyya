@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Menu, SidebarLeft2 as PanelLeftClose, SidebarRight2 as PanelLeftOpen } from "reicon-react";
 import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, Suspense, useContext, useEffect, useState, useSyncExternalStore } from "react";
 

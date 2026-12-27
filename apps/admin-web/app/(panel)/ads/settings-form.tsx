@@ -3,7 +3,7 @@
 import type { AdPackage } from "@pedilo/api-client";
 import { AD_MAX_PACKAGES, adDurationLabel, AdPlacement, adSavingPercent } from "@pedilo/domain";
 import { type FormState, initialFormState, minorToPesosInput, parsePesosToMinor } from "@pedilo/web-utils";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash6 as Trash2 } from "reicon-react";
 import { useActionState, useState } from "react";
 
 import { NativeSelect } from "@/components/native-select";

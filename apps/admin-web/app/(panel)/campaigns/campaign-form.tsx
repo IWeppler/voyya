@@ -3,7 +3,7 @@
 import type { Campaign } from "@pedilo/api-client";
 import { formatARS } from "@pedilo/domain";
 import { formKey, type FormState, initialFormState } from "@pedilo/web-utils";
-import { X } from "lucide-react";
+import { X } from "reicon-react";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 

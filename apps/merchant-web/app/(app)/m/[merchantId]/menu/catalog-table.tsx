@@ -3,7 +3,7 @@
 import type { Category, MenuProduct, MenuSection } from "@pedilo/api-client";
 import { formatARS, thumbnailUrl } from "@pedilo/domain";
 import { minorToPesosInput, parsePesosToMinor, withConnection } from "@pedilo/web-utils";
-import { Copy, ImageOff, Pencil, Search, Trash2, Undo2, X } from "lucide-react";
+import { Copy, GallerySlash as ImageOff, Pen as Pencil, Search, Trash6 as Trash2, Undo as Undo2, X } from "reicon-react";
 import Link from "next/link";
 import { Fragment, type ReactNode, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 

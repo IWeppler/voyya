@@ -1,7 +1,7 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { ChevronsUpDown, LogOut } from "lucide-react";
+import { ChevronExpandY as ChevronsUpDown, Logout as LogOut } from "reicon-react";
 
 /**
  * Cuenta al pie del sidebar: al tocarla se abre un menú con el email y «Salir».

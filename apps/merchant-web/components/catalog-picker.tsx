@@ -1,7 +1,7 @@
 "use client";
 
 import type { MasterCatalogItem } from "@pedilo/api-client";
-import { Loader2, PackageSearch, Search } from "lucide-react";
+import { Loader as Loader2, BoxSearch as PackageSearch, Search } from "reicon-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 

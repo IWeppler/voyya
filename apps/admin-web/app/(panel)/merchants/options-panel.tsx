@@ -1,6 +1,6 @@
 "use client";
 
-import { Settings2 } from "lucide-react";
+import { Sliders as Settings2 } from "reicon-react";
 import { useState } from "react";
 
 import { SidePanel } from "@/components/side-panel";
