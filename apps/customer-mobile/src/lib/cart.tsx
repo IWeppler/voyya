@@ -37,6 +37,8 @@ interface CartContextValue {
   add: (merchant: Omit<Cart, "lines">, line: Omit<CartLine, "key">, source?: "detail" | "quick_add" | "reorder") => void;
   /** Reemplaza el carrito de una sola vez con selecciones revalidadas de un pedido anterior. */
   replaceWith: (merchant: Omit<Cart, "lines">, lines: Omit<CartLine, "key">[]) => void;
+  /** Vuelve a poner un carrito tal como estaba (al cambiar el medio de pago). */
+  restore: (cart: Cart) => void;
   /** Reemplaza una línea (al editarla desde la ficha), en el mismo lugar del pedido. */
   replace: (key: string, line: Omit<CartLine, "key">) => void;
   setQuantity: (key: string, quantity: number) => void;
@@ -97,6 +99,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setCart({ ...merchant, lines: restoredLines });
   }, []);
 
+  const restore = useCallback((previous: Cart) => setCart(previous), []);
+
   const setQuantity = useCallback((key: string, quantity: number) => {
     setCart((c) => (c ? { ...c, lines: c.lines.map((l) => (l.key === key ? { ...l, quantity } : l)) } : c));
   }, []);
@@ -120,12 +124,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       subtotalMinor: lines.reduce((n, l) => n + l.unitPriceMinor * l.quantity, 0),
       add,
       replaceWith,
+      restore,
       replace,
       setQuantity,
       remove,
       clear,
     };
-  }, [cart, loaded, add, replaceWith, replace, setQuantity, remove, clear]);
+  }, [cart, loaded, add, replaceWith, restore, replace, setQuantity, remove, clear]);
 
   return <CartContext value={value}>{children}</CartContext>;
 }

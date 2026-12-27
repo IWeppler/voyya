@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import { runInNewContext } from "node:vm";
 
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -270,6 +271,16 @@ describe("cobro con split", () => {
     }
   });
 
+  it("cambiar de medio de pago anula el pedido solo si sigue sin pagar", async () => {
+    const cancel = (orderId: string, token: string) =>
+      req("POST", `/v1/public/orders/${orderId}/cancel`, { headers: { "x-order-token": token }, payload: { onlyIfUnpaid: true } });
+    const paid = await paidOrder();
+    expect((await cancel(paid.orderId, paid.token)).statusCode).toBe(409);
+    const { order, trackingToken } = (await cardOrder()).json() as { order: { id: string }; trackingToken: string };
+    const res = await cancel(order.id, trackingToken);
+    expect(res.json()).toMatchObject({ status: "CANCELLED" });
+  });
+
   it("sin pagar a los 30 minutos, el pedido vence", async () => {
     const { order } = (await cardOrder()).json() as { order: { id: string } };
     expect(await expireUnpaidOrders(ctx.db, new Date(Date.now() + UNPAID_ORDER_TTL_MS + 1000))).toBeGreaterThanOrEqual(1);
@@ -279,6 +290,16 @@ describe("cobro con split", () => {
 });
 
 describe("pantalla de pago", () => {
+  it("el formulario de tarjeta solo lee la tarjeta: no cobra ni crea pedidos", async () => {
+    const res = await req("GET", "/pay/card-form?amount=100000");
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["cache-control"]).toContain("no-store");
+    expect(res.body).toContain(".create(\"cardPayment\", \"brick\"");
+    expect(res.body).toContain("Usar esta tarjeta");
+    expect(res.body).not.toContain("/v1/public/orders");
+    expect(res.body).not.toContain("public-key-de-prueba");
+  });
+
   it("se sirve sin caché, sin referrer y con la public key pedida aparte (no incrustada)", async () => {
     const res = await req("GET", "/pay/00000000-0000-0000-0000-000000000000");
     expect(res.statusCode).toBe(200);
@@ -290,6 +311,74 @@ describe("pantalla de pago", () => {
     expect(res.body).not.toContain("cardPayment");
     expect(res.body).toContain("selectedPaymentMethod");
     expect(res.body).not.toContain("public-key-de-prueba");
+  });
+});
+
+/** Corre el script de la página con un navegador mínimo: qué queda a la vista si Mercado Pago falla. */
+async function openPage(url: string, brick: (config: { callbacks: { onReady(): void; onError(e: unknown): void } }) => Promise<unknown>) {
+  const html = (await req("GET", url)).body;
+  const elements = new Map<string, Record<string, unknown>>();
+  const byId = (id: string) => {
+    if (!html.includes(`id="${id}"`)) throw new Error(`la página no tiene #${id}`);
+    if (!elements.has(id)) elements.set(id, { hidden: new RegExp(`id="${id}"[^>]* hidden`).test(html), addEventListener: () => {} });
+    return elements.get(id)!;
+  };
+  const classes = new Set<string>();
+  const bodies: Record<string, unknown> = {
+    config: { enabled: true, publicKey: "pk" },
+    payment: { payment: null },
+    "wallet-preference": { preferenceId: "pref" },
+  };
+  let visual: { hideFormTitle?: boolean } | undefined;
+  const [pathname, search = ""] = url.split("?");
+  const location = { pathname, search: `?${search}`, hash: "#t=token", origin: "https://api.test" };
+  runInNewContext(html.match(/<script>\n([\s\S]*?)<\/script>/)![1]!, {
+    location,
+    URLSearchParams,
+    Intl,
+    crypto,
+    setTimeout,
+    console: { error: () => {} },
+    window: {},
+    document: { getElementById: byId, documentElement: { classList: { add: (c: string) => classes.add(c) } } },
+    fetch: async (path: string) => ({ ok: true, json: async () => bodies[path.split("/").pop()!] ?? { status: "PENDING_PAYMENT", totalMinor: 1000, code: "A1" } }),
+    MercadoPago: class {
+      bricks = () => ({
+        create: (_type: string, _el: string, config: Parameters<typeof brick>[0] & { customization: { visual: typeof visual } }) => {
+          visual = config.customization.visual;
+          return brick(config);
+        },
+      });
+    },
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  return { hidden: (id: string) => byId(id).hidden, classes, visual };
+}
+
+describe("si el formulario de Mercado Pago no abre", () => {
+  const PAY = "/pay/00000000-0000-0000-0000-000000000000";
+  const critical = { type: "critical" };
+
+  it.each([PAY, "/pay/card-form?amount=100000"])("%s avisa y deja reintentar, sin quedar en blanco", async (url) => {
+    const byCallback = await openPage(url, async ({ callbacks }) => callbacks.onError(critical));
+    expect(byCallback.hidden("reload")).toBe(false);
+    const byRejection = await openPage(url, () => Promise.reject(new Error("sin red")));
+    expect(byRejection.hidden("reload")).toBe(false);
+  });
+
+  it.each([PAY, "/pay/card-form?amount=100000"])("%s sigue a la vista si el error es de un formulario ya abierto", async (url) => {
+    const page = await openPage(url, async ({ callbacks }) => {
+      callbacks.onReady();
+      callbacks.onError(critical);
+    });
+    expect(page.hidden("reload")).toBe(true);
+    expect(page.hidden("brick")).not.toBe(true);
+  });
+
+  it("dentro de la app no repite el título ni el total, aunque no se haya elegido el medio", async () => {
+    const page = await openPage(`${PAY}?app=1&theme=dark`, async () => ({}));
+    expect([...page.classes]).toEqual(["app", "dark"]);
+    expect(page.visual).toMatchObject({ hideFormTitle: true, style: { theme: "dark" } });
   });
 });
 

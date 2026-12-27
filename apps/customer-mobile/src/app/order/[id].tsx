@@ -9,6 +9,7 @@ import {
   VEHICLE_LABELS,
   type Vehicle,
 } from "@pedilo/domain";
+import * as Clipboard from "expo-clipboard";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -42,6 +43,7 @@ import { useReorder } from "@/lib/reorder";
 import { googleMapsUrl, locationAgeLabel } from "@/lib/courier-location";
 import { useLiveChannel } from "@/lib/live";
 import { openCardPayment } from "@/lib/card-payment";
+import { useChangePayment } from "@/lib/change-payment";
 import { useMyOrders } from "@/lib/my-orders";
 import { registerOrderForPush } from "@/lib/push";
 import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
@@ -155,6 +157,7 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const insets = useSafeAreaInsets();
+  const { canChange, change, changing } = useChangePayment(id, token ?? undefined);
 
   const cancel = useMutation({
     mutationFn: () =>
@@ -252,9 +255,14 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
       {/* Pago con tarjeta pendiente (ADR 0021): el comercio lo recibe cuando se aprueba. */}
       {o.status === "PENDING_PAYMENT" && (
         <Button
-          label="Pagar con tarjeta"
-          onPress={() => openCardPayment(router, o.id, token)}
+          label="Pagar"
+          onPress={() => openCardPayment(router, o.id, token, { totalMinor: o.totalMinor })}
         />
+      )}
+      {o.status === "PENDING_PAYMENT" && canChange && (
+        <Pressable onPress={change} disabled={changing} accessibilityRole="button" style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ color: t.text, fontSize: 15, fontWeight: "700" }}>{changing ? "Volviendo…" : "Elegir otro medio de pago"}</Text>
+        </Pressable>
       )}
 
       {/* Repartidor de Voyya y PIN de entrega (ADR 0016). Su teléfono nunca se muestra. */}
@@ -324,7 +332,7 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
               <Text style={[styles.meta, { color: t.muted }]}>Recibe {o.recipient.name} · {o.recipient.phone}</Text>
             )}
           </View>
-          <Badge label={o.paymentMethod === "TRANSFER" ? "Transferencia" : "Efectivo"} />
+          <Badge label={o.paymentMethod === "TRANSFER" ? "Transferencia" : o.paymentMethod === "CASH" ? "Efectivo" : "Pago online"} />
         </View>
         {o.scheduledFor && (
           <View style={[styles.infoRow, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: t.border }]}>
@@ -354,12 +362,11 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
             ) : (
               <>
                 <Text style={[styles.meta, { color: t.muted }]}>
-                  Transferí {formatARSWhole(o.totalMinor)} a esta cuenta. Mantené apretado un dato para copiarlo. El comercio
-                  confirma cuando le llega.
+                  Transferí {formatARSWhole(o.totalMinor)} a esta cuenta. El comercio confirma cuando le llega.
                 </Text>
                 <TransferRow t={t} label="Titular" value={o.transfer.holder} />
-                {o.transfer.alias && <TransferRow t={t} label="Alias" value={o.transfer.alias} />}
-                {o.transfer.cbu && <TransferRow t={t} label="CBU / CVU" value={o.transfer.cbu} />}
+                {o.transfer.alias && <TransferRow t={t} label="Alias" value={o.transfer.alias} copyable />}
+                {o.transfer.cbu && <TransferRow t={t} label="CBU / CVU" value={o.transfer.cbu} copyable />}
                 <TransferRow t={t} label="Monto" value={formatARSWhole(o.totalMinor)} />
                 <TransferReceipt order={o} token={token} t={t} />
               </>
@@ -596,13 +603,31 @@ function usePaidNow(status: Status | undefined, onPaid: () => void) {
   }, [status, onPaid]);
 }
 
-function TransferRow({ t, label, value }: { t: Theme; label: string; value: string }) {
+function TransferRow({ t, label, value, copyable }: { t: Theme; label: string; value: string; copyable?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(id);
+  }, [copied]);
   return (
-    <View style={styles.rowBetween}>
+    <View style={[styles.rowBetween, { alignItems: "center", minHeight: 36 }]}>
       <Text style={[styles.meta, { color: t.muted }]}>{label}</Text>
       <Text selectable style={[styles.infoTitle, { color: t.text, flexShrink: 1, textAlign: "right" }]}>
         {value}
       </Text>
+      {copyable && (
+        <Pressable
+          onPress={() => void Clipboard.setStringAsync(value).then(() => setCopied(true))}
+          accessibilityRole="button"
+          accessibilityLabel={copied ? `${label} copiado` : `Copiar ${label}`}
+          accessibilityLiveRegion="polite"
+          hitSlop={6}
+          style={({ pressed }) => ({ width: 36, height: 36, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: t.surface, opacity: pressed ? 0.6 : 1 })}
+        >
+          <Icon name={copied ? "check" : "copy"} size={18} color={copied ? t.success : t.text} />
+        </Pressable>
+      )}
     </View>
   );
 }

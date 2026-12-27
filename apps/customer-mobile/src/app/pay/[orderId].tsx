@@ -1,3 +1,4 @@
+import { formatARSWhole } from "@pedilo/domain";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback } from "react";
@@ -7,8 +8,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Icon } from "@/components/icon";
 import { PayWebView } from "@/components/pay-webview";
 import { Text } from "@/components/text";
-import { cardPaymentUrl } from "@/lib/card-payment";
-import { font, space, useTheme } from "@/lib/theme";
+import { cardPaymentUrl, type PayMode } from "@/lib/card-payment";
+import { useChangePayment } from "@/lib/change-payment";
+import { font, space, useColorSchemeName, useTheme } from "@/lib/theme";
 
 /**
  * Pago con tarjeta o con la cuenta de Mercado Pago sin salir de la app (ADR 0071). Si se cierra
@@ -18,7 +20,9 @@ export default function PayScreen() {
   const t = useTheme();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { orderId, t: token } = useLocalSearchParams<{ orderId: string; t: string }>();
+  const scheme = useColorSchemeName();
+  const { orderId, t: token, m: mode, total } = useLocalSearchParams<{ orderId: string; t: string; m?: PayMode; total?: string }>();
+  const { canChange, change, changing } = useChangePayment(orderId, token);
 
   const close = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["order", orderId] });
@@ -31,7 +35,7 @@ export default function PayScreen() {
       <View style={[styles.header, { borderBottomColor: t.border }]}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: t.text }]} accessibilityRole="header">
-            Pagar pedido
+            {total ? `Pagar ${formatARSWhole(Number(total))}` : "Pagar pedido"}
           </Text>
           <View style={styles.secure}>
             <Icon name="lock" size={13} color={t.muted} />
@@ -42,7 +46,12 @@ export default function PayScreen() {
           <Icon name="close" color={t.text} />
         </Pressable>
       </View>
-      {orderId && token ? <PayWebView url={cardPaymentUrl(orderId, token)} onDone={close} /> : null}
+      {orderId && token ? <PayWebView url={cardPaymentUrl(orderId, token, mode, scheme)} onDone={close} /> : null}
+      {canChange && (
+        <Pressable onPress={change} disabled={changing} accessibilityRole="button" style={[styles.change, { borderTopColor: t.border }]}>
+          <Text style={[styles.changeText, { color: t.text }]}>{changing ? "Volviendo…" : "Elegir otro medio de pago"}</Text>
+        </Pressable>
+      )}
     </SafeAreaView>
   );
 }
@@ -60,4 +69,6 @@ const styles = StyleSheet.create({
   title: { fontFamily: font.display, fontSize: 18, fontWeight: "700" },
   secure: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
   close: { padding: 4 },
+  change: { minHeight: 52, alignItems: "center", justifyContent: "center", borderTopWidth: StyleSheet.hairlineWidth },
+  changeText: { fontSize: 15, fontWeight: "700" },
 });
