@@ -6,6 +6,7 @@ import { TableSkeleton } from "@/components/table-skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { getMenuPhotoStatus, getMyMerchant, getProductTypes, merchantCall } from "@/lib/api";
+import { inSetup, setupPath } from "@/lib/setup";
 
 import { CatalogTable } from "./catalog-table";
 import { SectionsPanel } from "./sections-panel";
@@ -75,6 +76,14 @@ async function Menu({ params }: { params: Props["params"] }) {
             <AlertDescription>
               Podés ir armando el catálogo. Los clientes lo van a ver cuando tu
               comercio esté aprobado.
+              {inSetup(merchant.status) && (
+                <>
+                  {" "}
+                  <Link href={setupPath(merchantId)} className="font-medium text-foreground underline underline-offset-4">
+                    Seguir con el alta
+                  </Link>
+                </>
+              )}
             </AlertDescription>
           </Alert>
         )

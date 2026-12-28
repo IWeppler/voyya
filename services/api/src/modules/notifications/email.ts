@@ -9,6 +9,7 @@ import {
   EmailKind,
   emailOutbox,
   type EmailOutboxRow,
+  type MerchantEmailData,
   type OrderEmailData,
   OutboxStatus,
 } from "./schema";
@@ -17,7 +18,7 @@ export { renderEmail } from "./email-layout";
 
 /**
  * Emails al cliente (ADR 0032): pedido aceptado, rechazado, cancelado o vencido, y novedades del
- * reclamo. Se encolan en la transacción del hecho con un snapshot de los datos; `processEmailOutbox`
+ * reclamo. Al dueño del comercio, si lo aprobaron o tiene algo que corregir (ADR 0121). Se encolan en la transacción del hecho con un snapshot de los datos; `processEmailOutbox`
  * arma el texto y los manda después, con reintentos. Los emails de la cuenta (confirmación, contraseña) los manda
  * Supabase Auth por su SMTP, no pasan por acá.
  */
@@ -45,7 +46,8 @@ export interface EmailSender {
 // Plantillas
 // ---------------------------------------------------------------------------
 
-export type OrderEmailKind = Exclude<EmailKind, "CLAIM_UPDATE">;
+export type MerchantEmailKind = "MERCHANT_APPROVED" | "MERCHANT_REJECTED";
+export type OrderEmailKind = Exclude<EmailKind, "CLAIM_UPDATE" | MerchantEmailKind>;
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
@@ -109,6 +111,40 @@ export function claimEmail(c: ClaimEmailData, orderUrl: string | null): EmailCon
   return { ...content, subject: `${c.title} · pedido ${c.orderCode}` };
 }
 
+/** Cómo salió la revisión del comercio (ADR 0121). */
+export function merchantEmail(kind: MerchantEmailKind, m: MerchantEmailData, panelUrl: string | null): EmailContent {
+  const footer = "Te escribimos porque registraste un comercio en Voyya.";
+  const link = (path: string, label: string) => (panelUrl ? { label, url: `${panelUrl}${path}` } : null);
+  if (kind === "MERCHANT_REJECTED") {
+    const intro = `Revisamos ${m.merchantName} y hay algo para corregir antes de aprobarlo.`;
+    return {
+      ...renderEmail({
+        preheader: m.reason ?? intro,
+        title: "Falta corregir algo",
+        paragraphs: [intro, ...(m.reason ? [m.reason] : []), "Lo demás quedó guardado: corregí eso y envialo de nuevo."],
+        action: link(`/alta/${m.merchantId}`, "Corregir y enviar"),
+        footer,
+      }),
+      subject: `${m.merchantName}: falta corregir algo`,
+    };
+  }
+  return {
+    ...renderEmail({
+      preheader: `${m.merchantName} ya es parte de Voyya.`,
+      title: "Tu comercio está aprobado",
+      paragraphs: [
+        `${m.merchantName} ya es parte de Voyya.`,
+        m.missingCard
+          ? "Te falta un paso para aparecer en la app: conectar Mercado Pago."
+          : "Entrá al panel para activar los avisos y empezar a recibir pedidos.",
+      ],
+      action: m.missingCard ? link(`/m/${m.merchantId}/profile`, "Conectar Mercado Pago") : link(`/m/${m.merchantId}`, "Entrar al panel"),
+      footer,
+    }),
+    subject: `${m.merchantName} está aprobado en Voyya`,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Encolar
 // ---------------------------------------------------------------------------
@@ -123,8 +159,17 @@ export async function enqueueClaimEmail(tx: DbOrTx, e: { userId: string; orderId
   await tx.insert(emailOutbox).values({ kind: EmailKind.CLAIM_UPDATE, ...e });
 }
 
-/** El email listo para mandar. `appUrl`: URL pública de la app del cliente, para el botón al pedido. */
-export function renderOutboxEmail(row: Pick<EmailOutboxRow, "kind" | "orderId" | "data">, appUrl: string | null): EmailContent {
+/** Las URL públicas de la app del cliente y del panel del comercio, para los botones. Sin ellas, sin botón. */
+export interface EmailUrls {
+  appUrl: string | null;
+  panelUrl?: string | null;
+}
+
+/** El email listo para mandar. */
+export function renderOutboxEmail(row: Pick<EmailOutboxRow, "kind" | "orderId" | "data">, { appUrl, panelUrl }: EmailUrls): EmailContent {
+  if (row.kind === EmailKind.MERCHANT_APPROVED || row.kind === EmailKind.MERCHANT_REJECTED) {
+    return merchantEmail(row.kind, row.data as MerchantEmailData, panelUrl ?? null);
+  }
   const orderUrl = appUrl && row.orderId ? `${appUrl}/order/${row.orderId}` : null;
   return row.kind === EmailKind.CLAIM_UPDATE
     ? claimEmail(row.data as ClaimEmailData, orderUrl)
@@ -147,7 +192,7 @@ const backoffMs = (attempts: number) => Math.min(60_000 * 2 ** (attempts - 1), 3
 export async function processEmailOutbox(
   db: Db,
   sender: EmailSender | null,
-  opts: { appUrl: string | null } = { appUrl: null },
+  urls: EmailUrls = { appUrl: null },
   now = new Date(),
   batchSize = 20,
 ): Promise<number> {
@@ -181,7 +226,7 @@ export async function processEmailOutbox(
       await finish(db, row.id, { status: OutboxStatus.SKIPPED, lastError: "El usuario no tiene email" });
       continue;
     }
-    const content = renderOutboxEmail(row, opts.appUrl);
+    const content = renderOutboxEmail(row, urls);
     const result = await sender.send({ to, ...content, idempotencyKey: `email-${row.id}` });
     if (result.ok) {
       await finish(db, row.id, { status: OutboxStatus.SENT, sentAt: now, providerId: result.id, lastError: null });

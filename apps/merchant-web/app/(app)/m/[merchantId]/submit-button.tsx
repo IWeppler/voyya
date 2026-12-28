@@ -18,7 +18,7 @@ export function SubmitForReview({ merchantId, resubmit }: { merchantId: string; 
         </Alert>
       )}
       <div>
-        <SubmitButton pendingText="Enviando…">{resubmit ? "Volver a enviar a revisión" : "Enviar a revisión"}</SubmitButton>
+        <SubmitButton size="lg" pendingText="Enviando…">{resubmit ? "Volver a enviar a revisión" : "Enviar a revisión"}</SubmitButton>
       </div>
     </form>
   );

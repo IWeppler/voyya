@@ -10,6 +10,8 @@ export interface TypeOption {
   id: string;
   name: string;
   group: string | null;
+  /** Otras palabras con las que se lo busca: «asado» encuentra «Parrilla». */
+  keywords?: string;
 }
 
 /** Sin tildes ni mayúsculas, para que «cafe» encuentre «Café». */
@@ -43,7 +45,8 @@ export function ProductTypeCombobox({
       isItemEqualToValue={(a, b) => a.id === b.id}
       filter={(o, query) => {
         const q = normalize(query.trim());
-        return !q || normalize(o.name).includes(q) || normalize(o.group ?? "").includes(q);
+        // Desde el comienzo de una palabra: «asado» no es «envasados».
+        return !q || ` ${normalize(`${o.name} ${o.group ?? ""} ${o.keywords ?? ""}`)}`.includes(` ${q}`);
       }}
       openOnInputClick
       autoHighlight

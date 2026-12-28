@@ -5,16 +5,17 @@ import { Suspense } from "react";
 import { ClosuresEditor } from "@/components/closures-editor";
 import { HoursEditor } from "@/components/hours-editor";
 import { LocationForm } from "@/components/location-form";
-import { OnboardingSteps } from "@/components/onboarding-steps";
 import { PageHeader } from "@/components/page-header";
 import { PrepTimeForm } from "@/components/prep-time-form";
 import { SchedulingForm } from "@/components/scheduling-form";
+import { SetupCard } from "@/components/setup/setup-card";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getMyMerchant, getReferenceData, operationsLocked } from "@/lib/api";
 import { mainLocation } from "@/lib/location";
+import { inSetup } from "@/lib/setup";
 
 import { addClosure, createBranch, removeClosure, saveHours, savePrepTime, saveScheduling, updateBranch } from "../actions";
 
@@ -25,21 +26,19 @@ type Props = PageProps<"/m/[merchantId]/local">;
  * Por detrás es la única sucursal del comercio; el panel no habla de sucursales. Se entra desde
  * «Mi comercio», que es su lugar en el menú.
  */
-export default function LocalPage({ params, searchParams }: Props) {
+export default function LocalPage({ params }: Props) {
   return (
     <Suspense fallback={<TableSkeleton rows={8} />}>
-      <Local params={params} searchParams={searchParams} />
+      <Local params={params} />
     </Suspense>
   );
 }
 
-async function Local({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
-  const [{ merchantId }, query] = await Promise.all([params, searchParams]);
+async function Local({ params }: Pick<Props, "params">) {
+  const { merchantId } = await params;
   const [merchant, { cities }] = await Promise.all([getMyMerchant(merchantId), getReferenceData()]);
   const branch = mainLocation(merchant);
   const locked = operationsLocked(merchant.status);
-  // Todavía no se envió a revisión (o hay que corregir algo): se muestra lo que falta completar.
-  const pendingReview = merchant.status === "DRAFT" || merchant.status === "REJECTED";
   const zonesBase = branch ? `/m/${merchant.id}/branches/${branch.id}/zones` : "";
 
   return (
@@ -60,23 +59,7 @@ async function Local({ params, searchParams }: Pick<Props, "params" | "searchPar
         </Alert>
       )}
 
-      {!branch && query.incompleto && (
-        <Alert>
-          <AlertDescription>Tu comercio quedó registrado. Falta la dirección del local: cargala acá abajo.</AlertDescription>
-        </Alert>
-      )}
-
-      {pendingReview && !merchant.onboarding.ready && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Para enviar a revisión</CardTitle>
-            <CardDescription>Completá esto y lo enviás desde «Mi comercio».</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <OnboardingSteps merchant={merchant} />
-          </CardContent>
-        </Card>
-      )}
+      {inSetup(merchant.status) && <SetupCard merchant={merchant} />}
 
       <Card id="direccion" className="scroll-mt-20">
         <CardHeader>

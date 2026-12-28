@@ -86,6 +86,10 @@ export const NotificationKind = {
   REFUND_BLOCKED: "REFUND_BLOCKED",
   /** Al admin: Android o Apple rechazan los avisos a los celulares (ADR 0114). */
   PUSH_FAILING: "PUSH_FAILING",
+  /** Al admin: un comercio espera revisión (ADR 0121). */
+  MERCHANT_SUBMITTED: "MERCHANT_SUBMITTED",
+  /** Al comercio: lo aprobaron o tiene algo que corregir (ADR 0121). */
+  MERCHANT_REVIEWED: "MERCHANT_REVIEWED",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];
 
@@ -211,11 +215,14 @@ export const EmailKind = {
   ORDER_CANCELLED: "ORDER_CANCELLED",
   ORDER_EXPIRED: "ORDER_EXPIRED",
   CLAIM_UPDATE: "CLAIM_UPDATE",
+  /** Al dueño del comercio: cómo salió la revisión (ADR 0121). */
+  MERCHANT_APPROVED: "MERCHANT_APPROVED",
+  MERCHANT_REJECTED: "MERCHANT_REJECTED",
 } as const;
 export type EmailKind = (typeof EmailKind)[keyof typeof EmailKind];
 
 /**
- * Outbox de emails al cliente (ADR 0032). Se escribe en la transacción del hecho con un snapshot de
+ * Outbox de emails al cliente (ADR 0032) y al dueño del comercio (ADR 0121). Se escribe en la transacción del hecho con un snapshot de
  * los datos; el texto y el destinatario (el email vigente del usuario) se resuelven al mandar. Un
  * worker lo envía con reintentos, igual que los avisos push.
  */
@@ -261,6 +268,15 @@ export interface ClaimEmailData {
   body: string;
 }
 
-export type EmailData = OrderEmailData | ClaimEmailData;
+export interface MerchantEmailData {
+  merchantId: string;
+  merchantName: string;
+  /** Qué tiene que corregir, si se rechazó. */
+  reason: string | null;
+  /** Aprobado, pero no aparece en la app hasta conectar Mercado Pago (ADR 0071). */
+  missingCard: boolean;
+}
+
+export type EmailData = OrderEmailData | ClaimEmailData | MerchantEmailData;
 
 export type EmailOutboxRow = typeof emailOutbox.$inferSelect;

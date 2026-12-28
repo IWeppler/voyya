@@ -29,7 +29,7 @@ export const merchants = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     displayName: text("display_name").notNull(),
     legalName: text("legal_name").notNull(),
-    /** CUIT normalizado (11 dígitos). */
+    /** CUIT (11 dígitos) o DNI (7 u 8), solo números. */
     taxId: text("tax_id").notNull(),
     slug: text("slug").notNull(),
     categoryId: uuid("category_id")
@@ -93,7 +93,7 @@ export const merchants = pgTable(
       "merchants_status_check",
       sql`${t.status} IN ('DRAFT', 'PENDING_REVIEW', 'APPROVED', 'REJECTED', 'SUSPENDED')`,
     ),
-    check("merchants_tax_id_check", sql`${t.taxId} ~ '^[0-9]{11}$'`),
+    check("merchants_tax_id_check", sql`${t.taxId} ~ '^([0-9]{7,8}|[0-9]{11})$'`),
     check("merchants_prep_minutes_check", sql`${t.prepMinutes} IS NULL OR ${t.prepMinutes} BETWEEN 5 AND 120`),
     check("merchants_delay_check", sql`(${t.delayMinutes} IS NULL) = (${t.delayUntil} IS NULL) AND (${t.delayMinutes} IS NULL OR ${t.delayMinutes} BETWEEN 5 AND 60)`),
     check("merchants_payment_method_check", sql`${t.acceptsCash} OR ${t.acceptsTransfer}`),

@@ -1,6 +1,7 @@
 "use client";
 
 import { AnalyticsSession, type AnalyticsEventName, type AnalyticsEvents } from "@pedilo/domain";
+import { isSetupSlug } from "@pedilo/web-utils";
 import posthog from "posthog-js";
 
 let initialized = false;
@@ -42,6 +43,8 @@ export function track<E extends AnalyticsEventName>(event: E, properties: Analyt
 export function merchantScreen(path: string): { screen: string; merchantId: string | null } | null {
   if (path === "/") return { screen: "merchants", merchantId: null };
   if (path === "/onboarding") return { screen: "onboarding", merchantId: null };
+  const setup = /^\/alta\/([0-9a-f-]{36})\/([^/]+)$/.exec(path);
+  if (setup) return isSetupSlug(setup[2]!) ? { screen: `alta/${setup[2]}`, merchantId: setup[1]! } : null;
   const match = /^\/m\/([0-9a-f-]{36})(?:\/([^/]+))?/.exec(path);
   const sections = ["orders", "menu", "promotions", "banners", "local", "branches", "billing", "couriers", "reports", "ratings", "claims", "store", "profile"];
   if (!match || (match[2] && !sections.includes(match[2]))) return null;

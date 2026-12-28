@@ -1,5 +1,5 @@
 import type { AdminMerchantDetail } from "@pedilo/api-client";
-import { formatARS, formatCuit, OnboardingIssue, toArgentineMobile, VEHICLE_LABELS } from "@pedilo/domain";
+import { formatARS, formatTaxId, OnboardingIssue, taxIdLabel, toArgentineMobile, VEHICLE_LABELS } from "@pedilo/domain";
 import { formatDateTime, ONBOARDING_ISSUE_LABELS, scheduleByDay } from "@pedilo/web-utils";
 import { Check } from "reicon-react";
 import Link from "next/link";
@@ -62,7 +62,7 @@ export async function MerchantSignups() {
             </p>
           ))}
           <p className="text-muted-foreground tabular-nums">
-            {m.legalName}, CUIT {formatCuit(m.taxId)}
+            {m.legalName}, {taxIdLabel(m.taxId)} {formatTaxId(m.taxId)}
           </p>
           <Readiness merchant={m} />
           <details>

@@ -1,6 +1,8 @@
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3002";
 export const PRIVACY_URL = process.env.NEXT_PUBLIC_PRIVACY_URL ?? "https://comercios-voyya.vercel.app/privacidad";
+/** Donde un comercio crea su cuenta y arranca el alta guiada (ADR 0121). */
+export const MERCHANT_SIGNUP_URL = process.env.NEXT_PUBLIC_MERCHANT_SIGNUP_URL ?? "https://comercios-voyya.vercel.app/login?modo=registro";
 
 /** Dónde abre Voyya. Las demás localidades se escriben a mano en los formularios. */
 export const LAUNCH_CITY = "Tostado";

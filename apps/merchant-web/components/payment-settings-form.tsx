@@ -8,16 +8,21 @@ import { Bank, Money } from "reicon-react";
 import { FormField, fieldA11y } from "@/components/form-field";
 import { PaymentIcon, paymentRowClass } from "@/components/payment-method-row";
 import { SaveButton } from "@/components/save-button";
+import { SetupSubmit } from "@/components/setup/footer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 
 /** Efectivo, transferencia y los datos para transferir (ADR 0011). */
 export function PaymentSettingsForm({
   action,
   payment,
+  setupBackHref,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   payment: PaymentSettings;
+  /** En el alta guiada: a dónde vuelve. Guardar pasa al paso siguiente. */
+  setupBackHref?: string;
 }) {
   const [state, formAction] = useActionState(action, initialFormState);
   const v = state.values;
@@ -41,7 +46,7 @@ export function PaymentSettingsForm({
             <Money />
           </PaymentIcon>
           <span className="flex-1">Efectivo</span>
-          <Switch name="acceptsCash" checked={cash} onChange={setCash} />
+          <Switch name="acceptsCash" checked={cash} onCheckedChange={setCash} />
         </label>
 
         <div>
@@ -50,7 +55,7 @@ export function PaymentSettingsForm({
               <Bank />
             </PaymentIcon>
             <span className="flex-1">Transferencia o billetera virtual</span>
-            <Switch name="acceptsTransfer" checked={transfer} onChange={setTransfer} />
+            <Switch name="acceptsTransfer" checked={transfer} onCheckedChange={setTransfer} />
           </label>
 
           {transfer && (
@@ -88,20 +93,7 @@ export function PaymentSettingsForm({
         </div>
       </div>
 
-      <SaveButton state={state} />
+      {setupBackHref ? <SetupSubmit backHref={setupBackHref} /> : <SaveButton state={state} />}
     </form>
-  );
-}
-
-function Switch({ name, checked, onChange }: { name: string; checked: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <input
-      type="checkbox"
-      role="switch"
-      name={name}
-      checked={checked}
-      onChange={(e) => onChange(e.target.checked)}
-      className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-muted-foreground/30 transition-colors before:absolute before:top-0.5 before:left-0.5 before:size-4 before:rounded-full before:bg-background before:transition-transform checked:bg-primary checked:before:translate-x-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none motion-reduce:before:transition-none"
-    />
   );
 }

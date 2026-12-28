@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { UserMenu } from "@/components/user-menu";
 import { getCurrentUser, getMyMerchant } from "@/lib/api";
 import { getLaunchSteps, serverPending } from "@/lib/launch";
+import { cn } from "@/lib/utils";
 
 import { logout } from "../../../login/actions";
 import { AvailabilityControl } from "./availability";
@@ -23,7 +24,7 @@ type Params = LayoutProps<"/m/[merchantId]">["params"];
 /**
  * Panel de un comercio: sidebar con las secciones (Pedidos primero, colapsable a íconos) y la
  * cuenta al pie; a la derecha, el navbar con el título de la página (lo pone `PageHeader`) y la
- * campana de avisos. En celular el sidebar es un cajón.
+ * campana de avisos. En celular el sidebar ocupa toda la pantalla.
  * El aviso de pedidos nuevos queda visible en todas las páginas (SPEC §10).
  */
 export default function MerchantLayout({ children, params }: LayoutProps<"/m/[merchantId]">) {
@@ -102,13 +103,22 @@ async function Sidebar({ params }: { params: Params }) {
 
   return (
     <>
-      <div className="flex h-14 items-center gap-3 border-b px-4 md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0">
+      <div className="flex h-14 items-center gap-3 border-b pr-16 pl-4 md:px-4 md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0">
         <Link
           href="/"
           title="Voyya Comercios"
-          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-foreground text-sm font-bold text-background"
+          aria-label="Voyya Comercios, inicio"
+          className={cn(
+            "flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg text-sm font-bold",
+            merchant.logoUrl ? "bg-muted" : "bg-foreground text-background",
+          )}
         >
-          {merchant.displayName.charAt(0).toUpperCase()}
+          {merchant.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- ya viene optimizada (WebP) desde la API
+            <img src={merchant.logoUrl} alt="" className="size-full object-cover" />
+          ) : (
+            merchant.displayName.charAt(0).toUpperCase()
+          )}
         </Link>
         <div className="grid min-w-0 justify-items-start md:group-data-[collapsed=true]/sidebar:hidden">
           <span className="flex min-w-0 max-w-full items-center gap-1 text-sm font-semibold">

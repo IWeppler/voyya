@@ -12,7 +12,7 @@ import {
   merchantStateMachine,
   MerchantRole,
   MerchantStatus,
-  normalizeCuit,
+  normalizeTaxId,
   type OnboardingProblem,
   OnboardingIssue,
   onboardingProblems,
@@ -33,6 +33,7 @@ import { getCategory } from "../catalog/service";
 import { activeSurcharges, findActiveCityBySlug, getCity, surchargedFee } from "../geography/service";
 import { getUserSummaries } from "../identity/service";
 import { countAvailableProducts } from "../menu/service";
+import { notifyMerchantReviewed, notifyMerchantSubmitted } from "../notifications/merchant-review";
 import {
   branchClosures,
   type BranchClosureRow,
@@ -503,7 +504,7 @@ export async function registerMerchant(
       .values({
         displayName: input.displayName,
         legalName: input.legalName,
-        taxId: normalizeCuit(input.taxId),
+        taxId: normalizeTaxId(input.taxId),
         slug: await uniqueMerchantSlug(tx, slugify(input.displayName)),
         categoryId: input.categoryId,
         contactPhone: input.contactPhone,
@@ -594,7 +595,7 @@ export async function updateMerchantProfile(
       .set({
         ...(input.displayName !== undefined && { displayName: input.displayName }),
         ...(input.legalName !== undefined && { legalName: input.legalName }),
-        ...(input.taxId !== undefined && { taxId: normalizeCuit(input.taxId) }),
+        ...(input.taxId !== undefined && { taxId: normalizeTaxId(input.taxId) }),
         ...(input.categoryId !== undefined && { categoryId: input.categoryId }),
         ...(input.contactPhone !== undefined && { contactPhone: input.contactPhone }),
         ...(input.contactEmail !== undefined && { contactEmail: input.contactEmail }),
@@ -766,6 +767,7 @@ export async function submitMerchant(db: Db, merchantId: string, actor: Actor): 
       before: { status: merchant.status },
       after: { status: row.status },
     });
+    await notifyMerchantSubmitted(tx, { merchantId, merchantName: row.displayName, resubmitted: merchant.status === MerchantStatus.REJECTED });
     return { ...detail, ...toMerchantDto(row) };
   });
 }
@@ -1583,6 +1585,17 @@ async function review(
       entityId: merchantId,
       before: { status: current.status },
       after: { status: to, rejectionReason: reason },
+    });
+    const owners = await tx
+      .select({ userId: merchantMembers.userId })
+      .from(merchantMembers)
+      .where(and(eq(merchantMembers.merchantId, merchantId), eq(merchantMembers.role, MerchantRole.OWNER)));
+    const { requireCardPayment } = await getListingSettings(tx);
+    await notifyMerchantReviewed(tx, owners.map((o) => o.userId), to === MerchantStatus.APPROVED, {
+      merchantId,
+      merchantName: current.displayName,
+      reason,
+      missingCard: requireCardPayment && !current.acceptsMercadoPago && !current.cardPaymentExempt,
     });
   });
   return getMerchantForAdmin(db, merchantId);

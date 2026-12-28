@@ -91,6 +91,13 @@ describe("registro de comercio", () => {
     expect(productAsRubro.json().error.details).toMatchObject({ field: "categoryId" });
   });
 
+  it("acepta DNI de quien no tiene CUIT y lo guarda sin puntos", async () => {
+    const res = await register(stranger, { displayName: "Tortas de Ana", taxId: "12.345.678" });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().taxId).toBe("12345678");
+    expect((await register(stranger, { taxId: "123456" })).statusCode).toBe(400);
+  });
+
   it("sin sesión no se puede registrar", async () => {
     const res = await ctx.app.inject({ method: "POST", url: "/v1/merchants", payload: {} });
     expect(res.statusCode).toBe(401);

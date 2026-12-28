@@ -1,0 +1,2 @@
+ALTER TABLE "merchants" DROP CONSTRAINT "merchants_tax_id_check";--> statement-breakpoint
+ALTER TABLE "merchants" ADD CONSTRAINT "merchants_tax_id_check" CHECK ("merchants"."tax_id" ~ '^([0-9]{7,8}|[0-9]{11})$');

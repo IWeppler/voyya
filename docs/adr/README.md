@@ -107,6 +107,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0118](0118-entregado-no-es-cobrado.md) | Entregado no es cobrado: el efectivo se recibe antes de finalizar | Aceptada |
 | [0119](0119-encuestas-sin-terminar.md) | Las encuestas se guardan a medida que se contestan | Aceptada |
 | [0120](0120-titulos-con-motivo-tiempo-y-recomendados.md) | Títulos con motivo, tiempo por defecto y recomendados por calificación | Aceptada |
+| [0121](0121-alta-guiada-del-comercio.md) | Alta guiada del comercio, una cosa por pantalla | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

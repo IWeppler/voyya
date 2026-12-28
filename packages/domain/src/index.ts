@@ -10,6 +10,7 @@ export * from "./pricing";
 export * from "./merchants";
 export * from "./schedule";
 export * from "./cuit";
+export * from "./tax-id";
 export * from "./menu";
 export * from "./settlements";
 export * from "./addresses";

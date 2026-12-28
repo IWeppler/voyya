@@ -20,8 +20,9 @@ const SHARE: Record<SurveyAudience, { path: string; label: string; text: string 
   },
 };
 
-/** Abre el menú de compartir del celular; donde no hay, WhatsApp y copiar el link. */
-export function ShareSurvey({ audience }: { audience: SurveyAudience }) {
+/** Abre el menú de compartir del celular; donde no hay, WhatsApp y copiar el link. `quiet`: hay otro botón principal. */
+export function ShareSurvey({ audience, quiet }: { audience: SurveyAudience; quiet: boolean }) {
+  const main = quiet ? "button quiet" : "button";
   const { path, label, text } = SHARE[audience];
   const url = `${SITE_URL}${path}?origen=compartido`;
   const [native, setNative] = useState(false);
@@ -53,12 +54,12 @@ export function ShareSurvey({ audience }: { audience: SurveyAudience }) {
       <p>{label}</p>
       <div className="share-actions">
         {native ? (
-          <button type="button" className="button" onClick={share}>
+          <button type="button" className={main} onClick={share}>
             Compartir
           </button>
         ) : (
           <>
-            <a className="button" href={`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`} target="_blank" rel="noreferrer">
+            <a className={main} href={`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`} target="_blank" rel="noreferrer">
               Mandar por WhatsApp
             </a>
             <button type="button" className="button quiet" onClick={copy}>

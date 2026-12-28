@@ -1,4 +1,4 @@
-import { DELIVERY_COURIERS, isValidCuit, MerchantStatus, OnboardingIssue } from "@pedilo/domain";
+import { DELIVERY_COURIERS, isValidTaxId, MerchantStatus, OnboardingIssue } from "@pedilo/domain";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
@@ -170,16 +170,16 @@ const merchantDetailSchema = merchantSchema.extend({
 const ownerSchema = z.object({ id: z.uuid(), email: z.string().nullable(), phone: z.string().nullable() }).nullable();
 
 const phoneSchema = z.string().trim().min(6).max(30);
-const cuitSchema = z
+const taxIdSchema = z
   .string()
   .trim()
-  .refine(isValidCuit, { message: "CUIT inválido (revisá el dígito verificador)" });
+  .refine(isValidTaxId, { message: "Revisá el número: el CUIT tiene 11 dígitos y el DNI, 7 u 8" });
 const amountSchema = z.number().int().min(0).max(10_000_000);
 
 const registerBody = z.object({
   displayName: nameSchema,
   legalName: z.string().trim().min(2).max(120),
-  taxId: cuitSchema.describe("CUIT, con o sin guiones"),
+  taxId: taxIdSchema.describe("CUIT o DNI, con o sin guiones ni puntos"),
   categoryId: z.uuid().describe("Rubro (categoría de tipo MERCHANT)"),
   contactPhone: phoneSchema,
   contactEmail: z.email().nullable().optional(),

@@ -118,7 +118,7 @@ const workers = workersOff ? [] : [
     name: "email-outbox",
     intervalMs: config.push.outboxSweepMs,
     log: app.log,
-    run: () => processEmailOutbox(db, emailSender, { appUrl: config.email.customerAppUrl }),
+    run: () => processEmailOutbox(db, emailSender, { appUrl: config.email.customerAppUrl, panelUrl: config.email.merchantPanelUrl }),
   }),
   // Publicidad recién enviada (ADR 0105): el comercio está mirando la pantalla, así que va seguido.
   startIntervalWorker({

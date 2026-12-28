@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "9mb" },
     optimizePackageImports: ["reicon-react"],
   },
+  // En desarrollo, sin esto la página se ve por 127.0.0.1 pero no responde: Next bloquea sus recursos.
+  allowedDevOrigins: ["127.0.0.1"],
   cacheComponents: true,
   // Fotos en almacenamiento local (ADR 0017): la API devuelve `/media/...`. El navegador nunca
   // habla con la API directo, así que el panel las sirve reenviando a la API.
