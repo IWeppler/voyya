@@ -411,12 +411,7 @@ export default function CartScreen() {
   const cashPaysWith = paymentMethod !== "CASH" || cashChoice === null ? null : cashChoice === "exact" ? total : cashChoice;
   const cashShort = cashPaysWith !== null && cashPaysWith < total;
   const prepMinutes = menu.data?.merchant.prepMinutes ?? null;
-  const eta =
-    prepMinutes == null
-      ? null
-      : mode === "DELIVERY"
-        ? `Llega en ${etaLabel({ prepMinutes, acceptsDelivery: true })}`
-        : `Listo en ${prepMinutes} min`;
+  const eta = !menu.data ? null : mode === "DELIVERY" ? `Llega en ${etaLabel({ prepMinutes, acceptsDelivery: true })}` : etaLabel({ prepMinutes, acceptsDelivery: false });
   const expanded = open === undefined ? (timing === "LATER" && !slot ? "when" : null) : open;
   const toggle = (row: Row | null) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);

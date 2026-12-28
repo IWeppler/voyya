@@ -66,6 +66,8 @@ const envSchema = z
      */
     POSTHOG_API_KEY: z.string().min(10).optional(),
     POSTHOG_HOST: z.url().default("https://us.i.posthog.com"),
+    /** Clima para los títulos del inicio (ADR 0120). MET Norway pide el nombre y el sitio de la app, p. ej. `Voyya https://…`. Sin esto, apagado. */
+    WEATHER_USER_AGENT: z.string().min(5).optional(),
     /** URL pública de la app del cliente (web): el email lleva un botón a `/order/{id}`. Sin esto, sin botón. */
     CUSTOMER_APP_URL: z.url().optional(),
     /**
@@ -167,6 +169,7 @@ export interface Config {
   /** Administración de Supabase Auth (borrar usuarios): con SUPABASE_URL y SUPABASE_SECRET_KEY. */
   /** PostHog (ADR 0062). null = sin analítica. */
   analytics: { apiKey: string; host: string } | null;
+  weatherUserAgent: string | null;
   supabaseAdmin: { url: string; secretKey: string } | null;
   /** Catálogo maestro (ADR 0042). */
   masterCatalog: { url: string; key: string } | null;
@@ -254,6 +257,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       env.MEDIA_STORAGE === "supabase"
         ? { driver: "supabase", url: env.SUPABASE_URL!.replace(/\/+$/, ""), secretKey: env.SUPABASE_SECRET_KEY!, bucket: env.SUPABASE_STORAGE_BUCKET }
         : { driver: "local", dir: env.MEDIA_LOCAL_DIR },
+    weatherUserAgent: env.WEATHER_USER_AGENT ?? null,
     analytics: env.POSTHOG_API_KEY ? { apiKey: env.POSTHOG_API_KEY, host: env.POSTHOG_HOST.replace(/\/+$/, "") } : null,
     supabaseAdmin:
       env.SUPABASE_URL && env.SUPABASE_SECRET_KEY ? { url: env.SUPABASE_URL.replace(/\/+$/, ""), secretKey: env.SUPABASE_SECRET_KEY } : null,

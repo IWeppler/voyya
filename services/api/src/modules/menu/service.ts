@@ -819,12 +819,15 @@ async function listPrices(db: DbOrTx, rows: Array<{ id: string; priceMinor: numb
 
 /**
  * «Platos para probar»: productos con foto, activos y no pausados, de los comercios dados (los de la
- * ciudad). Abiertos primero y repartidos entre comercios, para que uno con muchas fotos no tape al resto.
+ * ciudad). Abiertos primero, después los mejor calificados, y repartidos entre comercios, para que uno
+ * con muchas fotos no tape al resto. Sin promedio público todavía, cuenta como `UNRATED`: ni premio ni castigo.
  */
+const UNRATED = 4;
 export async function listCityDishes(
   db: DbOrTx,
   cityMerchants: Array<{ id: string; slug: string; displayName: string; openNow: boolean }>,
   limit = 12,
+  ratings: ReadonlyMap<string, { average: number }> = new Map(),
 ): Promise<CityDishDto[]> {
   if (cityMerchants.length === 0) return [];
   // Como mucho `limit` por comercio: con uno solo en la ciudad alcanzan para llenar la lista.
@@ -849,7 +852,8 @@ export async function listCityDishes(
     .as("ranked");
   const rows = await db.select().from(ranked).where(lte(ranked.position, limit)).orderBy(asc(ranked.position));
   const byMerchant = groupBy(rows, (r) => r.merchantId);
-  const ordered = [...cityMerchants].sort((a, b) => Number(b.openNow) - Number(a.openNow));
+  const stars = (m: { id: string }) => ratings.get(m.id)?.average ?? UNRATED;
+  const ordered = [...cityMerchants].sort((a, b) => Number(b.openNow) - Number(a.openNow) || stars(b) - stars(a));
 
   // Una vuelta por comercio por ronda: el primero de cada uno, después el segundo…
   const picked: Array<{ p: (typeof rows)[number]; m: (typeof ordered)[number] }> = [];

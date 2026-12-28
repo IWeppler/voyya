@@ -7524,7 +7524,7 @@ export interface paths {
         };
         /**
          * Platos para probar: productos con foto de los comercios de la ciudad
-         * @description Activos y no pausados, de comercios de comida (rubro gastronomía) abiertos ahora, con sucursal en la ciudad. Repartidos entre comercios (ADR 0028, ADR 0073). 404 si la ciudad no existe.
+         * @description Activos y no pausados, de comercios de comida (rubro gastronomía) abiertos ahora, con sucursal en la ciudad. Repartidos entre comercios, los mejor calificados primero (ADR 0028, ADR 0073, ADR 0120). 404 si la ciudad no existe.
          */
         get: {
             parameters: {

@@ -6,7 +6,10 @@ import {
   DAYPARTS,
   type DaypartKey,
   localWeekdayMinute,
+  type Occasion,
+  occasionsFor,
   OrderStatus,
+  type Weather,
 } from "@pedilo/domain";
 import { randomBytes } from "node:crypto";
 
@@ -16,6 +19,7 @@ import type { Db, DbOrTx } from "../../db/client";
 import { badRequest, notFound } from "../../lib/errors";
 import { groupBy } from "../../lib/group-by";
 import { media, mediaUrl, processBanner } from "../../lib/media";
+import { currentWeather } from "../../lib/weather";
 import { type Actor, recordAudit } from "../audit/service";
 import { categories, CategoryKind } from "../catalog/schema";
 import { cities } from "../geography/schema";
@@ -361,8 +365,9 @@ export async function saveDaypart(db: Db, key: DaypartKey, foodTypeIds: string[]
 /**
  * Productos con foto de esos comercios, de esos tipos de comida (sin tipos, todos), repartidos: el
  * primero de cada comercio, después el segundo… Así un comercio con mucho menú no llena la fila.
+ * Con `dishes`, por el nombre del plato en vez del tipo.
  */
-async function productIdsByFoodType(db: DbOrTx, merchantIds: string[], foodTypeIds: string[], limit: number): Promise<string[]> {
+async function productIdsByFoodType(db: DbOrTx, merchantIds: string[], foodTypeIds: string[], limit: number, dishes?: string): Promise<string[]> {
   if (merchantIds.length === 0) return [];
   const ranked = db
     .select({
@@ -374,7 +379,7 @@ async function productIdsByFoodType(db: DbOrTx, merchantIds: string[], foodTypeI
     .where(
       and(
         inArray(products.merchantId, merchantIds),
-        foodTypeIds.length ? inArray(products.categoryId, foodTypeIds) : undefined,
+        dishes ? sql`${products.name} ~* ${dishes}` : foodTypeIds.length ? inArray(products.categoryId, foodTypeIds) : undefined,
         eq(products.active, true),
         eq(products.available, true),
         isNotNull(products.imagePath),
@@ -421,10 +426,11 @@ async function orderable(db: DbOrTx, open: CityMerchantDto[], ids: string[]) {
 
 /**
  * Lo que va arriba en el inicio de la ciudad: la campaña activa de mayor prioridad que se muestra a
- * esta hora o, si no hay, la colección del momento del día. Solo comercios abiertos: nada de lo que
+ * esta hora o, si no hay, la colección del momento del día, con otro título y otros platos si la fecha
+ * o el clima lo piden (ADR 0120). Solo comercios abiertos: nada de lo que
  * se muestra queda sin poder pedirse. null si no hay nada que mostrar.
  */
-export async function cityMoment(db: Db, citySlug: string, now = new Date()): Promise<MomentDto | null | undefined> {
+export async function cityMoment(db: Db, citySlug: string, now = new Date(), weather: Weather | null = currentWeather(citySlug, now)): Promise<MomentDto | null | undefined> {
   const [city] = await db.select({ id: cities.id, timezone: cities.timezone }).from(cities).where(and(eq(cities.slug, citySlug), eq(cities.active, true)));
   if (!city) return undefined;
   const all = (await listApprovedMerchantsInCity(db, citySlug)) ?? [];
@@ -459,12 +465,36 @@ export async function cityMoment(db: Db, citySlug: string, now = new Date()): Pr
 
   const part = currentDaypart(local);
   if (!part) return null;
+  const food = open.filter((m) => m.food);
+  const collection = (title: string, list: MomentDto["products"]): MomentDto => ({ kind: "DAYPART", campaignId: null, daypart: part.key, title, subtitle: null, imageUrl: null, sponsorName: null, products: list, merchants: [] });
+
+  // La cena de pasada la medianoche es de la noche anterior.
+  const evening = new Date(now.getTime() - (part.key === "DINNER" && local.minute < 6 * 60 ? 6 * 3_600_000 : 0));
+  const [month, day] = new Intl.DateTimeFormat("en-US", { timeZone: city.timezone, month: "numeric", day: "numeric" }).format(evening).split("/").map(Number);
+  for (const occasion of occasionsFor(part.key, { month: month!, day: day! }, weather)) {
+    const list = await occasionProducts(db, open, food.map((m) => m.id), occasion);
+    if (list) return collection(occasion.title, list);
+  }
+
   const config = (await getDayparts(db)).find((d) => d.key === part.key)!;
   if (config.foodTypeIds.length === 0) return null;
-  const food = open.filter((m) => m.food);
   const list = await orderable(db, open, await productIdsByFoodType(db, food.map((m) => m.id), config.foodTypeIds, PRODUCTS_LIMIT));
   if (list.length < DAYPART_MIN) return null;
-  return { kind: "DAYPART", campaignId: null, daypart: part.key, title: part.title, subtitle: null, imageUrl: null, sponsorName: null, products: list, merchants: [] };
+  return collection(part.title, list);
+}
+
+/** Los platos de una ocasión, primero los que se piden por nombre. null si no alcanzan para sostener el título. */
+async function occasionProducts(db: DbOrTx, open: CityMerchantDto[], merchantIds: string[], occasion: Occasion) {
+  const types = await db
+    .select({ id: categories.id })
+    .from(categories)
+    .where(and(eq(categories.kind, CategoryKind.PRODUCT), inArray(categories.slug, [...occasion.foodTypes])));
+  const named = occasion.dishes ? await orderable(db, open, await productIdsByFoodType(db, merchantIds, [], PRODUCTS_LIMIT, occasion.dishes)) : [];
+  if (occasion.needsDish && named.length === 0) return null;
+  const typed = types.length ? await orderable(db, open, await productIdsByFoodType(db, merchantIds, types.map((t) => t.id), PRODUCTS_LIMIT)) : [];
+  const taken = new Set(named.map((p) => p.productId));
+  const list = [...named, ...typed.filter((p) => !taken.has(p.productId))].slice(0, PRODUCTS_LIMIT);
+  return list.length >= DAYPART_MIN ? list : null;
 }
 
 export async function trackCampaign(

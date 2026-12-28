@@ -2,7 +2,10 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { orders, products } from "../src/db/schema";
+import { weatherAt } from "../src/lib/weather";
 import { cityMoment } from "../src/modules/campaigns/service";
+
+import { listCityDishes } from "../src/modules/menu/service";
 
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
@@ -146,10 +149,51 @@ describe("campañas del inicio (ADR 0104)", () => {
     // Desayuno con solo un café: muy poco para una fila.
     expect(await cityMoment(ctx.db, "tostado", new Date("2027-03-02T11:00:00Z"))).toBeNull();
 
+    // Con frío cambia el título (ADR 0120); con calor al mediodía, no.
+    const at = (temperatureC: number, raining = false) => ({ temperatureC, raining });
+    expect(await cityMoment(ctx.db, "tostado", tuesdayNoon, at(8))).toMatchObject({ kind: "DAYPART", daypart: "LUNCH", title: "Con este frío, ni salgas" });
+    expect(await cityMoment(ctx.db, "tostado", tuesdayNoon, at(38))).toMatchObject({ title: "¿Qué almorzamos hoy?" });
+    // Un 29 sin ñoquis a la venta, el de siempre; con ñoquis, van primero.
+    const day29 = new Date("2027-04-29T15:00:00Z");
+    expect(await cityMoment(ctx.db, "tostado", day29, null)).toMatchObject({ title: "¿Qué almorzamos hoy?" });
+    await ctx.db.update(products).set({ name: "Ñoquis de papa" }).where(eq(products.id, ids.Napolitana!));
+    // Un solo plato no alcanza para la fila.
+    expect(await cityMoment(ctx.db, "tostado", day29, null)).toMatchObject({ title: "¿Qué almorzamos hoy?" });
+    await ctx.db.update(products).set({ name: "Ñoqui relleno" }).where(eq(products.id, ids.Muzzarella!));
+    await ctx.db.update(products).set({ name: "NOQUIS con tuco" }).where(eq(products.id, ids["Coca 1,5 L"]!));
+    const gnocchi = await cityMoment(ctx.db, "tostado", day29, null);
+    expect(gnocchi?.title).toBe("Es 29, hay ñoquis");
+    expect(gnocchi?.products).toHaveLength(3);
+    // 0:30 del 30: la cena todavía es la del 29.
+    expect(await cityMoment(ctx.db, "tostado", new Date("2027-04-30T03:30:00Z"), null)).toMatchObject({ title: "Es 29, hay ñoquis" });
+    await ctx.db.update(products).set({ name: "Napolitana" }).where(eq(products.id, ids.Napolitana!));
+    await ctx.db.update(products).set({ name: "Muzzarella" }).where(eq(products.id, ids.Muzzarella!));
+    await ctx.db.update(products).set({ name: "Coca 1,5 L" }).where(eq(products.id, ids["Coca 1,5 L"]!));
+
     // El admin saca las pizzas del almuerzo: ya no hay colección.
     const dayparts = await req("PUT", "/v1/admin/home-dayparts/LUNCH", { token: admin, payload: { foodTypeIds: [cafeteria] } });
     expect(dayparts.json().find((d: { key: string }) => d.key === "LUNCH")).toMatchObject({ custom: true, foodTypeIds: [cafeteria] });
     expect(await cityMoment(ctx.db, "tostado", tuesdayNoon)).toBeNull();
+  });
+
+  it("lee el clima de la hora que corresponde", () => {
+    const hour = (time: string, temp: number, rain?: number) => ({ time, data: { instant: { details: { air_temperature: temp } }, ...(rain !== undefined && { next_1_hours: { details: { precipitation_amount: rain } } }) } });
+    const forecast = { properties: { timeseries: [hour("2027-03-02T14:00:00Z", 20, 0), hour("2027-03-02T15:00:00Z", 11, 1.2), hour("2027-03-02T16:00:00Z", 9)] } };
+    expect(weatherAt(forecast, new Date("2027-03-02T15:40:00Z"))).toEqual({ temperatureC: 11, raining: true });
+    expect(weatherAt(forecast, new Date("2027-03-02T16:10:00Z"))).toEqual({ temperatureC: 9, raining: false });
+    expect(weatherAt({ properties: { timeseries: [] } }, new Date())).toBeNull();
+  });
+
+  it("los platos recomendados empiezan por el comercio mejor calificado (ADR 0120)", async () => {
+    const pool = [
+      { id: pizzeria, slug: "a", displayName: "A", openNow: true },
+      { id: cafe, slug: "b", displayName: "B", openNow: true },
+    ];
+    const first = async (ratings?: Map<string, { average: number }>) => (await listCityDishes(ctx.db, pool, 12, ratings))[0]!.merchant.slug;
+    expect(await first()).toBe("a");
+    expect(await first(new Map([[cafe, { average: 4.8 }]]))).toBe("b");
+    // Uno mal calificado queda detrás del que todavía no tiene promedio.
+    expect(await first(new Map([[pizzeria, { average: 2.9 }]]))).toBe("b");
   });
 
   it("cuenta vistas, toques, agregados y los pedidos que trajo", async () => {

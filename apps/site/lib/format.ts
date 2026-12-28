@@ -2,10 +2,7 @@ import type { CityMerchant } from "@pedilo/api-client";
 import { formatARSWhole, WEEKDAY_NAMES } from "@pedilo/domain";
 
 /** Los mismos textos que arma la app (`lib/merchant-labels.ts`). */
-export function etaLabel(m: { prepMinutes: number | null; acceptsDelivery: boolean }): string | null {
-  if (m.prepMinutes == null) return null;
-  return m.acceptsDelivery ? `${m.prepMinutes + 10}–${m.prepMinutes + 20} min` : `Listo en ${m.prepMinutes} min`;
-}
+export { etaLabel } from "@pedilo/domain";
 
 type Opening = { inDays: number; weekday: number; time: string };
 

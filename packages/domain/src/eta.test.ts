@@ -1,16 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { estimateArrival, isEtaLate } from "./eta";
+import { estimateArrival, etaLabel, isEtaLate } from "./eta";
 
 const now = new Date("2026-12-04T00:00:00.000Z"); // 21:00 en Argentina
 const min = (d: Date) => Math.round((d.getTime() - now.getTime()) / 60_000);
 
 describe("hora estimada de llegada (ADR 0057)", () => {
-  it("en cocina: preparación + viaje; sin cargar usa 25 min", () => {
+  it("en cocina: preparación + viaje; sin cargar, de 30 a 45 min", () => {
     const w = estimateArrival({ now, stage: "KITCHEN", fulfillment: "DELIVERY", prepMinutes: 20, scheduledFor: null });
     expect([min(w.from), min(w.to)]).toEqual([30, 40]);
     const d = estimateArrival({ now, stage: "KITCHEN", fulfillment: "DELIVERY", prepMinutes: null, scheduledFor: null });
-    expect([min(d.from), min(d.to)]).toEqual([35, 45]);
+    expect([min(d.from), min(d.to)]).toEqual([30, 45]);
+  });
+
+  it("el texto dice lo mismo que la hora estimada", () => {
+    expect(etaLabel({ prepMinutes: 15, acceptsDelivery: true })).toBe("25–35 min");
+    expect(etaLabel({ prepMinutes: null, acceptsDelivery: true })).toBe("30–45 min");
+    expect(etaLabel({ prepMinutes: 15, acceptsDelivery: false })).toBe("Listo en 15 min");
+    expect(etaLabel({ prepMinutes: null, acceptsDelivery: false })).toBe("Listo en 30 min");
   });
 
   it("retiro: preparación y una franja de 10 min; listo, ya", () => {

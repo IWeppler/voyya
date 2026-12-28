@@ -1,25 +1,14 @@
-import { WEEKDAY_NAMES } from "@pedilo/domain";
+import { DEFAULT_PREP_MINUTES, WEEKDAY_NAMES } from "@pedilo/domain";
+
+export { etaLabel } from "@pedilo/domain";
 
 /**
  * Textos que la app arma con datos del comercio (ADR 0029). En un solo lugar para que el inicio y
  * el menú digan lo mismo.
  */
 
-/** Viaje típico en una ciudad chica (Tostado), sumado a la preparación para el rango con envío. */
-const TRAVEL_MINUTES = { min: 10, max: 20 } as const;
-
-/**
- * Tiempo estimado: «25–35 min» con envío, «Listo en 15 min» si es solo retiro. `null` si el
- * comercio no cargó su tiempo de preparación.
- */
-export function etaLabel(m: { prepMinutes: number | null; acceptsDelivery: boolean }): string | null {
-  if (m.prepMinutes == null) return null;
-  if (!m.acceptsDelivery) return `Listo en ${m.prepMinutes} min`;
-  return `${m.prepMinutes + TRAVEL_MINUTES.min}–${m.prepMinutes + TRAVEL_MINUTES.max} min`;
-}
-
-/** Minutos para ordenar por «Más rápidos» (sin dato, al final). */
-export const etaSortKey = (m: { prepMinutes: number | null }) => m.prepMinutes ?? Number.MAX_SAFE_INTEGER;
+/** Minutos para ordenar por «Más rápidos» (sin dato, el promedio). */
+export const etaSortKey = (m: { prepMinutes: number | null }) => m.prepMinutes ?? DEFAULT_PREP_MINUTES;
 
 /** «Abre 20:00», «Abre mañana 11:00», «Abre el lunes 11:00». `null` si no abre en la semana. */
 export function opensLabel(next: { inDays: number; weekday: number; time: string } | null): string | null {

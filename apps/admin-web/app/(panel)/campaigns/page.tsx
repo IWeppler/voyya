@@ -34,6 +34,10 @@ export default function CampaignsPage() {
               Cuando no hay una campaña activa, el inicio muestra platos de comercios abiertos según el momento del día. Elegí qué tipos de comida van en cada uno, así no aparece
               una hamburguesa a las 8 de la mañana.
             </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              El título cambia solo en las fechas patrias, San Valentín, los 29, y con lluvia, mucho calor o mucho frío, si hay platos que lo acompañen. Una campaña activa siempre gana.
+              Clima: MET Norway (CC BY 4.0).
+            </p>
           </div>
           <Suspense fallback={<TableSkeleton rows={2} />}>
             <Dayparts />

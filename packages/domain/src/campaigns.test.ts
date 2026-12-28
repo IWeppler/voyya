@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CAMPAIGN_TEMPLATES, campaignPhase, campaignShowsNow, currentDaypart, easterSunday } from "./campaigns";
+import { CAMPAIGN_TEMPLATES, campaignPhase, campaignShowsNow, currentDaypart, easterSunday, occasionsFor } from "./campaigns";
 
 const base = { startsAt: new Date("2027-02-12T03:00:00Z"), endsAt: new Date("2027-02-15T03:00:00Z"), dailyFromMinute: null, dailyToMinute: null, weekdays: [], paused: false };
 
@@ -33,6 +33,21 @@ describe("campañas (ADR 0104)", () => {
     // 0:30 del domingo: la cena del sábado.
     expect(currentDaypart({ weekday: 0, minute: 30 })?.title).toBe("El finde se disfruta");
     expect(currentDaypart({ weekday: 2, minute: 3 * 60 })).toBeNull();
+  });
+
+  it("títulos con motivo: solo en su fecha o su clima (ADR 0120)", () => {
+    const keys = (...args: Parameters<typeof occasionsFor>) => occasionsFor(...args).map((o) => o.key);
+    const mild = { temperatureC: 24, raining: false };
+    expect(keys("LUNCH", { month: 8, day: 12 }, mild)).toEqual([]);
+    expect(keys("LUNCH", { month: 8, day: 12 }, null)).toEqual([]);
+    expect(keys("LUNCH", { month: 7, day: 9 }, { temperatureC: 6, raining: true })).toEqual(["patria", "frio"]);
+    expect(keys("DINNER", { month: 5, day: 25 }, null)).toEqual(["patria"]);
+    expect(keys("DINNER", { month: 8, day: 29 }, null)).toEqual(["noquis"]);
+    expect(keys("SNACK", { month: 8, day: 12 }, { temperatureC: 18, raining: true })).toEqual(["lluvia"]);
+    expect(keys("SNACK", { month: 1, day: 12 }, { temperatureC: 34, raining: false })).toEqual(["calor"]);
+    // Con 38° al mediodía nadie almuerza helado.
+    expect(keys("LUNCH", { month: 1, day: 12 }, { temperatureC: 38, raining: false })).toEqual([]);
+    expect(keys("DINNER", { month: 2, day: 14 }, mild)).toEqual(["san-valentin"]);
   });
 
   it("Pascua y Semana Santa", () => {
