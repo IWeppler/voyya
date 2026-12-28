@@ -1,16 +1,15 @@
-import { ApiError, fieldErrors, type Order, type PublicProduct, unwrap } from "@pedilo/api-client";
+import { ApiError, fieldErrors, type PublicProduct, unwrap } from "@pedilo/api-client";
 import {
   addressTitle,
   distanceMeters,
   FAR_FROM_ADDRESS_METERS,
   formatARSWhole,
-  isOrderFinal,
   type LatLng,
   zonesForDropoff,
 } from "@pedilo/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { BackHandler, KeyboardAvoidingView, LayoutAnimation, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -24,11 +23,12 @@ import { Button, Centered, Loading } from "@/components/ui";
 import { api, useBranchSlots, useCustomerProfile, useMerchantCategories, useMerchantMenu, useOrderQuote } from "@/lib/api";
 import { forgetSource, sourceFor } from "@/lib/attribution";
 import { onAnalyticsReady, track } from "@/lib/analytics";
-import { cardLabel, rejectionMessage, setEnteredCard, useEnteredCard } from "@/lib/card-form";
+import { cardLabel, setEnteredCard, useEnteredCard } from "@/lib/card-form";
 import { openCardPayment } from "@/lib/card-payment";
 import { type CartLine, useCart } from "@/lib/cart";
 import { pendingCheckout } from "@/lib/checkout-key";
 import { clearRestoredDraft, peekRestoredDraft, saveDraft } from "@/lib/checkout-draft";
+import { afterPlacing, CardRejected, createCheckoutPayment, EarlierOrderFinished } from "@/lib/checkout-payment";
 import { useDeliveryAddress } from "@/lib/addresses";
 import { useRequireAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth";
@@ -38,37 +38,31 @@ import { useMyOrders } from "@/lib/my-orders";
 import { useQuickAdd } from "@/lib/quick-add";
 import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
 
-/** La confirmación encontró un pedido anterior que ya terminó (ADR 0114): no se hizo ninguno nuevo. */
-class EarlierOrderFinished extends Error {
-  constructor(readonly placed: { order: Pick<Order, "id" | "code" | "createdAt"> & { merchant: { name: string } }; trackingToken: string }) {
-    super("EARLIER_ORDER_FINISHED");
-  }
-}
-
-/** Lo que el checkout usa del pedido recién hecho. */
-type PlacedOrder = Pick<Order, "id" | "code" | "createdAt" | "status" | "paymentMethod" | "totalMinor"> & { merchant: { name: string } };
-
 /** Una clave por intento de cobro: un reintento de red no cobra dos veces. */
 const newAttemptKey = () => `card-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-/** La tarjeta no pasó: el pedido queda esperando y se cobra con la siguiente. */
-class CardRejected extends Error {}
-
-const cancelUnpaid = (orderId: string, token: string) =>
-  unwrap(
-    api.POST("/v1/public/orders/{orderId}/cancel", {
-      params: { path: { orderId }, header: { "x-order-token": token } },
-      body: { reason: "Cambió el pedido antes de pagar", onlyIfUnpaid: true },
-    }),
-  ).catch(() => {}); // Si no se pudo, vence solo.
-
-/** El comercio no puede cobrar online: la API lo avisa antes de intentar el cobro (ADR 0071). */
-const CARD_UNAVAILABLE: Record<string, string> = {
-  MP_NOT_CONNECTED: "El comercio no puede cobrar con Mercado Pago en este momento. Elegí otro medio de pago.",
-  MP_NEEDS_REAUTH: "El comercio no puede cobrar con Mercado Pago en este momento. Elegí otro medio de pago.",
-  MP_DISABLED: "El pago online no está disponible en este momento. Elegí otro medio de pago.",
-  MP_UNAVAILABLE: "Mercado Pago no responde. Probá en unos minutos o elegí otro medio de pago.",
-};
+/** El rechazo, el reintento y el cambio de medio se deciden en `checkout-payment`; acá, cómo se le pide a la API. */
+const newCheckoutPayment = () =>
+  createCheckoutPayment({
+    charge: ({ order, trackingToken }, card) =>
+      unwrap(
+        api.POST("/v1/public/orders/{orderId}/payments", {
+          params: {
+            path: { orderId: order.id },
+            header: { "x-order-token": trackingToken, "idempotency-key": newAttemptKey() },
+          },
+          body: { token: card.token, paymentMethodId: card.paymentMethodId, issuerId: card.issuerId, payer: card.payer },
+        }),
+      ),
+    cancelUnpaid: (orderId, token) =>
+      unwrap(
+        api.POST("/v1/public/orders/{orderId}/cancel", {
+          params: { path: { orderId }, header: { "x-order-token": token } },
+          body: { reason: "Cambió el pedido antes de pagar", onlyIfUnpaid: true },
+        }),
+      ),
+    onCardUsed: () => setEnteredCard(null),
+  });
 
 /** Mensajes para los errores de negocio de POST /v1/public/orders (ADR 0007). */
 const REASON_MESSAGES: Record<string, string> = {
@@ -247,14 +241,8 @@ export default function CartScreen() {
   // Tarjeta cargada antes de pagar (ADR 0071).
   const card = useEnteredCard();
   useEffect(() => () => setEnteredCard(null), []);
-  // Pedido cuya tarjeta fue rechazada: si no cambió nada, el reintento cobra ese mismo.
-  const unpaid = useRef<{ order: PlacedOrder; trackingToken: string; body: string } | null>(null);
-  useEffect(
-    () => () => {
-      if (unpaid.current) void cancelUnpaid(unpaid.current.order.id, unpaid.current.trackingToken);
-    },
-    [],
-  );
+  const [payment] = useState(newCheckoutPayment);
+  useEffect(() => () => payment.leave(), [payment]);
 
   const submit = useMutation({
     mutationFn: async () => {
@@ -298,79 +286,31 @@ export default function CartScreen() {
               notes: l.notes,
             })),
       };
-      const signature = JSON.stringify(body);
-      let pending = unpaid.current;
-      if (pending && pending.body !== signature) {
-        await cancelUnpaid(pending.order.id, pending.trackingToken);
-        pending = unpaid.current = null;
-      }
-      let result: { order: PlacedOrder; trackingToken: string; replayed: boolean };
-      if (pending) {
-        result = { order: pending.order, trackingToken: pending.trackingToken, replayed: false };
-      } else {
-        // La misma hasta saber qué pasó con el pedido: repetir la confirmación no lo duplica (ADR 0114).
-        const idempotencyKey = await pendingCheckout.keyFor(user!.id, cart!.merchantSlug);
-        result = await unwrap(api.POST("/v1/public/orders", { params: { header: { "idempotency-key": idempotencyKey } }, body }));
-        await pendingCheckout.forget(user!.id, cart!.merchantSlug).catch(() => {});
-        // Una confirmación anterior había llegado y ese pedido ya terminó: lo de ahora es otro pedido.
-        if (result.replayed && isOrderFinal(result.order.status)) throw new EarlierOrderFinished(result);
-      }
-      if (choice !== "CARD" || !card || result.order.status !== "PENDING_PAYMENT") {
-        // Ese pedido sigue en su pantalla (por ejemplo, para pagarlo en Mercado Pago): no se anula al salir de acá.
-        unpaid.current = null;
-        return { ...result, paid: false };
-      }
-
-      // Con la tarjeta ya cargada, «Pagar» cobra acá mismo. El token sirve una sola vez.
-      setEnteredCard(null);
-      const { order, trackingToken } = result;
-      const rejected = (message: string) => {
-        unpaid.current = { order, trackingToken, body: signature };
-        return new CardRejected(message);
-      };
-      try {
-        const payment = await unwrap(
-          api.POST("/v1/public/orders/{orderId}/payments", {
-            params: {
-              path: { orderId: order.id },
-              header: { "x-order-token": trackingToken, "idempotency-key": newAttemptKey() },
-            },
-            body: { token: card.token, paymentMethodId: card.paymentMethodId, issuerId: card.issuerId, payer: card.payer },
-          }),
-        );
-        if (payment.status === "REJECTED") throw rejected(rejectionMessage(payment.statusDetail));
-        unpaid.current = null;
-        return { ...result, paid: payment.status === "APPROVED" };
-      } catch (err) {
-        if (err instanceof CardRejected) throw err;
-        const reason = err instanceof ApiError ? (err.details as { reason?: string } | undefined)?.reason : undefined;
-        if (reason === "PAYMENT_FAILED") throw rejected(rejectionMessage(null));
-        const unavailable = reason && CARD_UNAVAILABLE[reason];
-        if (unavailable) throw rejected(unavailable);
-        // Sin respuesta clara pudo haber cobrado: se sigue desde el pedido, que muestra cómo quedó.
-        unpaid.current = null;
-        return { ...result, paid: false };
-      }
+      return payment.place({
+        body,
+        choice,
+        card,
+        createOrder: async () => {
+          // La misma hasta saber qué pasó con el pedido: repetir la confirmación no lo duplica (ADR 0114).
+          const idempotencyKey = await pendingCheckout.keyFor(user!.id, cart!.merchantSlug);
+          const created = await unwrap(api.POST("/v1/public/orders", { params: { header: { "idempotency-key": idempotencyKey } }, body }));
+          await pendingCheckout.forget(user!.id, cart!.merchantSlug).catch(() => {});
+          return created;
+        },
+      });
     },
     onSuccess: ({ order, trackingToken, replayed, paid }) => {
       forgetSource();
-      const toMercadoPago = order.status === "PENDING_PAYMENT" && choice === "WALLET";
-      // Falta pagar: se guarda el checkout por si quiere otro medio.
-      if (order.status === "PENDING_PAYMENT" && !paid) {
+      const next = afterPlacing({ order, replayed, paid }, choice);
+      if (next.keepDraft) {
         void saveDraft(order.id, { cart: cart!, fulfillment, zoneId, when, slot, notes, forSomeoneElse, recipientName, recipientPhone, coupon, ageOk });
       }
       setPlaced({ cart, itemCount, subtotalMinor });
       save({ id: order.id, token: trackingToken, code: order.code, merchantName: order.merchant.name, createdAt: order.createdAt });
       clear();
       void queryClient.invalidateQueries({ queryKey: ["customer", "orders"] });
-      // Con efectivo o transferencia el pedido ya está hecho: se celebra al llegar al seguimiento.
-      // Con tarjeta se celebra cuando el pago se aprueba (lo ve la pantalla del pedido).
-      router.replace({
-        pathname: "/order/[id]",
-        params: { id: order.id, ...(replayed ? { recovered: "1" } : (paid || order.paymentMethod !== "MERCADO_PAGO") && { celebrate: "1" }) },
-      });
-      // Con la cuenta de Mercado Pago el pago se termina allá.
-      if (toMercadoPago) openCardPayment(router, order.id, trackingToken, { mode: "wallet", totalMinor: order.totalMinor });
+      router.replace({ pathname: "/order/[id]", params: { id: order.id, ...next.params } });
+      if (next.openWallet) openCardPayment(router, order.id, trackingToken, { mode: "wallet", totalMinor: order.totalMinor });
     },
     onError: (err) => {
       if (err instanceof CardRejected) {

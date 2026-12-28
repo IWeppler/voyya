@@ -19,6 +19,8 @@
   - Si el comercio no puede cobrar online (sin conexión con Mercado Pago), también se queda en el checkout y propone otro medio: la API lo avisa antes de cobrar.
   - Si después del rechazo elige la cuenta de Mercado Pago, se paga ese mismo pedido: salir del checkout no lo anula.
   - Si el formulario no carga, la página lo dice y deja reintentar.
+  - Si el pedido rechazado venció mientras se cargaba otra tarjeta, se hace uno nuevo y se cobra con esa.
+  - Estas reglas están en `checkout-payment` (app de clientes), con sus tests; `cart.tsx` es la pantalla.
   - Con la cuenta de Mercado Pago no se puede sin Wallet Connect, que requiere habilitación comercial y no documenta cobros repartidos.
   - El SDK nativo (Kotlin y Swift) queda para después: necesita un módulo propio y la API de Orders, sin reparto documentado.
 - **Pago dentro de la app:** la misma página de la API (Card Payment Brick) se abre en una pantalla de la app con un WebView, en vez del navegador.
