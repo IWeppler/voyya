@@ -3298,6 +3298,10 @@
                                     ],
                                     "description": "Lo que contestó en el cuestionario"
                                   },
+                                  "surveyUnfinished": {
+                                    "type": "boolean",
+                                    "description": "Lo dejó por la mitad: `survey` tiene lo que llegó a contestar"
+                                  },
                                   "promoOptIn": {
                                     "type": "boolean"
                                   },
@@ -3315,6 +3319,7 @@
                                   "source",
                                   "answers",
                                   "survey",
+                                  "surveyUnfinished",
                                   "promoOptIn",
                                   "createdAt"
                                 ],
@@ -49658,6 +49663,10 @@
                                     ],
                                     "description": "Lo que contestó en el cuestionario"
                                   },
+                                  "surveyUnfinished": {
+                                    "type": "boolean",
+                                    "description": "Lo dejó por la mitad: `survey` tiene lo que llegó a contestar"
+                                  },
                                   "promoOptIn": {
                                     "type": "boolean"
                                   },
@@ -49675,6 +49684,7 @@
                                   "source",
                                   "answers",
                                   "survey",
+                                  "surveyUnfinished",
                                   "promoOptIn",
                                   "createdAt"
                                 ],
@@ -96894,6 +96904,322 @@
         }
       }
     },
+    "/v1/public/surveys/progress": {
+      "post": {
+        "summary": "Guardar un cuestionario sin terminar",
+        "tags": [
+          "interest"
+        ],
+        "description": "Guarda las respuestas válidas y descarta el resto. No cambia un cuestionario ya terminado. 400 INVALID_CONTACT o INVALID_ANSWERS (sin nombre).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "CUSTOMER",
+                      "MERCHANT"
+                    ]
+                  },
+                  "answers": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 40
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 400
+                        },
+                        {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 40
+                          }
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "contact": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 254,
+                        "description": "Celular argentino, o email si es un cliente"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "source": {
+                    "description": "De qué link o QR vino",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "trap": {
+                    "description": "Siempre vacío: lo llenan los bots",
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "audience",
+                  "answers"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/public/survey-spots": {
       "get": {
         "summary": "Lugares con descuento que quedan para comercios",
@@ -97455,6 +97781,12 @@
                           ],
                           "description": "Lo que deja de vender por mes el comercio del medio, según sus números"
                         },
+                        "unfinished": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Empezaron el cuestionario y no lo terminaron. No suman en el total"
+                        },
                         "comments": {
                           "type": "array",
                           "items": {
@@ -97511,6 +97843,7 @@
                         "questions",
                         "merchantsLosing",
                         "lostPerMonthMinor",
+                        "unfinished",
                         "comments",
                         "wantedMerchants"
                       ],
@@ -97587,6 +97920,12 @@
                           ],
                           "description": "Lo que deja de vender por mes el comercio del medio, según sus números"
                         },
+                        "unfinished": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Empezaron el cuestionario y no lo terminaron. No suman en el total"
+                        },
                         "comments": {
                           "type": "array",
                           "items": {
@@ -97643,6 +97982,7 @@
                         "questions",
                         "merchantsLosing",
                         "lostPerMonthMinor",
+                        "unfinished",
                         "comments",
                         "wantedMerchants"
                       ],
@@ -97719,6 +98059,12 @@
                           ],
                           "description": "Lo que deja de vender por mes el comercio del medio, según sus números"
                         },
+                        "unfinished": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Empezaron el cuestionario y no lo terminaron. No suman en el total"
+                        },
                         "comments": {
                           "type": "array",
                           "items": {
@@ -97775,6 +98121,7 @@
                         "questions",
                         "merchantsLosing",
                         "lostPerMonthMinor",
+                        "unfinished",
                         "comments",
                         "wantedMerchants"
                       ],
@@ -98283,6 +98630,10 @@
                             ],
                             "description": "Lo que contestó en el cuestionario"
                           },
+                          "surveyUnfinished": {
+                            "type": "boolean",
+                            "description": "Lo dejó por la mitad: `survey` tiene lo que llegó a contestar"
+                          },
                           "promoOptIn": {
                             "type": "boolean"
                           },
@@ -98300,6 +98651,7 @@
                           "source",
                           "answers",
                           "survey",
+                          "surveyUnfinished",
                           "promoOptIn",
                           "createdAt"
                         ],

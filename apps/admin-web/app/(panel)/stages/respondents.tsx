@@ -4,7 +4,7 @@ import { localArgentinePhone } from "@pedilo/domain";
 import { useState } from "react";
 
 import { ContactButton } from "@/components/contacts/contact-button";
-import { names, type Person } from "@/components/contacts/person";
+import { leftAt, names, type Person } from "@/components/contacts/person";
 import { PersonPanel } from "@/components/contacts/person-panel";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -33,7 +33,10 @@ export function Respondents({ people, hasSurvey }: { people: Person[]; hasSurvey
           {people.map((p) => {
             const { title, owner } = names(p);
             const reach = localArgentinePhone(p.phone) || p.email || "";
-            const status = hasSurvey && <Badge variant={p.survey ? "secondary" : "outline"}>{p.survey ? "Contestó" : "Le falta"}</Badge>;
+            const left = leftAt(p);
+            const status = hasSurvey && (
+              <Badge variant={p.survey && !left ? "secondary" : "outline"}>{left ? `Quedó en el paso ${left.step} de ${left.total}` : p.survey ? "Contestó" : "Le falta"}</Badge>
+            );
             return (
               <TableRow key={p.id} className="relative">
                 <TableCell className="w-full max-w-0 py-2 pl-4">

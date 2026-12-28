@@ -71,7 +71,7 @@ export async function listMerchantDirectory(db: Db, now = new Date()) {
     .map((contact) => ({
       merchantId: null,
       contact,
-      name: "businessName" in contact.answers ? contact.answers.businessName : (contact.name ?? ""),
+      name: "businessName" in contact.answers ? contact.answers.businessName : String(contact.survey?.businessName ?? contact.name ?? ""),
       category: null,
       phone: contact.phone,
       contactPhone: contact.phone ?? "",

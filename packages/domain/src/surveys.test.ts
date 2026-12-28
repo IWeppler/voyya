@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkSurvey, discountSpotsLeft, lostPerMonthMinor, signupAnswers, surveyQuestions, surveyScreens } from "./surveys";
+import { checkSurvey, discountSpotsLeft, lostPerMonthMinor, partialSurvey, signupAnswers, surveyQuestions, surveyScreens, surveyStep } from "./surveys";
 
 const merchant = {
   businessName: "Pizzería Luis",
@@ -17,7 +17,7 @@ const merchant = {
   delivery: "HIRED",
   priceStyle: "FIXED",
   monthlyFee: "FROM_10_TO_20",
-  nextStep: "DEMO",
+  launch: "YES",
   personName: "Luis",
 };
 const customer = {
@@ -111,7 +111,36 @@ describe("cuestionarios", () => {
 
   it("al comercio le pregunta qué le falla y cuánto pierde antes de contarle qué es Voyya", () => {
     const order = ids("MERCHANT", {});
-    expect(order.slice(-5)).toEqual(["messages", "slow-reply", "lost", "voyya", "contact"]);
+    expect(order.slice(-5)).toEqual(["messages", "slow-reply", "lost", "voyya", "launch"]);
+  });
+
+  it("al final le pregunta si contamos con él para el lanzamiento, y le dice que lo ayudamos (ADR 0115)", () => {
+    const last = surveyScreens("MERCHANT", {}).at(-1)!;
+    expect(last.questions[0]!.key).toBe("launch");
+    expect(last.intro?.join(" ")).toContain("te ayudamos con todo");
+    expect(checkSurvey("MERCHANT", { ...merchant, launch: undefined })).toEqual({ ok: false, errors: { launch: "Elegí una opción." } });
+  });
+
+  it("lo primero es el nombre, para poder llamar a quien no termina (ADR 0119)", () => {
+    for (const audience of ["MERCHANT", "CUSTOMER"] as const) {
+      const first = surveyScreens(audience, {})[0]!;
+      expect(first.id).toBe("contact");
+      expect(first.questions.map((q) => q.key)).toContain("personName");
+    }
+  });
+
+  it("sin terminar, guarda solo lo que está bien y dice en qué pantalla quedó", () => {
+    const answers = { businessName: "Pizzería Luis ", personName: "Luis", category: "FOOD", weeklyOrders: "INVENTADA", lostOrders: -1, otra: "x" };
+    expect(partialSurvey("MERCHANT", answers)).toEqual({ businessName: "Pizzería Luis", personName: "Luis", category: "FOOD" });
+    expect(surveyStep("MERCHANT", { businessName: "Pizzería Luis", personName: "Luis" })).toMatchObject({ step: 2, total: 8, title: "¿Qué vendés?" });
+    expect(surveyStep("MERCHANT", { ...merchant, launch: undefined })).toMatchObject({ step: 8, total: 8 });
+    expect(surveyStep("MERCHANT", {})).toMatchObject({ step: 1 });
+  });
+
+  it("puede no saber cuántas ventas perdió, pero sí tiene que decir cuánto vale una", () => {
+    expect(checkSurvey("MERCHANT", { ...merchant, lostOrders: "UNSURE" })).toEqual({ ok: true, answers: { ...merchant, lostOrders: "UNSURE" } });
+    expect(checkSurvey("MERCHANT", { ...merchant, ticketMinor: "UNSURE" })).toMatchObject({ ok: false, errors: { ticketMinor: expect.any(String) } });
+    expect(lostPerMonthMinor("UNSURE", 1_200_000)).toBeNull();
   });
 
   it("«Nada, salió todo bien» no se combina con otras opciones", () => {

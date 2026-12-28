@@ -66,7 +66,7 @@ export default function PrivacyPage() {
         <List>
           <li>
             Nombre, celular o email, localidad y tus respuestas: para contactarte por lo que pediste y saber cuánto interés hay
-            en Voyya. Te mandamos novedades y promociones solo si lo aceptás en el formulario.
+            en Voyya. En los cuestionarios las guardamos a medida que avanzás, aunque no los termines. Te mandamos novedades y promociones solo si lo aceptás en el formulario.
           </li>
           <li>Si mostramos esos resultados a patrocinadores o socios, van solo los totales, sin datos de personas.</li>
         </List>

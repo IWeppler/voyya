@@ -37,7 +37,7 @@ const merchant = {
     buyersOfTen: "FROM_2_TO_4",
     priceStyle: "COMMISSION",
     commissionRate: "UP_TO_3",
-    nextStep: "NOTHING",
+    launch: "NO",
     personName: "Luis",
   },
 };
@@ -81,6 +81,49 @@ describe("cuestionarios (ADR 0089)", () => {
     await ctx.app.inject({ method: "POST", url: "/v1/public/interest", payload: { audience: "CUSTOMER", name: "Ana", contact, city: "Ceres", promoOptIn: true, answers }, remoteAddress: "10.1.1.1" });
     await post({ ...customer, contact });
     expect((await get("/v1/admin/interest?audience=CUSTOMER")).items[0]).toMatchObject({ name: "Ana", city: "Ceres", promoOptIn: true, answers, survey: customer.answers });
+  });
+
+  describe("sin terminar (ADR 0119)", () => {
+    const progress = (payload: object) => ctx.app.inject({ method: "POST", url: "/v1/public/surveys/progress", payload: { contact, ...payload }, remoteAddress: "10.1.2.1" });
+    const started = { audience: "MERCHANT", answers: { businessName: "Pizzería Luis", personName: "Luis", category: "FOOD", weeklyOrders: "INVENTADA" } };
+
+    it("queda guardada con lo que contestó, y no suma en resultados ni ocupa un lugar con descuento", async () => {
+      expect((await progress(started)).statusCode).toBe(200);
+      const { items } = await get("/v1/admin/interest?audience=MERCHANT");
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({ name: "Luis", answers: {}, surveyUnfinished: true, survey: { businessName: "Pizzería Luis", personName: "Luis", category: "FOOD" } });
+      expect((await get("/v1/admin/interest/results")).MERCHANT).toMatchObject({ total: 0, unfinished: 1 });
+      expect((await ctx.app.inject({ method: "GET", url: "/v1/public/survey-spots" })).json().spotsLeft).toBe(5);
+      expect((await get("/v1/admin/merchant-directory")).items).toMatchObject([{ name: "Pizzería Luis", freeSpot: false }]);
+    });
+
+    it("al terminarla es la misma persona, y un avance que llega tarde no la cambia", async () => {
+      await progress(started);
+      expect((await post({ ...merchant, contact })).json()).toMatchObject({ freeSpot: true });
+      await progress(started);
+      const { items } = await get("/v1/admin/interest?audience=MERCHANT");
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({ surveyUnfinished: false, survey: merchant.answers, answers: { businessName: "Pizzería Luis", category: "FOOD", delivery: "NONE", weeklyOrders: "UP_TO_20" } });
+      expect((await get("/v1/admin/interest/results")).MERCHANT).toMatchObject({ total: 1, unfinished: 0 });
+    });
+
+    it("los lugares van por quién termina primero, no por quién empieza", async () => {
+      await progress(started);
+      for (let i = 0; i < 5; i++) expect((await post(merchant)).json().freeSpot).toBe(true);
+      expect((await post({ ...merchant, contact })).json().freeSpot).toBe(false);
+    });
+
+    it("sin nombre o sin celular no guarda, y a un bot tampoco", async () => {
+      expect((await progress({ ...started, contact: "123" })).statusCode).toBe(400);
+      expect((await progress({ ...started, answers: { businessName: "Pizzería Luis" } })).statusCode).toBe(400);
+      expect((await progress({ ...started, trap: "x" })).statusCode).toBe(200);
+      expect(await ctx.db.select().from(surveyResponses)).toHaveLength(0);
+    });
+  });
+
+  it("el celular con 15 o sin característica es la misma persona (ADR 0119)", async () => {
+    for (const written of ["3491 15 555124", "15 555124", "555124", contact]) expect((await post({ ...customer, contact: written })).statusCode).toBe(201);
+    expect((await get("/v1/admin/interest?audience=CUSTOMER")).items).toMatchObject([{ phone: "+5493491555124" }]);
   });
 
   it("pide un celular, no un email", async () => {

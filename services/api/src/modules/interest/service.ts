@@ -27,7 +27,7 @@ export async function saveInterest(db: Db, input: InterestInput, now = new Date(
   await upsertSignup(db, { ...input, answers }, { now, keepAnswers: !input.answers });
 }
 
-/** Desde un cuestionario (`keepAnswers`): si ya estaba anotada, no toca lo que dejó en el formulario corto. */
+/** Desde un cuestionario (`keepAnswers`): si ya estaba anotada, no toca lo que dejó en el formulario corto. Vacío se completa. */
 export async function upsertSignup(
   db: DbOrTx,
   input: {
@@ -46,8 +46,8 @@ export async function upsertSignup(
   if (!contact || (input.audience !== "CUSTOMER" && !contact.phone)) {
     throw badRequest(
       input.audience === "CUSTOMER"
-        ? "Revisá el celular (sin 0 ni 15) o el email."
-        : "Revisá el celular: va con la característica, sin 0 ni 15.",
+        ? "Revisá el celular o el email."
+        : "Revisá el celular: le faltan o le sobran números.",
       { reason: "INVALID_CONTACT" },
     );
   }
@@ -62,7 +62,7 @@ export async function upsertSignup(
   const [row] = await db
     .insert(interestSignups)
     .values({ ...values, answers: input.answers, audience: input.audience, contactKey: contact.phone ?? contact.email, source: cleanSource(input.source) })
-    .onConflictDoUpdate({ target: [interestSignups.audience, interestSignups.contactKey], set: { ...values, ...(!keepAnswers && { answers: input.answers }), updatedAt: now } })
+    .onConflictDoUpdate({ target: [interestSignups.audience, interestSignups.contactKey], set: { ...values, answers: keepAnswers ? sql`CASE WHEN ${interestSignups.answers} = '{}'::jsonb THEN excluded.answers ELSE ${interestSignups.answers} END` : input.answers, updatedAt: now } })
     .returning({ id: interestSignups.id });
   return row!.id;
 }
@@ -89,7 +89,7 @@ export const listContactsOf = async (db: Db, audience: InterestAudience) => (awa
 
 const contactRows = (db: Db, where: SQL | undefined) =>
   db
-    .select({ signup: interestSignups, survey: surveyResponses.answers })
+    .select({ signup: interestSignups, survey: surveyResponses.answers, completedAt: surveyResponses.completedAt })
     .from(interestSignups)
     .leftJoin(surveyResponses, eq(surveyResponses.signupId, interestSignups.id))
     .where(where)
@@ -109,7 +109,7 @@ function matches(q: string) {
   );
 }
 
-const toContact = ({ signup: r, survey }: { signup: InterestSignupRow; survey: typeof surveyResponses.$inferSelect["answers"] | null }) => ({
+const toContact = ({ signup: r, survey, completedAt }: { signup: InterestSignupRow; survey: typeof surveyResponses.$inferSelect["answers"] | null; completedAt: Date | null }) => ({
   id: r.id,
   audience: r.audience,
   name: r.name,
@@ -120,6 +120,7 @@ const toContact = ({ signup: r, survey }: { signup: InterestSignupRow; survey: t
   answers: r.answers,
   promoOptIn: r.promoOptInAt !== null,
   survey,
+  surveyUnfinished: survey !== null && completedAt === null,
   createdAt: r.createdAt.toISOString(),
 });
 
@@ -131,7 +132,7 @@ export async function updateContact(db: Db, id: string, input: { name: string | 
     const phone = input.phone ? parseContact(input.phone)?.phone : null;
     // Quien tenía celular no puede quedar sin él; quien dejó solo el email puede seguir así.
     if ((input.phone && !phone) || (!phone && current.phone)) {
-      throw badRequest("Revisá el celular: va con la característica, sin 0 ni 15.", { reason: "INVALID_CONTACT" });
+      throw badRequest("Revisá el celular: le faltan o le sobran números.", { reason: "INVALID_CONTACT" });
     }
     // Con ese celular se reconoce a la persona si vuelve a anotarse.
     const contactKey = phone ?? current.contactKey;

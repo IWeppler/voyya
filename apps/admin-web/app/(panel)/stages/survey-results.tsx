@@ -13,7 +13,7 @@ import { Respondents } from "./respondents";
 /** Lo que contestaron en la web, una pregunta por gráfico. `href`: la misma etapa con otro público. */
 export async function SurveyResults({ audience, href }: { audience: InterestAudience; href: (audience: InterestAudience) => string }) {
   const results = await adminCall((api) => api.GET("/v1/admin/interest/results"));
-  const { total, questions, comments, merchantsLosing, lostPerMonthMinor, wantedMerchants } = results[audience];
+  const { total, unfinished, questions, comments, merchantsLosing, lostPerMonthMinor, wantedMerchants } = results[audience];
   return (
     <div className="grid gap-6">
       <nav className="grid grid-cols-3 gap-2 sm:gap-4" aria-label="Quiénes contestaron">
@@ -34,9 +34,9 @@ export async function SurveyResults({ audience, href }: { audience: InterestAudi
         ))}
       </nav>
 
-      {total === 0 && <p className="rounded-xl border py-12 text-center text-sm text-muted-foreground">Todavía no contestó nadie.</p>}
+      {total + unfinished === 0 && <p className="rounded-xl border py-12 text-center text-sm text-muted-foreground">Todavía no contestó nadie.</p>}
 
-      {total > 0 && <Who audience={audience} total={total} />}
+      {total + unfinished > 0 && <Who audience={audience} total={total} unfinished={unfinished} />}
 
       {lostPerMonthMinor !== null && (
         <Card>
@@ -81,16 +81,21 @@ export async function SurveyResults({ audience, href }: { audience: InterestAudi
 }
 
 /** Quiénes son: los que contestaron y los que dejaron el celular en la web sin contestar. */
-async function Who({ audience, total }: { audience: InterestAudience; total: number }) {
+async function Who({ audience, total, unfinished }: { audience: InterestAudience; total: number; unfinished: number }) {
   const page = (n: number) => adminCall((api) => api.GET("/v1/admin/interest", { params: { query: { audience, page: n } } }));
   const first = await page(1);
   const rest = await Promise.all(Array.from({ length: Math.max(0, Math.ceil(first.total / first.pageSize) - 1) }, (_, i) => page(i + 2)));
   const people = [first, ...rest].flatMap((r) => r.items);
-  const anonymous = total - people.length;
+  const anonymous = total + unfinished - people.length;
   return (
     <section className="grid gap-2">
       <h3 className="text-base font-medium">Quiénes son</h3>
       {people.length > 0 && <Respondents people={people} hasSurvey={audience !== "COURIER"} />}
+      {unfinished > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {unfinished === 1 ? "1 no terminó el cuestionario y no suma" : `${unfinished} no terminaron el cuestionario y no suman`} en los resultados.
+        </p>
+      )}
       {anonymous > 0 && (
         <p className="text-sm text-muted-foreground">
           {anonymous === 1 ? "1 respuesta más llegó sin datos" : `${anonymous} respuestas más llegaron sin datos`}, de cuando no eran obligatorios.

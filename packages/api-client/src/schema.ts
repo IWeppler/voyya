@@ -1458,6 +1458,8 @@ export interface paths {
                                     survey: {
                                         [key: string]: string | string[] | number;
                                     } | null;
+                                    /** @description Lo dejó por la mitad: `survey` tiene lo que llegó a contestar */
+                                    surveyUnfinished: boolean;
                                     promoOptIn: boolean;
                                     createdAt: string;
                                 } | null;
@@ -18940,6 +18942,8 @@ export interface paths {
                                     survey: {
                                         [key: string]: string | string[] | number;
                                     } | null;
+                                    /** @description Lo dejó por la mitad: `survey` tiene lo que llegó a contestar */
+                                    surveyUnfinished: boolean;
                                     promoOptIn: boolean;
                                     createdAt: string;
                                 } | null;
@@ -35740,6 +35744,153 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/surveys/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Guardar un cuestionario sin terminar
+         * @description Guarda las respuestas válidas y descarta el resto. No cambia un cuestionario ya terminado. 400 INVALID_CONTACT o INVALID_ANSWERS (sin nombre).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        audience: "CUSTOMER" | "MERCHANT";
+                        answers: {
+                            [key: string]: string | string[] | number;
+                        };
+                        contact?: string | null;
+                        /** @description De qué link o QR vino */
+                        source?: string | null;
+                        /** @description Siempre vacío: lo llenan los bots */
+                        trap?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/survey-spots": {
         parameters: {
             query?: never;
@@ -36038,6 +36189,8 @@ export interface paths {
                                 merchantsLosing: number;
                                 /** @description Lo que deja de vender por mes el comercio del medio, según sus números */
                                 lostPerMonthMinor: number | null;
+                                /** @description Empezaron el cuestionario y no lo terminaron. No suman en el total */
+                                unfinished: number;
                                 /** @description Sin decir quién los escribió */
                                 comments: {
                                     /** @enum {string} */
@@ -36065,6 +36218,8 @@ export interface paths {
                                 merchantsLosing: number;
                                 /** @description Lo que deja de vender por mes el comercio del medio, según sus números */
                                 lostPerMonthMinor: number | null;
+                                /** @description Empezaron el cuestionario y no lo terminaron. No suman en el total */
+                                unfinished: number;
                                 /** @description Sin decir quién los escribió */
                                 comments: {
                                     /** @enum {string} */
@@ -36092,6 +36247,8 @@ export interface paths {
                                 merchantsLosing: number;
                                 /** @description Lo que deja de vender por mes el comercio del medio, según sus números */
                                 lostPerMonthMinor: number | null;
+                                /** @description Empezaron el cuestionario y no lo terminaron. No suman en el total */
+                                unfinished: number;
                                 /** @description Sin decir quién los escribió */
                                 comments: {
                                     /** @enum {string} */
@@ -36274,6 +36431,8 @@ export interface paths {
                                 survey: {
                                     [key: string]: string | string[] | number;
                                 } | null;
+                                /** @description Lo dejó por la mitad: `survey` tiene lo que llegó a contestar */
+                                surveyUnfinished: boolean;
                                 promoOptIn: boolean;
                                 createdAt: string;
                             }[];

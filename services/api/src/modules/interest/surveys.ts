@@ -5,15 +5,16 @@ import {
   DISCOUNT_SPOTS,
   discountSpotsLeft,
   parseContact,
+  partialSurvey,
   signupAnswers,
   type SurveyAnswers,
   type SurveyAudience,
 } from "@pedilo/domain";
-import { and, asc, count, eq, isNotNull, isNull, lte } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
 import { badRequest } from "../../lib/errors";
-import { type CustomerAnswers, interestSignups, type MerchantAnswers, surveyResponses } from "./schema";
+import { type CustomerAnswers, interestSignups, type InterestSignupRow, type MerchantAnswers, surveyResponses } from "./schema";
 import { upsertSignup } from "./service";
 
 /** Cuestionarios para clientes y comercios (ADR 0089). Piden nombre y celular (ADR 0109). */
@@ -42,7 +43,7 @@ export async function saveSurvey(db: Db, input: SurveyInput, now = new Date()): 
   const { answers } = checked;
   const contact = input.contact?.trim() || null;
   if (!contact) throw badRequest("Dejanos tu celular.", { reason: "CONTACT_REQUIRED" });
-  if (!parseContact(contact)?.phone) throw badRequest("Revisá el celular: va con la característica, sin 0 ni 15.", { reason: "INVALID_CONTACT" });
+  if (!parseContact(contact)?.phone) throw badRequest("Revisá el celular: le faltan o le sobran números.", { reason: "INVALID_CONTACT" });
   return db.transaction(async (tx) => {
     const signupId = await upsertSignup(
       tx,
@@ -58,23 +59,50 @@ export async function saveSurvey(db: Db, input: SurveyInput, now = new Date()): 
     const values = { answers, signupId, audience: input.audience };
     const [saved] = await tx
       .insert(surveyResponses)
-      .values({ ...values, source: cleanSource(input.source) })
-      .onConflictDoUpdate({ target: surveyResponses.signupId, set: { ...values, updatedAt: now } })
-      .returning({ createdAt: surveyResponses.createdAt });
+      .values({ ...values, source: cleanSource(input.source), completedAt: now })
+      .onConflictDoUpdate({
+        target: surveyResponses.signupId,
+        set: { ...values, completedAt: sql`coalesce(${surveyResponses.completedAt}, excluded.completed_at)`, updatedAt: now },
+      })
+      .returning({ completedAt: surveyResponses.completedAt });
     if (input.audience === "CUSTOMER") {
       const position = await customersSoFar(tx);
       return { position: position >= CUSTOMER_COUNT_FROM ? position : null, freeSpot: false };
     }
-    // Quien contesta de nuevo conserva su lugar: se cuenta por la primera vez que dejó el celular.
-    const ahead = await merchantsWithContact(tx, saved!.createdAt);
+    // Quien contesta de nuevo conserva su lugar: se cuenta por la primera vez que la terminó.
+    const ahead = await merchantsWithContact(tx, saved!.completedAt!);
     return { position: null, freeSpot: ahead <= DISCOUNT_SPOTS };
+  });
+}
+
+/**
+ * Lo contestado hasta ahora, en cada pantalla (ADR 0119): si no termina, igual se la puede llamar. Nunca pisa un
+ * cuestionario terminado, así que no importa si llega después del envío final.
+ */
+export async function saveSurveyProgress(db: Db, input: SurveyInput, now = new Date()): Promise<void> {
+  if (input.trap) return;
+  const answers = partialSurvey(input.audience, input.answers);
+  const contact = input.contact?.trim() ?? "";
+  if (!parseContact(contact)?.phone) throw badRequest("Revisá el celular: le faltan o le sobran números.", { reason: "INVALID_CONTACT" });
+  const name = text(answers.personName);
+  if (!name) throw badRequest("Dejanos tu nombre.", { reason: "INVALID_ANSWERS" });
+  await db.transaction(async (tx) => {
+    const signupId = await upsertSignup(
+      tx,
+      { contact, name, source: input.source, audience: input.audience, answers: {} as InterestSignupRow["answers"] },
+      { keepAnswers: true, now },
+    );
+    await tx
+      .insert(surveyResponses)
+      .values({ answers, signupId, audience: input.audience, source: cleanSource(input.source), completedAt: null })
+      .onConflictDoUpdate({ target: surveyResponses.signupId, set: { answers, updatedAt: now }, setWhere: isNull(surveyResponses.completedAt) });
   });
 }
 
 /** Clientes que contestaron: el cuestionario, más quien dejó solo el formulario corto. */
 async function customersSoFar(db: DbOrTx): Promise<number> {
   const [surveys, shortOnly] = await Promise.all([
-    db.select({ n: count() }).from(surveyResponses).where(eq(surveyResponses.audience, "CUSTOMER")),
+    db.select({ n: count() }).from(surveyResponses).where(and(eq(surveyResponses.audience, "CUSTOMER"), isNotNull(surveyResponses.completedAt))),
     db
       .select({ n: count() })
       .from(interestSignups)
@@ -89,7 +117,7 @@ async function merchantsWithContact(db: DbOrTx, until?: Date): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(surveyResponses)
-    .where(and(eq(surveyResponses.audience, "MERCHANT"), isNotNull(surveyResponses.signupId), until && lte(surveyResponses.createdAt, until)));
+    .where(and(eq(surveyResponses.audience, "MERCHANT"), isNotNull(surveyResponses.signupId), isNotNull(surveyResponses.completedAt), until && lte(surveyResponses.completedAt, until)));
   return row!.n;
 }
 
@@ -102,8 +130,8 @@ export async function freeSpotPhones(db: DbOrTx): Promise<Set<string>> {
     .select({ phone: interestSignups.phone })
     .from(surveyResponses)
     .innerJoin(interestSignups, eq(interestSignups.id, surveyResponses.signupId))
-    .where(eq(surveyResponses.audience, "MERCHANT"))
-    .orderBy(asc(surveyResponses.createdAt))
+    .where(and(eq(surveyResponses.audience, "MERCHANT"), isNotNull(surveyResponses.completedAt)))
+    .orderBy(asc(surveyResponses.completedAt))
     .limit(DISCOUNT_SPOTS);
   return new Set(rows.flatMap((r) => (r.phone ? [r.phone] : [])));
 }

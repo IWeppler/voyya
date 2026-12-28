@@ -1,5 +1,5 @@
 import type { InterestContact } from "@pedilo/api-client";
-import { formatARSWhole, type SurveyAudience, surveyQuestions } from "@pedilo/domain";
+import { formatARSWhole, type SurveyAudience, surveyQuestions, UNSURE } from "@pedilo/domain";
 
 interface Props {
   audience: SurveyAudience;
@@ -16,7 +16,9 @@ export function SurveyAnswerList({ audience, answers }: Props) {
         const shown =
           q.type === "choice"
             ? [value].flat().map((v) => q.options[String(v)] ?? v).join(", ")
-            : q.type === "money"
+            : q.type === "number" && value === UNSURE
+              ? q.unsure
+              : q.type === "money"
               ? formatARSWhole(Number(value))
               : String(value);
         return (

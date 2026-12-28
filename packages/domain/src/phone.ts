@@ -4,16 +4,12 @@
  */
 
 /**
- * «3491 555123», «03491 555123», «+54 9 3491 555123» o «549 3491 555123» → «+5493491555123».
- * El «15» no se puede sacar solo (la característica tiene de 2 a 4 dígitos): por eso se pide
- * el número sin 0 y sin 15. `null` si no quedan 10 dígitos.
+ * «3491 555123», «03491 15 555123», «+54 9 3491 555123» o «549 3491 555123» → «+5493491555123».
+ * `null` si no quedan 10 dígitos.
  */
 export function toArgentineMobile(input: string): string | null {
-  let d = input.replace(/\D/g, "");
-  if (d.startsWith("549")) d = d.slice(3);
-  else if (d.startsWith("54") && d.length === 12) d = d.slice(2);
-  else if (d.startsWith("0")) d = d.slice(1);
-  return /^[1-9]\d{9}$/.test(d) ? `+549${d}` : null;
+  const keys = argentinePhoneKeys(input.replace(/\D/g, "").replace(/^00/, ""));
+  return keys.length === 1 && /^[1-9]/.test(keys[0]!) ? `+549${keys[0]}` : null;
 }
 
 /**

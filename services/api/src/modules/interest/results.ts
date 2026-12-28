@@ -11,16 +11,22 @@ interface Respondent {
   answers: SurveyRecord;
   createdAt: Date;
 }
+interface Person extends Respondent {
+  /** Empezó el cuestionario y no lo terminó (ADR 0119). */
+  unfinished: boolean;
+}
 
 const WEEKS = 12;
 const MAX_COMMENTS = 100;
 const COMMENT_QUESTIONS = ["fairPrice", "dependsOn", "doubts"] as const;
 
 /** Uno por persona: quien dejó su contacto cuenta una vez aunque haya completado los dos formularios. */
-export async function respondents(db: Db): Promise<Respondent[]> {
+export const respondents = async (db: Db): Promise<Respondent[]> => (await everyone(db)).filter((p) => !p.unfinished);
+
+async function everyone(db: Db): Promise<Person[]> {
   const [known, anonymous] = await Promise.all([
     db
-      .select({ audience: interestSignups.audience, short: interestSignups.answers, survey: surveyResponses.answers, createdAt: interestSignups.createdAt })
+      .select({ audience: interestSignups.audience, short: interestSignups.answers, survey: surveyResponses.answers, completedAt: surveyResponses.completedAt, createdAt: interestSignups.createdAt })
       .from(interestSignups)
       .leftJoin(surveyResponses, eq(surveyResponses.signupId, interestSignups.id)),
     db
@@ -29,8 +35,16 @@ export async function respondents(db: Db): Promise<Respondent[]> {
       .where(isNull(surveyResponses.signupId))
       .orderBy(desc(surveyResponses.createdAt)),
   ]);
-  return [...known, ...anonymous.map((r) => ({ ...r, short: null }))]
-    .map(({ audience, short, survey, createdAt }) => ({ audience, createdAt, answers: resultAnswers(audience, short, survey) }))
+  return [
+    ...known.map(({ completedAt, survey, ...r }) => ({
+      ...r,
+      survey: completedAt && survey,
+      // Si además había completado el formulario corto, cuenta por ese.
+      unfinished: survey !== null && !completedAt && Object.keys(r.short).length === 0,
+    })),
+    ...anonymous.map((r) => ({ ...r, short: null, unfinished: false })),
+  ]
+    .map(({ audience, short, survey, createdAt, unfinished }) => ({ audience, createdAt, unfinished, answers: resultAnswers(audience, short, survey) }))
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 }
 
@@ -67,14 +81,15 @@ export async function resultTotals(db: Db, now = new Date()) {
 
 /** Para el admin: lo mismo, más lo que escribieron, sin decir quién. */
 export async function interestResults(db: Db) {
-  const people = await respondents(db);
+  const people = await everyone(db);
   return perAudience((audience) => {
-    const mine = people.filter((p) => p.audience === audience);
+    const all = people.filter((p) => p.audience === audience);
+    const mine = all.filter((p) => !p.unfinished);
     const comments = COMMENT_QUESTIONS.map((question) => ({
       question,
       texts: mine.flatMap(({ answers: a }) => (typeof a[question] === "string" ? [a[question]] : [])).slice(0, MAX_COMMENTS),
     }));
     const named = mine.flatMap(({ answers: a }) => (typeof a.wantedMerchant === "string" ? [a.wantedMerchant] : []));
-    return { ...totalsOf(audience, mine), comments: comments.filter((c) => c.texts.length > 0), wantedMerchants: wantedMerchants(named) };
+    return { ...totalsOf(audience, mine), unfinished: all.length - mine.length, comments: comments.filter((c) => c.texts.length > 0), wantedMerchants: wantedMerchants(named) };
   });
 }

@@ -83,6 +83,8 @@ export const surveyResponses = pgTable(
     signupId: uuid("signup_id").references(() => interestSignups.id, { onDelete: "cascade" }),
     answers: jsonb("answers").$type<SurveyRecord>().notNull(),
     source: text("source"),
+    /** Cuándo la terminó la primera vez. Null = la dejó por la mitad (ADR 0119): no suma en los resultados. */
+    completedAt: timestamp("completed_at", { withTimezone: true }).defaultNow(),
     ...timestamps,
   },
   (t) => [
