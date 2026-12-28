@@ -1,7 +1,7 @@
 "use client";
 
 import { formatARS } from "@pedilo/domain";
-import { LoaderCircle } from "lucide-react";
+import { Loader as LoaderCircle } from "reicon-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -17,14 +17,11 @@ export function PaymentConfirm({
   orderId,
   method,
   totalMinor,
-  viaCourier = false,
 }: {
   merchantId: string;
   orderId: string;
   method: "CASH" | "TRANSFER";
   totalMinor: number;
-  /** Efectivo que cobró el repartidor de Voyya: se marca cuando te lo entrega. */
-  viaCourier?: boolean;
 }) {
   const [state, formAction, pending] = useBoardAction(confirmPayment.bind(null, merchantId, orderId));
   return (
@@ -33,9 +30,7 @@ export function PaymentConfirm({
         {pending && <LoaderCircle className="animate-spin" aria-hidden />}
         {method === "TRANSFER"
           ? `Confirmar transferencia de ${formatARS(totalMinor)}`
-          : viaCourier
-            ? `El repartidor rindió ${formatARS(totalMinor)}`
-            : `Recibí ${formatARS(totalMinor)}`}
+          : `Recibí ${formatARS(totalMinor)}`}
       </Button>
       {state.message && (
         <p className="text-xs text-destructive">{state.message}</p>

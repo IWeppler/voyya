@@ -2,7 +2,7 @@
 
 import type { OrderStatus } from "@pedilo/api-client";
 import { type FulfillmentType, type MerchantOrderAction, orderStatusAfterAction } from "@pedilo/domain";
-import { Ellipsis, LoaderCircle } from "lucide-react";
+import { MoreH as Ellipsis, Loader as LoaderCircle } from "reicon-react";
 import posthog from "posthog-js";
 import { type ReactNode, useState } from "react";
 

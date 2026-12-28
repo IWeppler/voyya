@@ -1,7 +1,7 @@
 import type { MerchantDetail } from "@pedilo/api-client";
 import { formatCuit } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
-import { ExternalLink } from "lucide-react";
+import { ArrowUpRightSquare as ExternalLink } from "reicon-react";
 import Link from "next/link";
 import { Suspense } from "react";
 

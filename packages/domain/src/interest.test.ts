@@ -16,6 +16,10 @@ describe("formularios de la web", () => {
   it.each([
     ["3491 555-123", { phone: "+5493491555123", email: null }],
     [" Ana@Example.com ", { phone: null, email: "ana@example.com" }],
+    ["3491 15 555123", { phone: "+5493491555123", email: null }],
+    ["15 555-123", { phone: "+5493491555123", email: null }],
+    ["555123", { phone: "+5493491555123", email: null }],
+    ["55512", null],
     ["ana@", null],
     ["123", null],
     ["", null],

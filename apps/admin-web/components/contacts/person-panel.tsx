@@ -9,12 +9,13 @@ import { SidePanel } from "@/components/side-panel";
 import { ContactButton } from "./contact-button";
 import { DeleteContact } from "./delete-contact";
 import { EditContact } from "./edit-person";
-import { facts, names, type Person } from "./person";
+import { facts, leftAt, names, type Person } from "./person";
 import { SurveyAnswerList } from "./survey-answers";
 
 /** Todo lo de una persona. */
 export function PersonPanel({ person, open, onOpenChange }: { person: Person; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { title, owner } = names(person);
+  const left = leftAt(person);
   const loss = person.survey && lostPerMonthMinor(person.survey.lostOrders, person.survey.ticketMinor);
   return (
     <SidePanel
@@ -42,6 +43,11 @@ export function PersonPanel({ person, open, onOpenChange }: { person: Person; op
       {person.survey && person.audience !== "COURIER" && (
         <section className="grid gap-3 border-t pt-5">
           <h3 className="font-medium">Cuestionario</h3>
+          {left && (
+            <p>
+              No lo terminó: quedó en el paso {left.step} de {left.total}, «{left.title}».
+            </p>
+          )}
           {loss ? <p>Calcula que pierde {formatARSWhole(loss)} por mes.</p> : null}
           <SurveyAnswerList audience={person.audience} answers={person.survey} />
         </section>

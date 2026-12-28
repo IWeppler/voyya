@@ -102,6 +102,9 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0113](0113-chat-con-mala-senal.md) | El chat con mala señal | Aceptada |
 | [0114](0114-que-aguante-los-errores.md) | Pedidos, devoluciones y avisos cuando algo falla | Aceptada |
 | [0115](0115-descuento-de-arranque-y-como-cobrar.md) | La encuesta de comercios: qué les falla, descuento de arranque y cómo cobrarles | Aceptada |
+| [0116](0116-repartidores-para-el-dia-a-dia.md) | Repartidores: una pantalla para el día a día | Aceptada |
+| [0117](0117-reclamos-que-se-resuelven-en-el-momento.md) | Reclamos: resolverlos en el momento, con avisos | Aceptada |
+| [0118](0118-entregado-no-es-cobrado.md) | Entregado no es cobrado: el efectivo se recibe antes de finalizar | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

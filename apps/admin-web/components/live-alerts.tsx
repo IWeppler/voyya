@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Volume2, VolumeX } from "lucide-react";
+import { BellRing, VolumeHigh as Volume2, VolumeX } from "reicon-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";

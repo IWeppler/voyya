@@ -1,7 +1,7 @@
 "use client";
 
 import { formatARS } from "@pedilo/domain";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp } from "reicon-react";
 import { useState } from "react";
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";

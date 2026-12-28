@@ -1,6 +1,6 @@
 "use client";
 
-import { BellOff, Smartphone } from "lucide-react";
+import { BellOff2 as BellOff, Mobile as Smartphone } from "reicon-react";
 import { useEffect, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";

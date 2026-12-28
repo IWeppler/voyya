@@ -1,4 +1,4 @@
-import { BadgeCheck } from "lucide-react";
+import { Verified as BadgeCheck } from "reicon-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -16,7 +16,7 @@ import { getLaunchSteps, serverPending } from "@/lib/launch";
 import { logout } from "../../../login/actions";
 import { AvailabilityControl } from "./availability";
 import { LaunchNavCount } from "./launch";
-import { AlertBanner, AlertsToggle, ConnectionNotice, NotificationBell, OrderAlertsProvider } from "./order-alerts";
+import { AlertBanner, AlertsToggle, ClaimsNavCount, ConnectionIndicator, NotificationBell, OrderAlertsProvider, SessionNotice } from "./order-alerts";
 
 type Params = LayoutProps<"/m/[merchantId]">["params"];
 
@@ -44,11 +44,12 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
               <Suspense fallback={null}>
                 <Availability params={params} />
               </Suspense>
+              <ConnectionIndicator />
               <AlertsToggle />
               <NotificationBell />
             </header>
-            <main data-panel="true" className="group/panel mx-auto grid w-full max-w-[90rem] content-start gap-6 px-4 py-6 has-[[data-wide]]:max-w-[120rem] md:px-8 has-[[data-wide]]:md:px-5">
-              <ConnectionNotice />
+            <main data-panel="true" className="group/panel mx-auto grid w-full grid-cols-1 max-w-[90rem] content-start gap-6 px-4 py-6 has-[[data-wide]]:max-w-[120rem] md:px-8 has-[[data-wide]]:md:px-5">
+              <SessionNotice />
               <AlertBanner />
               <Suspense fallback={null}>
                 <Strikes params={params} />
@@ -113,7 +114,7 @@ async function Sidebar({ params }: { params: Params }) {
           <span className="flex min-w-0 max-w-full items-center gap-1 text-sm font-semibold">
             <span className="truncate">{merchant.displayName}</span>
             {approved && (
-              <BadgeCheck className="size-4 shrink-0 fill-[#0095f6] text-white" aria-label="Comercio aprobado" role="img" />
+              <BadgeCheck weight="Filled" className="size-4 shrink-0 text-[#0095f6]" aria-label="Comercio aprobado" role="img" />
             )}
           </span>
           {approved ? (
@@ -127,7 +128,7 @@ async function Sidebar({ params }: { params: Params }) {
         <MerchantNav
           merchantId={merchant.id}
           enabled={enabled}
-          badges={launch ? { store: <LaunchNavCount serverPending={serverPending(launch)} /> } : undefined}
+          badges={{ claims: <ClaimsNavCount />, ...(launch && { store: <LaunchNavCount serverPending={serverPending(launch)} /> }) }}
         />
       </div>
       <div className="border-t p-2">

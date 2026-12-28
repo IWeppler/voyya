@@ -35,8 +35,8 @@ import type { LiveHub } from "./lib/live-events";
 import { claimRoutes } from "./modules/claims/routes";
 import { customerRoutes } from "./modules/customers/routes";
 import { deliveryRoutes } from "./modules/deliveries/routes";
-import { onDeliveryStatusChange } from "./modules/deliveries/service";
-import { applyDeliveryEvent } from "./modules/orders/service";
+import { onCourierSettled, onDeliveryStatusChange } from "./modules/deliveries/service";
+import { applyDeliveryEvent, confirmSettledCash } from "./modules/orders/service";
 import { geographyRoutes } from "./modules/geography/routes";
 import { authPlugin } from "./modules/identity/auth-plugin";
 import { type AccountDeletionConfig, LOCAL_ACCOUNT_DELETION } from "./modules/identity/account-deletion";
@@ -218,6 +218,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
   await app.register(placesRoutes, { prefix: "/v1", db, places });
   // Reparto → pedidos: eventos en la misma transacción (SPEC §9.0, ADR 0014).
   onDeliveryStatusChange(applyDeliveryEvent);
+  onCourierSettled(confirmSettledCash);
   await app.register(deliveryRoutes, { prefix: "/v1", db, accountDeletion: accountDeletion ?? LOCAL_ACCOUNT_DELETION });
   await app.register(billingRoutes, { prefix: "/v1", db, settlement: config.settlement, payments: payments?.ctx ?? null });
   await app.register(orderRoutes, {

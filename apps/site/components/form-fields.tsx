@@ -82,6 +82,18 @@ export function LongField({ name, label, labelledBy, hint, ...input }: Labelled 
   );
 }
 
+/** Para una pregunta de número: «No sé». */
+export function UnsureOption({ name, label, picked, onPick }: { name: string; label: string; picked: boolean; onPick: (picked: boolean) => void }) {
+  return (
+    <div className="choices chips">
+      <label>
+        <input type="checkbox" name={`${name}-unsure`} checked={picked} onChange={(event) => onPick(event.target.checked)} />
+        <span>{label}</span>
+      </label>
+    </div>
+  );
+}
+
 interface ChoicesProps extends Labelled {
   options: Record<string, string>;
   multiple?: boolean;

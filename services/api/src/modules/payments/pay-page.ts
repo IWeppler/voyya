@@ -29,6 +29,15 @@ const PAGE = `<!doctype html>
   .state h2 { margin: 8px 0; font-size: 1.2rem; }
   .btn { display: inline-block; margin-top: 16px; padding: 12px 20px; border-radius: 10px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; border: 0; font-size: 1rem; }
   .error { color: #b42318; }
+  /* Dentro de la app: el título y el total ya están en el encabezado de la hoja. */
+  .app #title, .app #subtitle, .app #total { display: none !important; }
+  .app body { background: #fff; }
+  .app main { padding: 8px 8px 24px; }
+  .app .box { background: transparent; box-shadow: none; }
+  .app { --accent: #151515; }
+  .app.dark { color-scheme: dark; --ink: #f5f4f1; --muted: #a3a09a; --accent: #f5f4f1; }
+  .app.dark body { background: #131211; }
+  .app.dark .btn { color: #151515; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -43,6 +52,7 @@ const PAGE = `<!doctype html>
     <p class="muted" id="stateText"></p>
     <a class="btn" id="back" href="#">Volver a Voyya</a>
     <button class="btn" id="retry" type="button" hidden>Probar con otra tarjeta</button>
+    <button class="btn" id="reload" type="button" hidden>Reintentar</button>
   </div>
 </main>
 <script src="https://sdk.mercadopago.com/js/v2"></script>
@@ -51,6 +61,12 @@ const PAGE = `<!doctype html>
   var orderId = location.pathname.split("/").filter(Boolean).pop();
   var token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
   var params = new URLSearchParams(location.search);
+  // La app dice qué eligió en el checkout (m=wallet|card) y en qué tema está.
+  var mode = params.get("m") || "";
+  var dark = params.get("theme") === "dark";
+  var embedded = Boolean(mode) || params.get("app") === "1";
+  if (embedded) document.documentElement.classList.add("app");
+  if (dark) document.documentElement.classList.add("dark");
   var attemptId = params.get("attempt_id") || "";
   var returnedPaymentId = params.get("payment_id") || params.get("collection_id") || "";
   var appUrl = "pedilo://order/" + encodeURIComponent(orderId);
@@ -65,7 +81,11 @@ const PAGE = `<!doctype html>
     $("stateTitle").className = opts.error ? "error" : "";
     $("stateText").textContent = text || "";
     $("retry").hidden = !opts.retry;
+    $("reload").hidden = !opts.reload;
     $("brick").hidden = true;
+  }
+  function loadFailed() {
+    show("No pudimos abrir el pago", "Revisá tu conexión y probá de nuevo. No se cobró nada.", { error: true, reload: true });
   }
   function goBack(delayMs) { setTimeout(function () { location.href = appUrl; }, delayMs); }
   function money(minor) {
@@ -83,6 +103,7 @@ const PAGE = `<!doctype html>
     return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
   }
   function createWalletPreference() {
+    if (mode === "card") return Promise.resolve("");
     return api("/v1/public/orders/" + orderId + "/wallet-preference", {
       method: "POST",
       headers: { "idempotency-key": newKey() }
@@ -104,6 +125,7 @@ const PAGE = `<!doctype html>
   }
 
   function mountBrick(publicKey, amountMinor, preferenceId) {
+    var ready = false;
     var mp = new MercadoPago(publicKey, { locale: "es-AR" });
     return mp.bricks().create("payment", "brick", {
       initialization: {
@@ -112,15 +134,34 @@ const PAGE = `<!doctype html>
       },
       customization: {
         // Solo el saldo de la cuenta: las cuotas sin tarjeta no van con un pedido de comida.
+        // Si eligió su cuenta y Mercado Pago no la ofrece, quedan las tarjetas.
         paymentMethods: Object.assign(
-          { maxInstallments: 1, creditCard: "all", debitCard: "all", prepaidCard: "all" },
+          { maxInstallments: 1 },
+          mode === "wallet" && preferenceId ? {} : { creditCard: "all", debitCard: "all", prepaidCard: "all" },
           preferenceId ? { mercadoPago: ["wallet_purchase"] } : {}
         ),
-        visual: { style: { theme: "default" } }
+        visual: embedded
+          ? {
+              hideFormTitle: true,
+              style: {
+                theme: dark ? "dark" : "default",
+                customVariables: {
+                  baseColor: dark ? "#f5f4f1" : "#151515",
+                  buttonTextColor: dark ? "#151515" : "#ffffff",
+                  formBackgroundColor: dark ? "#131211" : "#ffffff",
+                  formPadding: "8px"
+                }
+              }
+            }
+          : { style: { theme: "default" } }
       },
       callbacks: {
-        onReady: function () {},
-        onError: function (error) { console.error("brick", error); },
+        onReady: function () { ready = true; },
+        onError: function (error) {
+          console.error("brick", error);
+          // Sin formulario quedaría la pantalla en blanco. Un dato mal cargado lo marca el propio Brick.
+          if (!ready && error && error.type === "critical") loadFailed();
+        },
         onSubmit: function (submitted) {
           // Con saldo no hay nada que cobrar acá: el Brick lleva a Mercado Pago con la preferencia.
           if (submitted.selectedPaymentMethod === "wallet_purchase") return Promise.resolve();
@@ -150,6 +191,7 @@ const PAGE = `<!doctype html>
   }
 
   var amount = 0, publicKey = "", walletPreferenceId = "";
+  $("reload").addEventListener("click", function () { location.reload(); });
   $("retry").addEventListener("click", function () {
     $("state").hidden = true;
     $("brick").hidden = false;
@@ -157,7 +199,7 @@ const PAGE = `<!doctype html>
     createWalletPreference().then(function (preferenceId) {
       walletPreferenceId = preferenceId;
       return mountBrick(publicKey, amount, walletPreferenceId);
-    });
+    }).catch(loadFailed);
   });
 
   if (!orderId || (!token && !(attemptId && returnedPaymentId))) { show("Link de pago inválido", "Abrí el pago desde la app.", { error: true }); return; }
@@ -195,15 +237,125 @@ const PAGE = `<!doctype html>
       walletPreferenceId = preferenceId;
       return mountBrick(publicKey, amount, walletPreferenceId);
     });
-  }).catch(function () {
-    show("Sin conexión", "Revisá tu conexión y volvé a abrir el pago.", { error: true });
-  });
+  }).catch(loadFailed);
+})();
+</script>
+</body>
+</html>`;
+
+/**
+ * Solo lee la tarjeta (ADR 0071): en el checkout se carga antes de «Pagar». El Card Payment Brick
+ * devuelve un token de un solo uso y la página se lo pasa a la app; acá no se crea ni se cobra nada.
+ * El cobro lo hace la app con `POST /v1/public/orders/{id}/payments`.
+ * `?amount=` en centavos (lo pide el Brick, el cobro lo calcula el servidor) y `#email=`.
+ */
+const CARD_FORM_PAGE = `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tu tarjeta · Voyya</title>
+<style>
+  body { margin: 0; padding: 8px 8px 24px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #fff; color: #151515; }
+  .dark { color-scheme: dark; }
+  .dark body { background: #131211; color: #f5f4f1; }
+  #brick { max-width: 480px; margin: 0 auto; }
+  #error { text-align: center; padding: 32px 8px 16px; }
+  #reload { display: block; margin: 0 auto; min-height: 44px; padding: 12px 20px; border: 0; border-radius: 10px; background: #151515; color: #fff; font: inherit; font-weight: 600; }
+  .dark #reload { background: #f5f4f1; color: #151515; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="brick"></div>
+<p id="error" role="alert" hidden></p>
+<button id="reload" type="button" hidden>Reintentar</button>
+<script src="https://sdk.mercadopago.com/js/v2"></script>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var dark = params.get("theme") === "dark";
+  if (dark) document.documentElement.classList.add("dark");
+  var amountMinor = Number(params.get("amount")) || 0;
+  var email = new URLSearchParams(location.hash.slice(1)).get("email") || "";
+
+  function fail(text, reload) {
+    document.getElementById("reload").hidden = !reload;
+    document.getElementById("brick").hidden = true;
+    document.getElementById("error").hidden = false;
+    document.getElementById("error").textContent = text;
+  }
+  // En el teléfono escucha el WebView; en la web, la pantalla que la tiene adentro (mismo origen).
+  function send(message) {
+    var data = JSON.stringify(message);
+    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(data);
+    else if (window.parent !== window) window.parent.postMessage(data, location.origin);
+  }
+
+  function loadFailed() { fail("No pudimos abrir el formulario. Revisá tu conexión y probá de nuevo.", true); }
+  document.getElementById("reload").addEventListener("click", function () { location.reload(); });
+
+  if (amountMinor <= 0) return fail("Abrí este formulario desde la app.");
+  fetch("/v1/payments/config", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (config) {
+    if (!config.enabled || !config.publicKey) return fail("El pago con tarjeta no está disponible.");
+    var ready = false;
+    var mp = new MercadoPago(config.publicKey, { locale: "es-AR" });
+    return mp.bricks().create("cardPayment", "brick", {
+      initialization: { amount: amountMinor / 100, ...(email && { payer: { email: email } }) },
+      customization: {
+        paymentMethods: { maxInstallments: 1 },
+        visual: {
+          hideFormTitle: true,
+          texts: { formSubmit: "Usar esta tarjeta" },
+          style: {
+            theme: dark ? "dark" : "default",
+            customVariables: {
+              baseColor: dark ? "#f5f4f1" : "#151515",
+              buttonTextColor: dark ? "#151515" : "#ffffff",
+              formBackgroundColor: dark ? "#131211" : "#ffffff",
+              formPadding: "8px"
+            }
+          }
+        }
+      },
+      callbacks: {
+        onReady: function () { ready = true; },
+        onError: function (error) {
+          console.error("brick", error);
+          if (!ready && error && error.type === "critical") loadFailed();
+        },
+        onSubmit: function (formData, additionalData) {
+          send({
+            type: "card",
+            token: formData.token,
+            paymentMethodId: formData.payment_method_id,
+            issuerId: formData.issuer_id ? String(formData.issuer_id) : null,
+            lastFour: (additionalData && additionalData.lastFourDigits) || null,
+            payer: {
+              email: formData.payer.email,
+              identification: { type: formData.payer.identification.type, number: String(formData.payer.identification.number) }
+            }
+          });
+          return Promise.resolve();
+        }
+      }
+    });
+  }).catch(loadFailed);
 })();
 </script>
 </body>
 </html>`;
 
 export const payPageRoutes: FastifyPluginAsync = async (app) => {
+  app.get("/pay/card-form", { schema: { hide: true } }, async (_request, reply) =>
+    reply
+      .header("content-type", "text/html; charset=utf-8")
+      .header("cache-control", "no-store, max-age=0")
+      .header("referrer-policy", "no-referrer")
+      .send(CARD_FORM_PAGE),
+  );
+
   app.get("/pay/:orderId", { schema: { hide: true } }, async (_request, reply) =>
     reply
       .header("content-type", "text/html; charset=utf-8")

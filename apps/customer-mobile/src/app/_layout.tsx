@@ -183,6 +183,7 @@ function Routes() {
             options={({ route }) => ({ animation: (route.params as { celebrate?: string } | undefined)?.celebrate === "1" ? "fade" : "default" })}
           />
           <Stack.Screen name="pay/[orderId]" options={MODAL} />
+          <Stack.Screen name="card" options={MODAL} />
           <Stack.Screen name="address" options={MODAL} />
           <Stack.Screen name="address-edit" options={MODAL} />
           <Stack.Screen name="login" options={MODAL} />

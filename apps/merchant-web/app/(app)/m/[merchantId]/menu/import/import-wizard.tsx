@@ -12,7 +12,7 @@ import {
   parseCsv,
   toImportRows,
 } from "@pedilo/web-utils";
-import { Download, FileSpreadsheet, Upload } from "lucide-react";
+import { Download, DocumentText2 as FileSpreadsheet, Upload } from "reicon-react";
 import Link from "next/link";
 import posthog from "posthog-js";
 import { useMemo, useState, useTransition } from "react";

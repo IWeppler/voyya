@@ -23,7 +23,7 @@ import { deleteInterest, listContacts, saveInterest, updateContact } from "./ser
 import { addLaunchExpense, decideLaunchStage, deleteLaunchExpense, getLaunchPlan, launchPlanReport, merchantSetup, saveLaunchPlan } from "./launch-plan";
 import { interestResults, resultTotals } from "./results";
 import { createSponsorLink, listSponsorLinks, revokeSponsorLink, sponsorReport } from "./sponsors";
-import { customerCount, freeSpots, saveSurvey } from "./surveys";
+import { customerCount, freeSpots, saveSurvey, saveSurveyProgress } from "./surveys";
 
 const security = [{ bearerAuth: [] }];
 const keysOf = <K extends string>(labels: Record<K, string>) => z.enum(Object.keys(labels) as [K, ...K[]]);
@@ -55,6 +55,7 @@ const resultTotalsSchema = {
 };
 const adminResults = z.object({
   ...resultTotalsSchema,
+  unfinished: int.describe("Empezaron el cuestionario y no lo terminaron. No suman en el total"),
   comments: z.array(z.object({ question: z.enum(["fairPrice", "dependsOn", "doubts"]), texts: z.array(z.string()) })).describe("Sin decir quién los escribió"),
   wantedMerchants: z
     .array(z.object({ name: z.string(), count: int }))
@@ -145,6 +146,14 @@ const common = {
   trap: z.string().max(200).optional().describe("Siempre vacío: lo llenan los bots"),
 };
 
+const surveyBody = z.object({
+  audience: surveyAudience,
+  answers: surveyAnswers,
+  contact: common.contact.nullish(),
+  source: common.source,
+  trap: common.trap,
+});
+
 /** Formularios de la web (ADR 0085): sin cuenta, con límite por IP. El admin los lee y los elimina. */
 export const contactSchema = z.object({
   id: z.uuid(),
@@ -156,6 +165,7 @@ export const contactSchema = z.object({
   source: z.string().nullable(),
   answers: z.union([customerAnswers, merchantAnswers, courierAnswers, z.strictObject({}).describe("Solo dejó el contacto (aviso corto, ADR 0108)")]),
   survey: surveyAnswers.nullable().describe("Lo que contestó en el cuestionario"),
+  surveyUnfinished: z.boolean().describe("Lo dejó por la mitad: `survey` tiene lo que llegó a contestar"),
   promoOptIn: z.boolean(),
   createdAt: z.string(),
 });
@@ -193,13 +203,7 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         summary: "Contestar un cuestionario",
         description:
           "Pide nombre (en las respuestas) y celular. 400 INVALID_ANSWERS, INVALID_CONTACT o CONTACT_REQUIRED.",
-        body: z.object({
-          audience: surveyAudience,
-          answers: surveyAnswers,
-          contact: common.contact.nullish(),
-          source: common.source,
-          trap: common.trap,
-        }),
+        body: surveyBody,
         response: {
           201: z.object({
             ok: z.literal(true),
@@ -213,6 +217,25 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
     async (request, reply) => {
       const outcome = await saveSurvey(db, request.body);
       return reply.code(201).send({ ok: true as const, ...outcome });
+    },
+  );
+
+  app.post(
+    "/public/surveys/progress",
+    {
+      // Una por pantalla: con el límite del envío final, dos o tres personas en la misma conexión lo agotarían.
+      config: { rateLimit: { max: 200, timeWindow: "10 minutes" } },
+      schema: {
+        tags: ["interest"],
+        summary: "Guardar un cuestionario sin terminar",
+        description: "Guarda las respuestas válidas y descarta el resto. No cambia un cuestionario ya terminado. 400 INVALID_CONTACT o INVALID_ANSWERS (sin nombre).",
+        body: surveyBody,
+        response: { 200: z.object({ ok: z.literal(true) }), ...errorResponses },
+      },
+    },
+    async (request) => {
+      await saveSurveyProgress(db, request.body);
+      return { ok: true as const };
     },
   );
 

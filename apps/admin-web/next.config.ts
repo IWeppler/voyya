@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
+    optimizePackageImports: ["reicon-react"],
   },
   cacheComponents: true,
   // Fotos en almacenamiento local (ADR 0017): se sirven reenviando a la API.

@@ -2,7 +2,7 @@
 
 import { CHAT_MAX_LENGTH, CHAT_QUICK_REPLIES, chatRetryKeys } from "@pedilo/domain";
 import { withConnection } from "@pedilo/web-utils";
-import { LoaderCircle, MessageCircle, SendHorizontal } from "lucide-react";
+import { Loader as LoaderCircle, ChatRound as MessageCircle, Send as SendHorizontal } from "reicon-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 

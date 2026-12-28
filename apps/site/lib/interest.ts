@@ -21,8 +21,8 @@ export function readForm(audience: InterestAudience, data: FormData, source: str
   if (audience === "CUSTOMER" ? !parsed : !parsed?.phone) {
     errors.contact =
       audience === "CUSTOMER"
-        ? "Escribí un celular con característica, sin 0 ni 15, o un email."
-        : "Escribí el celular con característica, sin 0 ni 15. Por ejemplo: 3491 555123.";
+        ? "Revisá el celular o el email: hay algo de más o de menos."
+        : "Revisá el celular: le faltan o le sobran números. Por ejemplo: 3491 555123.";
   }
   const picked = need("city", "Elegí una opción.");
   const city = picked === "OTHER" ? need("otherCity", "Escribí el nombre de la localidad.", 2) : picked;
@@ -71,6 +71,15 @@ export async function sendSurvey(body: SurveyBody): Promise<{ outcome: SurveyOut
     outcome = { position, freeSpot };
   });
   return problem ? { problem } : { outcome };
+}
+
+let saving: Promise<unknown> = Promise.resolve();
+/**
+ * Guarda lo contestado hasta ahora, sin que se note: si falla, sigue y se manda todo al final (ADR 0119). De a uno, para
+ * que un avance viejo no pise a uno nuevo; `keepalive` lo termina aunque cierre la página.
+ */
+export function saveProgress(body: SurveyBody): void {
+  saving = saving.then(() => api.POST("/v1/public/surveys/progress", { body, keepalive: true, signal: AbortSignal.timeout(10_000) })).catch(() => {});
 }
 
 /** Lugares con descuento que quedan para comercios. Si no se puede saber, no se muestra nada. */

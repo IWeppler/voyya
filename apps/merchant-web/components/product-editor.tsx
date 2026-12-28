@@ -2,7 +2,7 @@
 
 import type { MenuProduct, MenuSection, ProductBody } from "@pedilo/api-client";
 import { type FormState, initialFormState, minorToPesosInput, parsePesosToMinor } from "@pedilo/web-utils";
-import { ChevronDown, ImagePlus, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ImagePlus, Plus, Trash6 as Trash2 } from "reicon-react";
 import Link from "next/link";
 import posthog from "posthog-js";
 import { startTransition, useActionState, useRef, useState } from "react";

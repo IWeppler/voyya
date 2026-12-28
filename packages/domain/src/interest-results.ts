@@ -38,7 +38,7 @@ export const RESULT_QUESTIONS: Record<InterestAudience, ResultQuestion[]> = {
   MERCHANT: [
     // Farmacia ya no se ofrece (SPEC); sigue acá para contar a quien la haya elegido antes.
     { key: "category", title: "Rubros", options: INTEREST_CATEGORY_LABELS, multiple: false, scale: false },
-    ...fromSurvey("MERCHANT", "slowReply", "busyMessages", "buyersOfTen", "priceQuestions", "menuPlace", "pricesUpdated", "weeklyOrders", "delivery", "priceStyle", "commissionRate", "saleFee", "monthlyFee", "nextStep"),
+    ...fromSurvey("MERCHANT", "launch", "slowReply", "busyMessages", "buyersOfTen", "priceQuestions", "menuPlace", "pricesUpdated", "weeklyOrders", "delivery", "priceStyle", "commissionRate", "saleFee", "monthlyFee"),
   ],
   COURIER: [
     { key: "vehicle", title: "Con qué se mueven", options: VEHICLE_LABELS, multiple: false, scale: false },

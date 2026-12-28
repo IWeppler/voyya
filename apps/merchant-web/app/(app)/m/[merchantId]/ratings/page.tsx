@@ -1,20 +1,24 @@
+import type { MerchantRatings } from "@pedilo/api-client";
 import { MIN_RATINGS_PUBLIC } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
+import { pageParam, Pagination } from "@/components/pagination";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { merchantCall } from "@/lib/api";
 
 type Props = PageProps<"/m/[merchantId]/ratings">;
 
-export default function RatingsPage({ params }: Props) {
+const PAGE_SIZE = 8;
+
+export default function RatingsPage({ params, searchParams }: Props) {
   return (
     <>
-      <PageHeader title="Calificaciones" description="Lo que opinan tus clientes después de cada pedido. Los comentarios solo los ves vos." />
+      <PageHeader title="Calificaciones" />
       <Suspense fallback={<TableSkeleton rows={6} />}>
-        <Ratings params={params} />
+        <Ratings params={params} searchParams={searchParams} />
       </Suspense>
     </>
   );
@@ -22,12 +26,24 @@ export default function RatingsPage({ params }: Props) {
 
 const fmt = (n: number) => n.toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-async function Ratings({ params }: { params: Props["params"] }) {
-  const { merchantId } = await params;
-  const data = await merchantCall((api) => api.GET("/v1/merchants/{merchantId}/ratings", { params: { path: { merchantId } } }), {
-    notFoundOn404: true,
-  });
+/**
+ * El promedio arriba y, debajo, dos columnas: lo que dicen los clientes y cómo ven el retiro los
+ * repartidores. Cada una con sus páginas (`page` y `retiro` en la URL).
+ */
+async function Ratings({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+  const [{ merchantId }, query] = await Promise.all([params, searchParams]);
+  const page = pageParam(query.page);
+  const pickupPage = pageParam(query.retiro);
+  const data = await merchantCall(
+    (api) =>
+      api.GET("/v1/merchants/{merchantId}/ratings", {
+        params: { path: { merchantId }, query: { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, pickupOffset: (pickupPage - 1) * PAGE_SIZE } },
+      }),
+    { notFoundOn404: true },
+  );
   const s = data.summary;
+  const href = (next: { page?: number; retiro?: number }) =>
+    `/m/${merchantId}/ratings?${new URLSearchParams({ page: String(next.page ?? page), retiro: String(next.retiro ?? pickupPage) })}`;
 
   return (
     <div className="grid gap-4">
@@ -68,44 +84,53 @@ async function Ratings({ params }: { params: Props["params"] }) {
         )}
       </Card>
 
-      {data.recent.length > 0 && (
+      <div className="@container">
+        <div className="grid items-start gap-4 @2xl:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Últimas calificaciones</CardTitle>
+            <CardTitle>Lo que dicen tus clientes</CardTitle>
+            <CardDescription>Los comentarios solo los ves vos.</CardDescription>
           </CardHeader>
-          <CardContent>
-            <ul className="divide-y">
-              {data.recent.map((r) => (
-                <li key={r.id} className="grid gap-1 py-3">
-                  <div className="flex flex-wrap items-baseline gap-x-3 text-sm">
-                    <span aria-label={`${r.stars} de 5 estrellas`} className="tracking-wider">
-                      {"★".repeat(r.stars)}
-                      <span className="text-muted-foreground/40">{"★".repeat(5 - r.stars)}</span>
-                    </span>
-                    <span className="text-muted-foreground">
-                      Pedido {r.orderCode} · {formatDateTime(r.createdAt)}
-                    </span>
-                  </div>
-                  {r.comment ? <p className="text-sm">«{r.comment}»</p> : <p className="text-sm text-muted-foreground">Sin comentario.</p>}
-                </li>
-              ))}
-            </ul>
+          <CardContent className="grid gap-1">
+            {data.recent.length === 0 ? (
+              <p className="py-3 text-sm text-muted-foreground">Sin calificaciones todavía.</p>
+            ) : (
+              <ul className="divide-y">
+                {data.recent.map((r) => (
+                  <li key={r.id} className="grid gap-1 py-3 text-sm">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <Stars value={r.stars} />
+                      <span className="text-muted-foreground tabular-nums">
+                        {r.orderCode} · {formatDateTime(r.createdAt)}
+                      </span>
+                    </div>
+                    {r.comment && <p>«{r.comment}»</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Pagination page={page} pageSize={PAGE_SIZE} total={s?.count ?? 0} label="Páginas de calificaciones" href={(p) => href({ page: p })} />
           </CardContent>
         </Card>
-      )}
 
-      <PickupRatings pickup={data.pickup} />
+        <PickupRatings pickup={data.pickup} page={pickupPage} href={(p) => href({ retiro: p })} />
+        </div>
+      </div>
     </div>
   );
 }
 
-type Pickup = Awaited<ReturnType<typeof loadRatings>>["pickup"];
-const loadRatings = (merchantId: string) =>
-  merchantCall((api) => api.GET("/v1/merchants/{merchantId}/ratings", { params: { path: { merchantId } } }));
+function Stars({ value }: { value: number }) {
+  return (
+    <span role="img" aria-label={`${value} de 5 estrellas`} className="tracking-wider">
+      {"★".repeat(value)}
+      <span className="text-muted-foreground/40">{"★".repeat(5 - value)}</span>
+    </span>
+  );
+}
 
 /** El retiro, calificado por los repartidores de Voyya (ADR 0044). Sin pedido ni repartidor: no se sabe quién fue. */
-function PickupRatings({ pickup }: { pickup: Pickup }) {
-  if (pickup.count === 0) return null;
+function PickupRatings({ pickup, page, href }: { pickup: MerchantRatings["pickup"]; page: number; href: (page: number) => string }) {
   const s = pickup.summary;
   return (
     <Card>
@@ -113,31 +138,31 @@ function PickupRatings({ pickup }: { pickup: Pickup }) {
         <CardTitle>El retiro, según los repartidores</CardTitle>
         <CardDescription>
           {s
-            ? "Cómo califican los repartidores de Voyya el momento de retirar: si estaba listo, el trato y el embalaje. No se muestra en la app ni se sabe quién calificó."
-            : `Te calificaron ${pickup.count} ${pickup.count === 1 ? "vez" : "veces"}. El promedio y los comentarios aparecen con ${MIN_RATINGS_PUBLIC}, para que no se sepa quién calificó.`}
+            ? "Si estaba listo, el trato y el embalaje. Es anónimo y no se muestra en la app."
+            : pickup.count === 0
+              ? "Todavía no te calificaron. Pueden hacerlo después de retirar un pedido."
+              : `Te calificaron ${pickup.count} ${pickup.count === 1 ? "vez" : "veces"}. Se ve con ${MIN_RATINGS_PUBLIC}, para que no se sepa quién fue.`}
         </CardDescription>
-      </CardHeader>
-      {s && (
-        <CardContent className="grid gap-4">
-          <p>
+        {s && (
+          <p className="pt-1">
             <span className="text-3xl font-semibold tabular-nums">{fmt(s.average)}</span>{" "}
             <span className="text-sm text-muted-foreground">
               de 5 · {s.count} {s.count === 1 ? "calificación" : "calificaciones"}
             </span>
           </p>
-          {pickup.comments.length > 0 && (
-            <ul className="divide-y">
-              {pickup.comments.map((c, i) => (
-                <li key={i} className="grid gap-1 py-3 text-sm">
-                  <span aria-label={`${c.stars} de 5 estrellas`} className="tracking-wider">
-                    {"★".repeat(c.stars)}
-                    <span className="text-muted-foreground/40">{"★".repeat(5 - c.stars)}</span>
-                  </span>
-                  <p>«{c.comment}»</p>
-                </li>
-              ))}
-            </ul>
-          )}
+        )}
+      </CardHeader>
+      {pickup.comments.length > 0 && (
+        <CardContent className="grid gap-1">
+          <ul className="divide-y border-t">
+            {pickup.comments.map((c) => (
+              <li key={`${c.createdAt}-${c.comment}`} className="grid gap-1 py-3 text-sm">
+                <Stars value={c.stars} />
+                <p>«{c.comment}»</p>
+              </li>
+            ))}
+          </ul>
+          <Pagination page={page} pageSize={PAGE_SIZE} total={pickup.commentsCount} label="Páginas de comentarios del retiro" href={href} />
         </CardContent>
       )}
     </Card>

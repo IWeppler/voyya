@@ -4,7 +4,7 @@ import { MerchantForm } from "@/components/merchant-form";
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { ImageUpload } from "@/components/image-upload";
-import { MercadoPagoCard } from "@/components/mercado-pago-card";
+import { MercadoPagoRow } from "@/components/mercado-pago-row";
 import { PaymentSettingsForm } from "@/components/payment-settings-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,12 +54,7 @@ async function Profile({
   }
   return (
     <>
-      <MerchantForm
-        action={updateProfile.bind(null, merchant.id)}
-        rubros={rubros}
-        merchant={merchant}
-        cancelHref={`/m/${merchant.id}`}
-      />
+      <MerchantForm action={updateProfile.bind(null, merchant.id)} rubros={rubros} merchant={merchant} />
       <Card>
         <CardHeader>
           <CardTitle>Logo y portada</CardTitle>
@@ -87,19 +82,17 @@ async function Profile({
       <Card>
         <CardHeader>
           <CardTitle>Medios de pago</CardTitle>
-          <CardDescription>Cómo te pueden pagar los clientes. Se puede cambiar en cualquier momento.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="grid max-w-xl gap-3">
+          <MercadoPagoRow
+            connection={mpConnection}
+            result={typeof mp === "string" ? mp : undefined}
+            connect={connectMercadoPago.bind(null, merchant.id)}
+            disconnect={disconnectMercadoPago.bind(null, merchant.id)}
+          />
           <PaymentSettingsForm action={savePaymentSettings.bind(null, merchant.id)} payment={merchant.payment} />
         </CardContent>
       </Card>
-
-      <MercadoPagoCard
-        connection={mpConnection}
-        result={typeof mp === "string" ? mp : undefined}
-        connect={connectMercadoPago.bind(null, merchant.id)}
-        disconnect={disconnectMercadoPago.bind(null, merchant.id)}
-      />
     </>
   );
 }

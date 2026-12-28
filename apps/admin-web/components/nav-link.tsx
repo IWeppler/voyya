@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BadgePercent, Ban, Bike, ChartColumn, Flag, House, Image as ImageIcon, Megaphone, MessageSquare, MessageSquareWarning, Receipt, Settings, ShieldAlert, Store, Users, type LucideIcon } from "lucide-react";
+import { Activity, BadgePercent, Ban, Bicycle as Bike, ChartBar as ChartColumn, Flag, Home as House, Image as ImageIcon, Bullhorn as Megaphone, ChatSquare as MessageSquare, MessageQuestion as MessageSquareWarning, Receipt, Setting2 as Settings, ShieldAlert, Store, Users, type IconComponent as LucideIcon } from "reicon-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 

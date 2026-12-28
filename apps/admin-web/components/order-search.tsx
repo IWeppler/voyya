@@ -3,7 +3,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { formatARS } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
-import { Loader2, Search } from "lucide-react";
+import { Loader as Loader2, Search } from "reicon-react";
 import { useRouter } from "next/navigation";
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
 

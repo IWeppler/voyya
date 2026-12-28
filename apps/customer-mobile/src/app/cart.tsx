@@ -1,17 +1,16 @@
-import { ApiError, fieldErrors, type Order, type PublicProduct, unwrap } from "@pedilo/api-client";
+import { ApiError, fieldErrors, type PublicProduct, unwrap } from "@pedilo/api-client";
 import {
   addressTitle,
   distanceMeters,
   FAR_FROM_ADDRESS_METERS,
   formatARSWhole,
-  isOrderFinal,
   type LatLng,
   zonesForDropoff,
 } from "@pedilo/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { KeyboardAvoidingView, LayoutAnimation, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { BackHandler, KeyboardAvoidingView, LayoutAnimation, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Text, TextInput } from "@/components/text";
@@ -24,9 +23,12 @@ import { Button, Centered, Loading } from "@/components/ui";
 import { api, useBranchSlots, useCustomerProfile, useMerchantCategories, useMerchantMenu, useOrderQuote } from "@/lib/api";
 import { forgetSource, sourceFor } from "@/lib/attribution";
 import { onAnalyticsReady, track } from "@/lib/analytics";
+import { cardLabel, setEnteredCard, useEnteredCard } from "@/lib/card-form";
 import { openCardPayment } from "@/lib/card-payment";
 import { type CartLine, useCart } from "@/lib/cart";
 import { pendingCheckout } from "@/lib/checkout-key";
+import { clearRestoredDraft, peekRestoredDraft, saveDraft } from "@/lib/checkout-draft";
+import { afterPlacing, CardRejected, createCheckoutPayment, EarlierOrderFinished } from "@/lib/checkout-payment";
 import { useDeliveryAddress } from "@/lib/addresses";
 import { useRequireAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth";
@@ -36,12 +38,31 @@ import { useMyOrders } from "@/lib/my-orders";
 import { useQuickAdd } from "@/lib/quick-add";
 import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
 
-/** La confirmación encontró un pedido anterior que ya terminó (ADR 0114): no se hizo ninguno nuevo. */
-class EarlierOrderFinished extends Error {
-  constructor(readonly placed: { order: Pick<Order, "id" | "code" | "createdAt"> & { merchant: { name: string } }; trackingToken: string }) {
-    super("EARLIER_ORDER_FINISHED");
-  }
-}
+/** Una clave por intento de cobro: un reintento de red no cobra dos veces. */
+const newAttemptKey = () => `card-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+/** El rechazo, el reintento y el cambio de medio se deciden en `checkout-payment`; acá, cómo se le pide a la API. */
+const newCheckoutPayment = () =>
+  createCheckoutPayment({
+    charge: ({ order, trackingToken }, card) =>
+      unwrap(
+        api.POST("/v1/public/orders/{orderId}/payments", {
+          params: {
+            path: { orderId: order.id },
+            header: { "x-order-token": trackingToken, "idempotency-key": newAttemptKey() },
+          },
+          body: { token: card.token, paymentMethodId: card.paymentMethodId, issuerId: card.issuerId, payer: card.payer },
+        }),
+      ),
+    cancelUnpaid: (orderId, token) =>
+      unwrap(
+        api.POST("/v1/public/orders/{orderId}/cancel", {
+          params: { path: { orderId }, header: { "x-order-token": token } },
+          body: { reason: "Cambió el pedido antes de pagar", onlyIfUnpaid: true },
+        }),
+      ),
+    onCardUsed: () => setEnteredCard(null),
+  });
 
 /** Mensajes para los errores de negocio de POST /v1/public/orders (ADR 0007). */
 const REASON_MESSAGES: Record<string, string> = {
@@ -87,9 +108,10 @@ function cashSuggestions(totalMinor: number): number[] {
 type Row = "zone" | "when" | "cash" | "coupon" | "note" | "recipient";
 
 const PAYMENT: Record<PayMethod, { icon: IconName; label: string; detail: string }> = {
-  MERCADO_PAGO: { icon: "card", label: "Tarjeta o Mercado Pago", detail: "Débito, crédito o tu cuenta, sin salir de la app" },
+  WALLET: { icon: "wallet", label: "Mercado Pago", detail: "Terminás el pago en Mercado Pago" },
+  CARD: { icon: "card", label: "Tarjeta de débito o crédito", detail: "Sin cuenta de Mercado Pago" },
   CASH: { icon: "cash", label: "Efectivo", detail: "" },
-  TRANSFER: { icon: "bank", label: "Transferencia", detail: "Al confirmar te mostramos el alias" },
+  TRANSFER: { icon: "bank", label: "Transferencia", detail: "Ves el alias al confirmar" },
 };
 
 const paymentDetail = (m: PayMethod, mode: "PICKUP" | "DELIVERY") =>
@@ -101,6 +123,9 @@ export default function CartScreen() {
   const queryClient = useQueryClient();
   const live = useCart();
   const { setQuantity, remove, clear } = live;
+  // Al volver de «Elegir otro medio de pago», todo queda como estaba.
+  const [restored] = useState(peekRestoredDraft);
+  useEffect(() => clearRestoredDraft(), []);
   // Lo que se acaba de pedir: el carrito ya se vació, pero la pantalla sigue igual hasta que entra la confirmación.
   const [placed, setPlaced] = useState<Pick<typeof live, "cart" | "itemCount" | "subtotalMinor"> | null>(null);
   const { cart, itemCount, subtotalMinor } = placed ?? live;
@@ -109,8 +134,8 @@ export default function CartScreen() {
   const categories = useMerchantCategories();
 
   const branch = menu.data?.merchant.branches.find((b) => b.id === cart?.branchId);
-  const [fulfillment, setFulfillment] = useState<"PICKUP" | "DELIVERY" | null>(null);
-  const [zoneId, setZoneId] = useState<string | null>(null);
+  const [fulfillment, setFulfillment] = useState<"PICKUP" | "DELIVERY" | null>(restored?.fulfillment ?? null);
+  const [zoneId, setZoneId] = useState<string | null>(restored?.zoneId ?? null);
   // Solo se llega con cuenta y perfil completo (ADR 0026): nombre y teléfono salen de ahí. La
   // dirección es la elegida en «¿Desde dónde pedís?» (ADR 0034) y se cambia desde acá.
   const { status: authStatus, user } = useAuth();
@@ -118,22 +143,22 @@ export default function CartScreen() {
   const { selected: address } = useDeliveryAddress();
   const requireAccount = useRequireAccount();
   const farFrom = useFarFromAddress(address?.location ?? null);
-  const [notes, setNotes] = useState("");
-  const [forSomeoneElse, setForSomeoneElse] = useState(false);
-  const [recipientName, setRecipientName] = useState("");
-  const [recipientPhone, setRecipientPhone] = useState("");
+  const [notes, setNotes] = useState(restored?.notes ?? "");
+  const [forSomeoneElse, setForSomeoneElse] = useState(restored?.forSomeoneElse ?? false);
+  const [recipientName, setRecipientName] = useState(restored?.recipientName ?? "");
+  const [recipientPhone, setRecipientPhone] = useState(restored?.recipientPhone ?? "");
   const [error, setError] = useState<string | null>(null);
-  const [when, setWhen] = useState<"NOW" | "LATER" | null>(null);
-  const [slot, setSlot] = useState<string | null>(null);
+  const [when, setWhen] = useState<"NOW" | "LATER" | null>(restored?.when ?? null);
+  const [slot, setSlot] = useState<string | null>(restored?.slot ?? null);
   const [payWith, setPayWith] = useState<PayMethod | null>(null);
   // Cupón (ADR 0030): lo que escribe y el que ya aplicó (el que se cotiza y se manda).
   const [couponInput, setCouponInput] = useState("");
-  const [coupon, setCoupon] = useState<string | null>(null);
+  const [coupon, setCoupon] = useState<string | null>(restored?.coupon ?? null);
   // Efectivo (ADR 0037): con cuánto paga; "exact" = justo (sigue al total si cambia).
   const [cashChoice, setCashChoice] = useState<number | "exact" | null>(null);
   const [cashCustom, setCashCustom] = useState("");
   // Productos +18 (ADR 0037): confirmación de edad.
-  const [ageOk, setAgeOk] = useState(false);
+  const [ageOk, setAgeOk] = useState(restored?.ageOk ?? false);
   // Qué fila de «Entrega y pago» está abierta. `undefined`: todavía no tocó ninguna (se abre sola la que falta).
   const [open, setOpen] = useState<Row | null | undefined>(undefined);
 
@@ -142,9 +167,9 @@ export default function CartScreen() {
   const scheduledOnly = Boolean(branch?.scheduling.scheduledOnly);
   const timing = when ?? (branch && canSchedule && (scheduledOnly || !branch.openNow) ? "LATER" : "NOW");
   const payments = menu.data?.merchant.payment;
-  // Con Mercado Pago conectado, la tarjeta va primero y elegida (ADR 0071).
-  const paymentMethod: PayMethod =
-    payWith ?? (payments?.card ? "MERCADO_PAGO" : payments?.cash === false ? (payments.transfer ? "TRANSFER" : "CASH") : "CASH");
+  // Con Mercado Pago conectado, va primero y elegido (ADR 0071).
+  const choice: PayMethod = payWith ?? (payments?.card ? "WALLET" : payments?.cash === false ? (payments.transfer ? "TRANSFER" : "CASH") : "CASH");
+  const paymentMethod: "MERCADO_PAGO" | "CASH" | "TRANSFER" = choice === "WALLET" || choice === "CARD" ? "MERCADO_PAGO" : choice;
   const slots = useBranchSlots(cart?.merchantSlug ?? "", branch?.id, canSchedule && timing === "LATER");
   // Envío por defecto; retiro solo si el comercio no tiene envíos con zona cargada.
   const hasDelivery = Boolean(branch?.acceptsDelivery && branch.zones.length > 0);
@@ -213,6 +238,12 @@ export default function CartScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewedCart]);
 
+  // Tarjeta cargada antes de pagar (ADR 0071).
+  const card = useEnteredCard();
+  useEffect(() => () => setEnteredCard(null), []);
+  const [payment] = useState(newCheckoutPayment);
+  useEffect(() => () => payment.leave(), [payment]);
+
   const submit = useMutation({
     mutationFn: async () => {
       track("checkout_submitted", {
@@ -225,12 +256,7 @@ export default function CartScreen() {
       });
       // Banner u oferta que trajo al cliente a este comercio (ADR 0050), si lo hay.
       const source = await sourceFor(cart!.merchantSlug);
-      // La misma hasta saber qué pasó con el pedido: repetir la confirmación no lo duplica (ADR 0114).
-      const idempotencyKey = await pendingCheckout.keyFor(user!.id, cart!.merchantSlug);
-      const result = await unwrap(
-        api.POST("/v1/public/orders", {
-          params: { header: { "idempotency-key": idempotencyKey } },
-          body: {
+      const body = {
             merchantSlug: cart!.merchantSlug,
             branchId: cart!.branchId,
             fulfillmentType: mode!,
@@ -259,30 +285,38 @@ export default function CartScreen() {
               quantity: l.quantity,
               notes: l.notes,
             })),
-          },
-        }),
-      );
-      await pendingCheckout.forget(user!.id, cart!.merchantSlug).catch(() => {});
-      // Una confirmación anterior había llegado y ese pedido ya terminó: lo de ahora es otro pedido.
-      if (result.replayed && isOrderFinal(result.order.status)) throw new EarlierOrderFinished(result);
-      return result;
+      };
+      return payment.place({
+        body,
+        choice,
+        card,
+        createOrder: async () => {
+          // La misma hasta saber qué pasó con el pedido: repetir la confirmación no lo duplica (ADR 0114).
+          const idempotencyKey = await pendingCheckout.keyFor(user!.id, cart!.merchantSlug);
+          const created = await unwrap(api.POST("/v1/public/orders", { params: { header: { "idempotency-key": idempotencyKey } }, body }));
+          await pendingCheckout.forget(user!.id, cart!.merchantSlug).catch(() => {});
+          return created;
+        },
+      });
     },
-    onSuccess: ({ order, trackingToken, replayed }) => {
+    onSuccess: ({ order, trackingToken, replayed, paid }) => {
       forgetSource();
+      const next = afterPlacing({ order, replayed, paid }, choice);
+      if (next.keepDraft) {
+        void saveDraft(order.id, { cart: cart!, fulfillment, zoneId, when, slot, notes, forSomeoneElse, recipientName, recipientPhone, coupon, ageOk });
+      }
       setPlaced({ cart, itemCount, subtotalMinor });
       save({ id: order.id, token: trackingToken, code: order.code, merchantName: order.merchant.name, createdAt: order.createdAt });
       clear();
       void queryClient.invalidateQueries({ queryKey: ["customer", "orders"] });
-      // Con efectivo o transferencia el pedido ya está hecho: se celebra al llegar al seguimiento.
-      // Con tarjeta se celebra cuando el pago se aprueba (lo ve la pantalla del pedido).
-      router.replace({
-        pathname: "/order/[id]",
-        params: { id: order.id, ...(replayed ? { recovered: "1" } : order.paymentMethod !== "MERCADO_PAGO" && { celebrate: "1" }) },
-      });
-      // Con tarjeta el pedido espera el pago: se abre la pantalla de pago enseguida.
-      if (order.status === "PENDING_PAYMENT") openCardPayment(router, order.id, trackingToken);
+      router.replace({ pathname: "/order/[id]", params: { id: order.id, ...next.params } });
+      if (next.openWallet) openCardPayment(router, order.id, trackingToken, { mode: "wallet", totalMinor: order.totalMinor });
     },
     onError: (err) => {
+      if (err instanceof CardRejected) {
+        setError(err.message);
+        return;
+      }
       if (err instanceof EarlierOrderFinished) {
         const { order, trackingToken } = err.placed;
         save({ id: order.id, token: trackingToken, code: order.code, merchantName: order.merchant.name, createdAt: order.createdAt });
@@ -307,6 +341,7 @@ export default function CartScreen() {
         setError((reason && REASON_MESSAGES[reason]) ?? err.message);
         if (reason === "PROMOTION_UNAVAILABLE" || reason?.startsWith("COUPON_")) void quote.refetch();
         if (reason === "SLOT_FULL" || reason === "SLOT_UNAVAILABLE") {
+          setStep("order");
           setSlot(null);
           void slots.refetch();
         }
@@ -324,7 +359,24 @@ export default function CartScreen() {
     },
   });
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  // Dos pasos: primero el pedido y la entrega; después, cómo se paga.
+  const [step, setStep] = useState<"order" | "pay">(restored ? "pay" : "order");
+  const goTo = (next: "order" | "pay") => {
+    setError(null);
+    setOpen(null);
+    setStep(next);
+  };
+  // En Android, «atrás» desde el pago vuelve al pedido, no sale del carrito.
+  useEffect(() => {
+    if (step !== "pay") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setStep("order");
+      return true;
+    });
+    return () => sub.remove();
+  }, [step]);
+
+  const back = () => (step === "pay" ? goTo("order") : router.canGoBack() ? router.back() : router.replace("/"));
 
   if (!cart) {
     return (
@@ -370,7 +422,7 @@ export default function CartScreen() {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setOpen(row === null || row === expanded ? null : row);
   };
-  const paymentOptions = (["MERCADO_PAGO", "CASH", "TRANSFER"] as const)
+  const paymentOptions = (["WALLET", "CARD", "CASH", "TRANSFER"] as const)
     .filter((m) => (m === "CASH" ? (payments?.cash ?? true) : m === "TRANSFER" ? payments?.transfer : payments?.card))
     .map((m) => ({ method: m, icon: PAYMENT[m].icon, label: PAYMENT[m].label, detail: mode ? paymentDetail(m, mode) : PAYMENT[m].detail }));
   const couponApplied =
@@ -417,11 +469,35 @@ export default function CartScreen() {
                   ? "Con ese monto no llegás al total: elegí otro."
                   : null;
 
+  const paying = step === "pay";
+  const needsCard = paying && choice === "CARD" && !card;
+  const openCardForm = () => {
+    setError(null);
+    router.push({ pathname: "/card", params: { total: String(total) } });
+  };
+  // El vuelto se elige en el segundo paso: no frena el «Ir a pagar».
+  const stepBlocker = !paying && cashShort && blocker?.startsWith("Con ese monto") ? null : blocker;
+  const canContinue =
+    !missing && !recipientInvalid && !needsPin && !outOfZone && !belowMinimum && timingOk && (!ageRestricted || ageOk);
+  const ready = paying && !needsCard ? canSubmit : canContinue;
+  const actionLabel = !paying
+    ? "Ir a pagar"
+    : submit.isPending || submit.isSuccess
+      ? choice === "CARD" ? "Pagando…" : "Enviando…"
+      : needsCard
+        ? "Cargar tarjeta"
+        : choice === "WALLET"
+          ? "Continuar en Mercado Pago"
+          : paymentMethod === "MERCADO_PAGO" ? "Pagar" : "Confirmar pedido";
+
   return (
     <SafeAreaView edges={["top", "bottom"]} style={[styles.screen, { backgroundColor: t.background }]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <TopBar title="Tu pedido" onBack={back} />
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Stack.Screen options={{ gestureEnabled: !paying }} />
+        <TopBar title={paying ? "Pagar" : "Tu pedido"} onBack={back} />
+        <ScrollView key={step} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {!paying && (
+          <>
           {/* Comercio */}
           <View style={styles.merchant}>
             <View style={[styles.merchantIcon, { backgroundColor: t.surface }]}>
@@ -485,7 +561,7 @@ export default function CartScreen() {
           {/* Para sumar: productos del mismo comercio que no están en el pedido */}
           {suggestions.length >= 2 && (
             <>
-              <SectionTitle t={t}>¿Le sumás algo?</SectionTitle>
+              <SectionTitle t={t}>¿Te faltó algo?</SectionTitle>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.suggestScroll} contentContainerStyle={styles.suggestRow}>
                 {suggestions.map((p) => (
                   <ProductTile
@@ -502,87 +578,6 @@ export default function CartScreen() {
                   />
                 ))}
               </ScrollView>
-            </>
-          )}
-
-          {/* Cómo paga (ADR 0071): tarjetas que se deslizan, con la tarjeta primero */}
-          {branch && mode && paymentOptions.length > 0 && (
-            <>
-              <SectionTitle t={t}>¿Cómo querés pagar?</SectionTitle>
-              <PaymentPicker options={paymentOptions} value={paymentMethod} onChange={setPayWith} bleed={space.lg} />
-              {paymentMethod === "CASH" && (
-                <Card t={t}>
-                {paymentMethod === "CASH" && (
-                  <DetailRow
-                    icon="cash"
-                    title={cashPaysWith === null ? "¿Con cuánto pagás?" : `Pagás con ${formatARSWhole(cashPaysWith)}`}
-                    detail={
-                      cashShort
-                        ? "No alcanza para el total: elegí otro monto"
-                        : cashPaysWith === null
-                          ? "Opcional: así te llevan el vuelto"
-                          : cashPaysWith === total
-                            ? "Justo, sin vuelto"
-                            : `Vuelto ${formatARSWhole(cashPaysWith - total)}`
-                    }
-                    detailTone={cashShort ? "danger" : undefined}
-                    action={cashPaysWith === null ? "Elegir" : "Cambiar"}
-                    actionLabel="Con cuánto pagás en efectivo"
-                    expanded={expanded === "cash"}
-                    onAction={() => toggle("cash")}
-                  >
-                    {expanded === "cash" && (
-                      <>
-                        <View style={styles.chipRow}>
-                          {[{ key: "exact", label: "Justo", value: "exact" as const }, ...cashSuggestions(total).map((v) => ({ key: String(v), label: formatARSWhole(v), value: v }))].map(
-                            (c) => {
-                              const selected = cashChoice === c.value;
-                              return (
-                                <Pressable
-                                  key={c.key}
-                                  accessibilityRole="radio"
-                                  accessibilityState={{ checked: selected }}
-                                  onPress={() => {
-                                    setCashChoice(c.value);
-                                    toggle(null);
-                                  }}
-                                  style={[styles.chip, { backgroundColor: selected ? t.primary : t.background }]}
-                                >
-                                  <Text style={[styles.chipText, { color: selected ? t.primaryText : t.text }]}>{c.label}</Text>
-                                </Pressable>
-                              );
-                            },
-                          )}
-                        </View>
-                        <View style={styles.couponRow}>
-                          <TextInput
-                            value={cashCustom}
-                            onChangeText={setCashCustom}
-                            placeholder="Otro monto"
-                            placeholderTextColor={t.muted}
-                            accessibilityLabel="Otro monto en pesos"
-                            keyboardType="number-pad"
-                            returnKeyType="done"
-                            style={[styles.input, { flex: 1, backgroundColor: t.background, color: t.text }]}
-                          />
-                          <Pressable
-                            accessibilityRole="button"
-                            disabled={!cashCustom.replace(/\D/g, "")}
-                            onPress={() => {
-                              setCashChoice(Number(cashCustom.replace(/\D/g, "")) * 100);
-                              toggle(null);
-                            }}
-                            style={[styles.couponApply, { backgroundColor: t.primary, opacity: cashCustom.replace(/\D/g, "") ? 1 : 0.4 }]}
-                          >
-                            <Text style={{ color: t.primaryText, fontWeight: "700" }}>Usar</Text>
-                          </Pressable>
-                        </View>
-                      </>
-                    )}
-                  </DetailRow>
-                )}
-                </Card>
-              )}
             </>
           )}
 
@@ -790,6 +785,149 @@ export default function CartScreen() {
                 )}
 
                 <DetailRow
+                  icon="note"
+                  title="Nota para el comercio"
+                  detail={notes.trim() || "Opcional"}
+                  action={notes.trim() ? "Editar" : "Agregar"}
+                  actionLabel="Nota para el comercio"
+                  expanded={expanded === "note"}
+                  onAction={() => toggle("note")}
+                  last={!profile.data}
+                >
+                  {expanded === "note" && (
+                    <TextInput
+                      value={notes}
+                      onChangeText={setNotes}
+                      placeholder="Por ejemplo: traer cambio de $10.000"
+                      placeholderTextColor={t.muted}
+                      accessibilityLabel="Nota para el comercio"
+                      autoFocus
+                      multiline
+                      maxLength={200}
+                      style={[styles.input, styles.noteInput, { backgroundColor: t.background, color: t.text }]}
+                    />
+                  )}
+                </DetailRow>
+
+                {profile.data && <DetailRow icon="person" title={`A nombre de ${profile.data.displayName}`} detail={profile.data.phone} last />}
+              </Card>
+            </>
+          )}
+
+          </>
+          )}
+
+          {paying && (
+          <>
+          {/* A dónde va, para no pagar sin verlo */}
+          <Card t={t}>
+            <DetailRow
+              icon={mode === "PICKUP" ? "pickup" : "location"}
+              title={mode === "PICKUP" ? `Retirás en ${branch?.addressLine ?? ""}` : address ? `${addressTitle(address)} · ${address.line}` : "Falta la dirección"}
+              detail={timing === "LATER" && slot && branch ? describeSlot(slot, branch.timezone) : eta}
+              action="Cambiar"
+              actionLabel="Volver al pedido para cambiar la entrega"
+              onAction={() => goTo("order")}
+              last
+            />
+          </Card>
+
+          {/* Cómo paga (ADR 0071): una lista, con la tarjeta primero */}
+          {branch && mode && paymentOptions.length > 0 && (
+            <>
+              <SectionTitle t={t}>¿Cómo querés pagar?</SectionTitle>
+              <PaymentPicker options={paymentOptions} value={choice} onChange={setPayWith} />
+              {choice === "CARD" && (
+                <Card t={t}>
+                  <DetailRow
+                    icon="card"
+                    title={card ? cardLabel(card) : "Tarjeta sin cargar"}
+                    detail={card ? "Se cobra al tocar «Pagar»" : "Se cobra recién al tocar «Pagar»"}
+                    action={card ? "Cambiar" : "Cargar"}
+                    actionLabel={card ? "Cambiar la tarjeta" : "Cargar la tarjeta"}
+                    onAction={openCardForm}
+                    last
+                  />
+                </Card>
+              )}
+              {paymentMethod === "CASH" && (
+                <Card t={t}>
+                {paymentMethod === "CASH" && (
+                  <DetailRow
+                    icon="cash"
+                    title={cashPaysWith === null ? "¿Con cuánto pagás?" : `Pagás con ${formatARSWhole(cashPaysWith)}`}
+                    detail={
+                      cashShort
+                        ? "No alcanza para el total: elegí otro monto"
+                        : cashPaysWith === null
+                          ? "Opcional: así te llevan el vuelto"
+                          : cashPaysWith === total
+                            ? "Justo, sin vuelto"
+                            : `Vuelto ${formatARSWhole(cashPaysWith - total)}`
+                    }
+                    detailTone={cashShort ? "danger" : undefined}
+                    action={cashPaysWith === null ? "Elegir" : "Cambiar"}
+                    actionLabel="Con cuánto pagás en efectivo"
+                    expanded={expanded === "cash"}
+                    onAction={() => toggle("cash")}
+                  >
+                    {expanded === "cash" && (
+                      <>
+                        <View style={styles.chipRow}>
+                          {[{ key: "exact", label: "Justo", value: "exact" as const }, ...cashSuggestions(total).map((v) => ({ key: String(v), label: formatARSWhole(v), value: v }))].map(
+                            (c) => {
+                              const selected = cashChoice === c.value;
+                              return (
+                                <Pressable
+                                  key={c.key}
+                                  accessibilityRole="radio"
+                                  accessibilityState={{ checked: selected }}
+                                  onPress={() => {
+                                    setCashChoice(c.value);
+                                    toggle(null);
+                                  }}
+                                  style={[styles.chip, { backgroundColor: selected ? t.primary : t.background }]}
+                                >
+                                  <Text style={[styles.chipText, { color: selected ? t.primaryText : t.text }]}>{c.label}</Text>
+                                </Pressable>
+                              );
+                            },
+                          )}
+                        </View>
+                        <View style={styles.couponRow}>
+                          <TextInput
+                            value={cashCustom}
+                            onChangeText={setCashCustom}
+                            placeholder="Otro monto"
+                            placeholderTextColor={t.muted}
+                            accessibilityLabel="Otro monto en pesos"
+                            keyboardType="number-pad"
+                            returnKeyType="done"
+                            style={[styles.input, { flex: 1, backgroundColor: t.background, color: t.text }]}
+                          />
+                          <Pressable
+                            accessibilityRole="button"
+                            disabled={!cashCustom.replace(/\D/g, "")}
+                            onPress={() => {
+                              setCashChoice(Number(cashCustom.replace(/\D/g, "")) * 100);
+                              toggle(null);
+                            }}
+                            style={[styles.couponApply, { backgroundColor: t.primary, opacity: cashCustom.replace(/\D/g, "") ? 1 : 0.4 }]}
+                          >
+                            <Text style={{ color: t.primaryText, fontWeight: "700" }}>Usar</Text>
+                          </Pressable>
+                        </View>
+                      </>
+                    )}
+                  </DetailRow>
+                )}
+                </Card>
+              )}
+            </>
+          )}
+
+          <Card t={t}>
+                <DetailRow
                   icon="ticket"
                   title={couponApplied ? `Cupón ${coupon}` : "¿Tenés un cupón?"}
                   detail={
@@ -805,6 +943,7 @@ export default function CartScreen() {
                   action={couponApplied ? "Quitar" : "Agregar"}
                   actionLabel={couponApplied ? "Quitar cupón" : "Agregar cupón"}
                   expanded={expanded === "coupon"}
+                  last
                   onAction={() => {
                     if (couponApplied) {
                       setCoupon(null);
@@ -839,35 +978,7 @@ export default function CartScreen() {
                   )}
                 </DetailRow>
 
-                <DetailRow
-                  icon="note"
-                  title="Nota para el comercio"
-                  detail={notes.trim() || "Opcional"}
-                  action={notes.trim() ? "Editar" : "Agregar"}
-                  actionLabel="Nota para el comercio"
-                  expanded={expanded === "note"}
-                  onAction={() => toggle("note")}
-                  last={!profile.data}
-                >
-                  {expanded === "note" && (
-                    <TextInput
-                      value={notes}
-                      onChangeText={setNotes}
-                      placeholder="Por ejemplo: traer cambio de $10.000"
-                      placeholderTextColor={t.muted}
-                      accessibilityLabel="Nota para el comercio"
-                      autoFocus
-                      multiline
-                      maxLength={200}
-                      style={[styles.input, styles.noteInput, { backgroundColor: t.background, color: t.text }]}
-                    />
-                  )}
-                </DetailRow>
-
-                {profile.data && <DetailRow icon="person" title={`A nombre de ${profile.data.displayName}`} detail={profile.data.phone} last />}
-              </Card>
-            </>
-          )}
+          </Card>
 
           {/* Resumen */}
           <SectionTitle t={t}>Resumen</SectionTitle>
@@ -901,13 +1012,15 @@ export default function CartScreen() {
             <View style={[styles.divider, { backgroundColor: t.border }]} />
             <SummaryRow label="Total" value={formatARSWhole(total)} strong />
           </Card>
+          </>
+          )}
         </ScrollView>
 
         <View style={styles.footer}>
-          {(error || blocker) && (
+          {(error || stepBlocker) && (
             <View style={styles.footerStatus} accessibilityLiveRegion="polite">
               <Icon name="warning" size={16} color={error ? t.danger : t.muted} />
-              <Text style={[styles.footerStatusText, { color: error ? t.danger : t.text }]}>{error ?? blocker}</Text>
+              <Text style={[styles.footerStatusText, { color: error ? t.danger : t.text }]}>{error ?? stepBlocker}</Text>
             </View>
           )}
           {discount > 0 && (
@@ -919,14 +1032,17 @@ export default function CartScreen() {
           <Pressable
             onPress={() => {
               setError(null);
-              if (requireAccount("order")) submit.mutate();
+              if (!requireAccount("order")) return;
+              if (!paying) goTo("pay");
+              else if (needsCard) openCardForm();
+              else submit.mutate();
             }}
-            disabled={!canSubmit}
+            disabled={!ready}
             accessibilityRole="button"
-            accessibilityState={{ disabled: !canSubmit }}
-            style={({ pressed }) => [styles.confirm, { backgroundColor: t.primary, opacity: !canSubmit ? 0.4 : pressed ? 0.85 : 1 }]}
+            accessibilityState={{ disabled: !ready }}
+            style={({ pressed }) => [styles.confirm, { backgroundColor: t.primary, opacity: !ready ? 0.4 : pressed ? 0.85 : 1 }]}
           >
-            <Text style={[styles.confirmText, { color: t.primaryText }]}>{submit.isPending || submit.isSuccess ? "Enviando…" : paymentMethod === "MERCADO_PAGO" ? "Pagar" : "Confirmar pedido"}</Text>
+            <Text style={[styles.confirmText, { color: t.primaryText }]}>{actionLabel}</Text>
             <Text style={[styles.confirmText, { color: t.primaryText }]}>{formatARSWhole(total)}</Text>
           </Pressable>
         </View>

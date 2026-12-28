@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Pause } from "lucide-react";
+import { Check, AlertCircle as CircleAlert, Pause } from "reicon-react";
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";

@@ -25,7 +25,7 @@ export function QuickNotice({ label, id }: { label: string; id?: string }) {
     if (state.sending) return;
     const data = new FormData(event.currentTarget);
     const contact = String(data.get("contact") ?? "").trim();
-    if (!parseContact(contact)) return setState({ problem: "Escribí un celular con característica, sin 0 ni 15, o un email." });
+    if (!parseContact(contact)) return setState({ problem: "Revisá el celular o el email: hay algo de más o de menos." });
     setState({ sending: true });
     const problem = await sendInterest({
       audience: "CUSTOMER",

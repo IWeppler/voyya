@@ -70,9 +70,9 @@ function Contact({ byPhone }: { byPhone: boolean }) {
     <>
       <Field name="name" label="Tu nombre" autoComplete="name" maxLength={80} />
       {byPhone ? (
-        <Field name="contact" label="Tu celular" hint="Con característica, sin 0 ni 15" type="tel" autoComplete="tel" maxLength={30} />
+        <Field name="contact" label="Tu celular" placeholder="3491 555123" type="tel" autoComplete="tel" maxLength={30} />
       ) : (
-        <Field name="contact" label="Tu celular o email" hint="El celular va con característica, sin 0 ni 15" autoCapitalize="none" maxLength={254} />
+        <Field name="contact" label="Tu celular o email" autoCapitalize="none" maxLength={254} />
       )}
       <label className="check">
         <input type="checkbox" name="promoOptIn" />

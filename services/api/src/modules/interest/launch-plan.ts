@@ -14,7 +14,7 @@ import {
   type StageDecisionInput,
   weekStart,
 } from "@pedilo/domain";
-import { and, count, desc, eq, exists, gte, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, exists, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 
 import type { Db } from "../../db/client";
 import { conflict, notFound } from "../../lib/errors";
@@ -27,7 +27,7 @@ import { branches, businessHours, merchants } from "../merchants/schema";
 import { merchantListedCondition } from "../merchants/service";
 import { orderEvents, orders } from "../orders/schema";
 import { respondents } from "./results";
-import { interestSignups, launchExpenses, launchPlan } from "./schema";
+import { interestSignups, launchExpenses, launchPlan, surveyResponses } from "./schema";
 
 /** Plan de inversión del lanzamiento y lo que pasó de verdad en cada etapa (ADR 0088). */
 
@@ -176,7 +176,12 @@ export async function launchPlanReport(db: Db, now = new Date()) {
     approvedCounts(db),
     merchantSetup(db),
     respondents(db),
-    db.select({ audience: interestSignups.audience, createdAt: interestSignups.createdAt }).from(interestSignups),
+    // Quien dejó el cuestionario por la mitad todavía no cuenta (ADR 0119).
+    db
+      .select({ audience: interestSignups.audience, createdAt: interestSignups.createdAt })
+      .from(interestSignups)
+      .leftJoin(surveyResponses, eq(surveyResponses.signupId, interestSignups.id))
+      .where(or(isNull(surveyResponses.id), isNotNull(surveyResponses.completedAt), sql`${interestSignups.answers} <> '{}'::jsonb`)),
     // Los que le llegaron al comercio y no se completaron. Un pago que nunca se confirmó no cuenta.
     opening
       ? db

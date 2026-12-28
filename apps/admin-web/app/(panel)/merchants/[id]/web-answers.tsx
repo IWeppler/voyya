@@ -2,7 +2,7 @@ import { toArgentineMobile } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
 
 import { DeleteContact } from "@/components/contacts/delete-contact";
-import { facts } from "@/components/contacts/person";
+import { facts, leftAt } from "@/components/contacts/person";
 import { SurveyAnswerList } from "@/components/contacts/survey-answers";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { adminCall } from "@/lib/api";
@@ -14,13 +14,17 @@ export async function WebAnswers({ phone }: { phone: string }) {
   const { items } = await adminCall((api) => api.GET("/v1/admin/interest", { params: { query: { audience: "MERCHANT", q: mobile.slice(4) } } }));
   const contact = items.find((c) => c.phone === mobile);
   if (!contact) return null;
+  const left = leftAt(contact);
   return (
     <Card>
       <CardHeader>
         <CardTitle>
           <h2>Lo que contestó en la web</h2>
         </CardTitle>
-        <CardDescription>Se anotó el {formatDateTime(contact.createdAt)}</CardDescription>
+        <CardDescription>
+          Se anotó el {formatDateTime(contact.createdAt)}
+          {left && `. No terminó: quedó en el paso ${left.step} de ${left.total}`}
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6 text-sm">
         {contact.survey ? (

@@ -49,13 +49,18 @@ export function lastWeeks(n: number, now: Date): string[] {
   return Array.from({ length: n }, (_, i) => isoDay(current - (n - 1 - i) * 7 * DAY_MS));
 }
 
+/** Característica de Tostado, donde abre Voyya: la que se asume si escriben el celular sin ella (ADR 0119). */
+const LOCAL_AREA = "3491";
+
 /** Un solo campo «celular o email». null = no es ninguno de los dos. */
 export function parseContact(input: string): { phone: string; email: null } | { phone: null; email: string } | null {
   const value = input.trim();
   if (value.includes("@")) {
     return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? { phone: null, email: value.toLowerCase() } : null;
   }
-  const phone = toArgentineMobile(value);
+  // «555123» o «15 555123».
+  const local = /^(?:15)?([1-9]\d{5})$/.exec(value.replace(/\D/g, ""))?.[1];
+  const phone = toArgentineMobile(local ? LOCAL_AREA + local : value);
   return phone ? { phone, email: null } : null;
 }
 

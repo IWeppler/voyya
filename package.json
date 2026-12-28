@@ -21,5 +21,8 @@
     "api:contract": "npm run openapi -w @pedilo/api && npm run generate -w @pedilo/api-client",
     "dev:admin": "npm run dev -w @pedilo/admin-web",
     "db:demo": "npm run db:seed:demo -w @pedilo/api"
+  },
+  "devDependencies": {
+    "vite": "^8.3.8"
   }
 }

@@ -2,7 +2,7 @@
 
 import { PROMO_IMAGE, PROMO_IMAGE_STATUS_LABELS } from "@pedilo/domain";
 import { type FormState, initialFormState } from "@pedilo/web-utils";
-import { ImagePlus } from "lucide-react";
+import { ImagePlus } from "reicon-react";
 import { type DragEvent, useActionState, useEffect, useRef, useState, useTransition } from "react";
 
 import { AutoRefresh } from "@/components/auto-refresh";

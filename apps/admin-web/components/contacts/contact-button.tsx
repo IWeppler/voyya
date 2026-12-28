@@ -1,4 +1,4 @@
-import { Mail } from "lucide-react";
+import { Envelope as Mail } from "reicon-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";

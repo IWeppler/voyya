@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, Printer } from "lucide-react";
+import { Loader as LoaderCircle, Printer } from "reicon-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";

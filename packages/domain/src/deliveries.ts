@@ -39,8 +39,9 @@ export const deliveryStateMachine = defineStateMachine<DeliveryStatus>("delivery
   [S.OFFERED]: [S.ASSIGNED, S.OFFER_EXPIRED, S.CANCELLED],
   // Si nadie aceptó: se vuelve a ofertar (p. ej. con más tarifa), se asigna propio o se cancela.
   [S.OFFER_EXPIRED]: [S.OFFERED, S.ASSIGNED, S.CANCELLED],
-  [S.ASSIGNED]: [S.ARRIVING_PICKUP, S.PICKED_UP, S.COURIER_CANCELLED, S.CANCELLED],
-  [S.ARRIVING_PICKUP]: [S.PICKED_UP, S.COURIER_CANCELLED, S.CANCELLED],
+  // Vuelve a ofertarse si no lo retira a tiempo (`courierReleaseAt`).
+  [S.ASSIGNED]: [S.ARRIVING_PICKUP, S.PICKED_UP, S.COURIER_CANCELLED, S.OFFERED, S.CANCELLED],
+  [S.ARRIVING_PICKUP]: [S.PICKED_UP, S.COURIER_CANCELLED, S.OFFERED, S.CANCELLED],
   // Reasignación controlada tras cancelación del repartidor.
   [S.COURIER_CANCELLED]: [S.OFFERED, S.ASSIGNED, S.CANCELLED],
   // Con el paquete en manos del repartidor ya no se "cancela": termina entregado o fallido.
@@ -58,6 +59,19 @@ export const ACTIVE_COURIER_STATUSES: readonly DeliveryStatus[] = [
   S.PICKED_UP,
   S.ARRIVING_DROPOFF,
 ];
+
+/** Cuánto se espera al repartidor que lo tomó antes de que el comercio pueda buscar otro (ADR 0118). */
+export const COURIER_RELEASE_MINUTES = 10;
+
+/**
+ * Desde cuándo el comercio puede buscar otro repartidor; null si no corresponde. Cuenta desde que el
+ * pedido está listo y alguien lo tomó, lo último que pase: si falta la comida, la demora no es suya.
+ */
+export function courierReleaseAt(d: { status: DeliveryStatus; assignedAt: Date | null; pickupReadyAt: Date | null }): Date | null {
+  if (d.status !== S.ASSIGNED && d.status !== S.ARRIVING_PICKUP) return null;
+  if (!d.assignedAt || !d.pickupReadyAt) return null;
+  return new Date(Math.max(d.assignedAt.getTime(), d.pickupReadyAt.getTime()) + COURIER_RELEASE_MINUTES * 60_000);
+}
 
 /**
  * Seguimiento en vivo (ADR 0022). El repartidor comparte su ubicación mientras tiene un reparto

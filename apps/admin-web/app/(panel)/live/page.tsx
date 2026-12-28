@@ -1,6 +1,6 @@
 import { formatARS, ORDER_STATUS_LABELS, type OrderStatus } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
-import { Check } from "lucide-react";
+import { Check } from "reicon-react";
 import Link from "next/link";
 import { Suspense } from "react";
 

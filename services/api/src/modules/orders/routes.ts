@@ -1,10 +1,11 @@
-import { canRateUntil, DeliveryRatingKind, ORDER_OUTCOME_LABELS, type OrderOutcome, OrderStatus } from "@pedilo/domain";
+import { canRateUntil, ClaimReason, DeliveryRatingKind, ORDER_OUTCOME_LABELS, type OrderOutcome, OrderStatus } from "@pedilo/domain";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { OrderLimits } from "../../config";
 import type { Db } from "../../db/client";
 import { customerChatSummary, lastMerchantChatMessage, merchantUnreadByOrder } from "../chat/service";
+import { claimsPulse } from "../claims/pulse";
 import { AppError, badRequest, ErrorCode, errorResponses } from "../../lib/errors";
 import { perAccount, perOrder } from "../../lib/rate-key";
 import { readUpload, uploadDescription } from "../../lib/uploads";
@@ -28,8 +29,10 @@ import {
   listCustomerOrders,
   quoteOrder,
   registerOrderPushToken,
+  listFinishedOrders,
   listMerchantOrders,
   listPaymentDifferences,
+  receiveCourierCash,
   reportMerchantPaymentDifference,
   requestOrderDelivery,
   transitionMerchantOrder,
@@ -186,6 +189,8 @@ const deliverySchema = z.object({
   courierLocation: courierLocationSchema.nullable().describe("Última ubicación del repartidor con el reparto en curso (ADR 0022)"),
   offerExpiresAt: z.string().nullable(),
   priorityUntil: z.string().nullable().describe("Con la oferta publicada: hasta cuándo es solo para los repartidores del comercio (ADR 0052)"),
+  teamUnavailable: z.boolean().describe("«Solo los míos» y nadie del equipo la puede tomar ahora: no le llega a nadie (ADR 0116)"),
+  releaseAt: z.string().nullable().describe("Desde cuándo el comercio puede buscar otro repartidor (ADR 0118)"),
   statusReason: z.string().nullable(),
   assignedAt: z.string().nullable(),
   pickedUpAt: z.string().nullable(),
@@ -786,14 +791,19 @@ export const orderRoutes: FastifyPluginAsyncZod<{
         headers: tokenHeaders,
         params: orderParams,
         description: "Devuelve lo mismo que el seguimiento: la app reemplaza con esto el pedido en pantalla.",
-        body: z.object({ reason: z.string().trim().max(200).nullable().optional() }).optional(),
+        body: z
+          .object({
+            reason: z.string().trim().max(200).nullable().optional(),
+            onlyIfUnpaid: z.boolean().optional().describe("Anular solo si todavía falta el pago (para cambiar de medio)"),
+          })
+          .optional(),
         response: { 200: customerOrderSchema, ...errorResponses },
       },
     },
     async (request) => {
       const { orderId } = request.params;
       const token = request.headers["x-order-token"];
-      await cancelOrderByCustomer(db, orderId, token, orderTokenSecret, request.body?.reason?.trim() || null);
+      await cancelOrderByCustomer(db, orderId, token, orderTokenSecret, request.body?.reason?.trim() || null, request.body?.onlyIfUnpaid);
       const order = forCustomer(await getOrderForCustomer(db, orderId, token, orderTokenSecret));
       return { ...order, chat: await customerChatSummary(db, orderId) };
     },
@@ -801,41 +811,66 @@ export const orderRoutes: FastifyPluginAsyncZod<{
 
   // --- Comercio ---
 
+  const listedOrderSchema = merchantOrderWithDeliverySchema.extend({
+    courierRating: merchantCourierRatingSchema,
+    chatUnread: z.number().int().describe("Mensajes del cliente sin leer (ADR 0058)"),
+  });
+  const withRatingAndChat = async (list: Awaited<ReturnType<typeof listMerchantOrders>>) => {
+    const ids = list.flatMap((o) => (o.dispatch ? [o.dispatch.id] : []));
+    const [states, unread] = await Promise.all([
+      deliveryRatingStates(db, DeliveryRatingKind.COURIER_BY_MERCHANT, { ids }).then((r) => new Map(r.map((s) => [s.deliveryId, s]))),
+      merchantUnreadByOrder(
+        db,
+        list.map((o) => o.id),
+      ),
+    ]);
+    return list.map((o) => {
+      const s = o.dispatch ? states.get(o.dispatch.id) : undefined;
+      return { ...o, courierRating: s ? { stars: s.stars, ratableUntil: s.ratableUntil } : null, chatUnread: unread.get(o.id) ?? 0 };
+    });
+  };
+
   app.get(
     "/merchants/:merchantId/orders",
     {
       onRequest: requireAuth,
       schema: {
         tags: ["orders"],
-        summary: "Pedidos del comercio: en curso (más antiguos primero) o finalizados (últimos 50)",
+        summary: "Pedidos del comercio: en curso (más antiguos primero), finalizados (últimos 50) o entregados sin cobrar",
         security,
         params: merchantParams,
-        querystring: z.object({ scope: z.enum(["active", "done"]).default("active") }),
+        querystring: z.object({ scope: z.enum(["active", "done", "unpaid"]).default("active") }),
         response: {
-          200: z.array(
-            merchantOrderWithDeliverySchema.extend({
-              courierRating: merchantCourierRatingSchema,
-              chatUnread: z.number().int().describe("Mensajes del cliente sin leer (ADR 0058)"),
-            }),
-          ),
+          200: z.array(listedOrderSchema),
           ...errorResponses,
         },
       },
     },
     async (request) => {
-      const list = await listMerchantOrders(db, request.params.merchantId, authOf(request).userId, request.query.scope);
-      const ids = list.flatMap((o) => (o.dispatch ? [o.dispatch.id] : []));
-      const [states, unread] = await Promise.all([
-        deliveryRatingStates(db, DeliveryRatingKind.COURIER_BY_MERCHANT, { ids }).then((r) => new Map(r.map((s) => [s.deliveryId, s]))),
-        merchantUnreadByOrder(
-          db,
-          list.map((o) => o.id),
-        ),
-      ]);
-      return list.map((o) => {
-        const s = o.dispatch ? states.get(o.dispatch.id) : undefined;
-        return { ...o, courierRating: s ? { stars: s.stars, ratableUntil: s.ratableUntil } : null, chatUnread: unread.get(o.id) ?? 0 };
-      });
+      return withRatingAndChat(await listMerchantOrders(db, request.params.merchantId, authOf(request).userId, request.query.scope));
+    },
+  );
+
+  app.get(
+    "/merchants/:merchantId/orders/finished",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["orders"],
+        summary: "Pedidos finalizados del comercio, por páginas",
+        description: "Del más nuevo al más viejo. No incluye lo entregado sin cobrar (`scope=unpaid`, ADR 0118).",
+        security,
+        params: merchantParams,
+        querystring: z.object({
+          limit: z.coerce.number().int().min(1).max(50).default(12),
+          offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+        }),
+        response: { 200: z.object({ total: z.number().int(), orders: z.array(listedOrderSchema) }), ...errorResponses },
+      },
+    },
+    async (request) => {
+      const { total, orders: list } = await listFinishedOrders(db, request.params.merchantId, authOf(request).userId, request.query);
+      return { total, orders: await withRatingAndChat(list) };
     },
   );
 
@@ -915,6 +950,31 @@ export const orderRoutes: FastifyPluginAsyncZod<{
   );
 
   app.post(
+    "/merchants/:merchantId/orders/cash-received",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["orders"],
+        summary: "El repartidor entregó el efectivo de uno o más pedidos (ADR 0118)",
+        description:
+          "Los pedidos quedan cobrados y el monto entra en su cuenta. Puede ser menos de lo que cobró: la diferencia queda en la cuenta. 409 si alguno ya estaba cobrado.",
+        security,
+        params: merchantParams,
+        body: z.object({
+          courierId: z.uuid(),
+          orderIds: z.array(z.uuid()).min(1).max(200),
+          amountMinor: z.number().int().nonnegative().max(2_147_483_647),
+        }),
+        response: { 200: z.object({ saved: z.literal(true) }), ...errorResponses },
+      },
+    },
+    async (request) => {
+      await receiveCourierCash(db, request.params.merchantId, request.body, { userId: authOf(request).userId, requestId: request.id });
+      return { saved: true as const };
+    },
+  );
+
+  app.post(
     "/merchants/:merchantId/orders/:orderId/delivery",
     {
       onRequest: requireAuth,
@@ -960,6 +1020,18 @@ export const orderRoutes: FastifyPluginAsyncZod<{
           200: z.object({
             version: z.string(),
             activeCount: z.number().int(),
+            claims: z
+              .array(
+                z.object({
+                  id: z.uuid(),
+                  code: z.string(),
+                  reason: z.enum(Object.values(ClaimReason) as [ClaimReason, ...ClaimReason[]]),
+                  todo: z.enum(["RESPOND", "PROPOSE_AGAIN", "REFUND", "REPLY"]),
+                  dueAt: z.string().nullable(),
+                  eventAt: z.string(),
+                }),
+              )
+              .describe("Reclamos que esperan al comercio; `eventAt` cambia con cada novedad (ADR 0117)"),
             waiting: z.array(
               z.object({
                 id: z.uuid(),
@@ -977,7 +1049,8 @@ export const orderRoutes: FastifyPluginAsyncZod<{
     async (request) => {
       const pulse = await getMerchantOrdersPulse(db, request.params.merchantId, authOf(request).userId);
       // Un mensaje nuevo del cliente también refresca el tablero (ADR 0058).
-      return { ...pulse, version: `${pulse.version}|${await lastMerchantChatMessage(db, request.params.merchantId)}` };
+      const [chat, claims] = await Promise.all([lastMerchantChatMessage(db, request.params.merchantId), claimsPulse(db, request.params.merchantId)]);
+      return { ...pulse, version: `${pulse.version}|${chat}|${claims.version}`, claims: claims.pending };
     },
   );
 

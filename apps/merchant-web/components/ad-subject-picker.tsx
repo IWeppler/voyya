@@ -2,7 +2,7 @@
 
 import type { AdSubject } from "@pedilo/api-client";
 import { AdTarget, formatARS } from "@pedilo/domain";
-import { Package, Search, Store, TicketPercent } from "lucide-react";
+import { Package, Search, Store, TicketPercent } from "reicon-react";
 import Link from "next/link";
 import { useState } from "react";
 

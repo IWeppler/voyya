@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "reicon-react";
 import { type ComponentProps, useState } from "react";
 
 import { Input } from "@/components/ui/input";

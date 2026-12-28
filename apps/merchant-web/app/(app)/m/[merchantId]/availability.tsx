@@ -2,7 +2,7 @@
 
 import { Popover } from "@base-ui/react/popover";
 import { withConnection } from "@pedilo/web-utils";
-import { LoaderCircle } from "lucide-react";
+import { Loader as LoaderCircle } from "reicon-react";
 import { useState, useSyncExternalStore, useTransition } from "react";
 
 import { cn } from "@/lib/utils";

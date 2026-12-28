@@ -18,6 +18,7 @@ async function refreshBoard(merchantId: string): Promise<{ version?: string }> {
     api.GET("/v1/merchants/{merchantId}/orders/pulse", { params: { path: { merchantId } } }),
   ).catch(() => null); // sin versión, el tablero se recarga una vez de más y nada se pierde
   revalidatePath(`/m/${merchantId}/orders`);
+  revalidatePath(`/m/${merchantId}/couriers`); // desde ahí también se resuelven envíos (ADR 0116)
   return pulse ? { version: pulse.version } : {};
 }
 
@@ -49,6 +50,23 @@ export async function confirmPayment(merchantId: string, orderId: string): Promi
   try {
     await merchantCall((api) =>
       api.POST("/v1/merchants/{merchantId}/orders/{orderId}/payment/confirm", { params: { path: { merchantId, orderId } } }),
+    );
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  return boardSaved(merchantId);
+}
+
+/** El repartidor te dio el efectivo de esos pedidos (ADR 0118). Puede ser menos de lo que cobró. */
+export async function receiveCash(merchantId: string, courierId: string, _prev: FormState, formData: FormData): Promise<BoardResult> {
+  const amountMinor = parsePesosToMinor(text(formData, "amount"));
+  if (amountMinor === undefined || !Number.isSafeInteger(amountMinor) || amountMinor < 0) return { message: "Monto inválido" };
+  try {
+    await merchantCall((api) =>
+      api.POST("/v1/merchants/{merchantId}/orders/cash-received", {
+        params: { path: { merchantId } },
+        body: { courierId, orderIds: formData.getAll("orderId").map(String), amountMinor },
+      }),
     );
   } catch (err) {
     return errorToFormState(err, {});
@@ -136,6 +154,18 @@ export async function cancelDispatch(merchantId: string, deliveryId: string, _pr
       revalidatePath(`/m/${merchantId}/orders`);
       return { message: "Cancelamos la búsqueda, pero no pudimos marcarlo como salido. Tocá «Ya salió (lo llevo yo)»." };
     }
+  }
+  return boardSaved(merchantId);
+}
+
+/** El repartidor no vino a buscarlo: se lo saca y se busca otro (ADR 0118). */
+export async function releaseDispatch(merchantId: string, deliveryId: string): Promise<BoardResult> {
+  try {
+    await merchantCall((api) =>
+      api.POST("/v1/merchants/{merchantId}/deliveries/{deliveryId}/release", { params: { path: { merchantId, deliveryId } } }),
+    );
+  } catch (err) {
+    return errorToFormState(err, {});
   }
   return boardSaved(merchantId);
 }

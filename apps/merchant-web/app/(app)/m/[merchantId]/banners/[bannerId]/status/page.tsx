@@ -1,6 +1,6 @@
 import { adDurationLabel, formatARS } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
-import { Check, LoaderCircle } from "lucide-react";
+import { Check, Loader as LoaderCircle } from "reicon-react";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 

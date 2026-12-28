@@ -2,6 +2,7 @@
 
 import type { SurveyBody } from "@pedilo/api-client";
 import {
+  CONTACT_SCREEN,
   CUSTOMER_COUNT_FROM,
   DISCOUNT_SPOTS,
   formatARSWhole,
@@ -12,24 +13,26 @@ import {
   surveyError,
   type SurveyQuestion,
   surveyScreens,
+  UNSURE,
 } from "@pedilo/domain";
 import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from "react";
 
 import { PRIVACY_URL } from "@/lib/config";
-import { type FieldErrors, freeSpotsLeft, sendSurvey, type SurveyOutcome, visitSource } from "@/lib/interest";
+import { type FieldErrors, freeSpotsLeft, saveProgress, sendSurvey, type SurveyOutcome, visitSource } from "@/lib/interest";
 
-import { Choices, Errors, Field, LongField, Trap } from "./form-fields";
+import { Choices, Errors, Field, LongField, Trap, UnsureOption } from "./form-fields";
 import { ShareSurvey } from "./share-survey";
 import { ADVANCE_MS, Progress, StepActions, StepTitle } from "./step";
 
-/** Lo contestado se guarda mientras dure la visita: volver atrás en el celular no borra nada. El contacto no se guarda. */
-const storageKey = (audience: SurveyAudience) => `voyya-cuestionario-4-${audience}`;
+/** Lo contestado se guarda mientras dure la visita: volver atrás en el celular no borra nada. */
+const storageKey = (audience: SurveyAudience) => `voyya-cuestionario-6-${audience}`;
 interface Draft {
   step: number;
   answers: SurveyAnswers;
   numbers: Record<string, string>;
+  contact: string;
 }
-const EMPTY: Draft = { step: 0, answers: {}, numbers: {} };
+const EMPTY: Draft = { step: 0, answers: {}, numbers: {}, contact: "" };
 
 function readDraft(audience: SurveyAudience): Draft | null {
   try {
@@ -61,7 +64,6 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
   const title = useRef<HTMLHeadingElement>(null);
   const advance = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [draft, setDraft] = useState<Draft>(EMPTY);
-  const [contact, setContact] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -69,7 +71,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
   /** Lugares con descuento que quedan, solo para comercios. null: no se sabe o no corresponde. */
   const [spots, setSpots] = useState<number | null>(null);
 
-  const { answers, numbers } = draft;
+  const { answers, numbers, contact } = draft;
   const screens = surveyScreens(audience, answers);
   const step = Math.min(draft.step, screens.length - 1);
   const screen = screens[step]!;
@@ -108,8 +110,18 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
     if (questions.every((q) => q.type === "choice" && given[q.key] !== undefined)) advance.current = setTimeout(() => goTo(step + 1, given), ADVANCE_MS);
   };
 
+  /** Lo que se manda, tanto en cada avance como al final. */
+  function body(given: SurveyAnswers): SurveyBody {
+    const trap = form.current?.querySelector<HTMLInputElement>("input[name=trap]")?.value;
+    // Sin las respuestas vacías, que no viajan en JSON.
+    const filled = Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined)) as SurveyBody["answers"];
+    return { audience, answers: filled, contact: contact.trim(), source: visitSource(), ...(trap && { trap }) };
+  }
+
   function goTo(next: number, given = answers) {
     clearTimeout(advance.current);
+    // Si no termina, igual queda lo que contestó (ADR 0119).
+    if (next > step) saveProgress(body(given));
     change({ ...draft, answers: given, step: next });
     setErrors({});
     setFailed(null);
@@ -118,10 +130,10 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
   }
 
   function contactErrors(): FieldErrors {
-    if (!last) return {};
+    if (screen.id !== CONTACT_SCREEN) return {};
     if (parseContact(contact)?.phone) return {};
     return {
-      contact: contact.trim() ? "Escribí el celular con característica, sin 0 ni 15. Por ejemplo: 3491 555123." : "Dejanos tu celular.",
+      contact: contact.trim() ? "Revisá el celular: le faltan o le sobran números. Por ejemplo: 3491 555123." : "Dejanos tu celular.",
     };
   }
 
@@ -141,12 +153,9 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
     }
     if (!last) return goTo(step + 1);
 
-    const trap = String(new FormData(event.currentTarget).get("trap") ?? "");
-    // Sin las respuestas vacías, que no viajan en JSON.
-    const given = Object.fromEntries(Object.entries(answers).filter(([, v]) => v !== undefined)) as SurveyBody["answers"];
     setFailed(null);
     setSending(true);
-    const result = await sendSurvey({ audience, answers: given, contact: contact.trim(), source: visitSource(), ...(trap && { trap }) });
+    const result = await sendSurvey(body(answers));
     setSending(false);
     if ("problem" in result) return setFailed(result.problem);
     writeDraft(audience, null);
@@ -206,7 +215,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
               onTap={last ? undefined : (value) => answerAndAdvance(q.key, value)}
               onType={(text, value) => {
                 clearError(q.key);
-                change({ step, answers: { ...answers, [q.key]: value }, numbers: { ...numbers, [q.key]: text } });
+                change({ ...draft, step, answers: { ...answers, [q.key]: value }, numbers: { ...numbers, [q.key]: text } });
               }}
             />
           ))}
@@ -219,7 +228,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
               )}
             </p>
           )}
-          {last && (
+          {screen.id === CONTACT_SCREEN && (
             <>
               <Field
                 name="contact"
@@ -231,11 +240,11 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
                 value={contact}
                 onChange={(e) => {
                   clearError("contact");
-                  setContact(e.target.value);
+                  change({ ...draft, step, contact: e.target.value });
                 }}
               />
               <p className="small">
-                Tus datos son solo para contactarte y los borramos si lo pedís.{" "}
+                Guardamos tus respuestas a medida que avanzás. Son solo para contactarte y las borramos si lo pedís.{" "}
                 <a href={PRIVACY_URL}>Política de privacidad</a>
               </p>
             </>
@@ -265,7 +274,7 @@ interface QuestionProps {
   onAnswer: (value: SurveyAnswers[string]) => void;
   /** Al tocar una opción única. */
   onTap: ((value: string) => void) | undefined;
-  onType: (text: string, value: number | undefined) => void;
+  onType: (text: string, value: number | typeof UNSURE | undefined) => void;
 }
 
 function Question({ question: q, value, labelledBy, typed, onAnswer, onTap, onType }: QuestionProps) {
@@ -286,17 +295,20 @@ function Question({ question: q, value, labelledBy, typed, onAnswer, onTap, onTy
     return q.max > 80 ? <LongField {...props} onChange={(e) => onAnswer(e.target.value)} /> : <Field {...props} onChange={(e) => onAnswer(e.target.value)} />;
   }
   return (
-    <Field
-      {...common}
-      inputMode="numeric"
-      autoComplete="off"
-      maxLength={14}
-      value={typed ?? ""}
-      onChange={(e) => {
-        const whole = parseWhole(e.target.value);
-        onType(e.target.value, whole !== undefined && q.type === "money" ? whole * 100 : whole);
-      }}
-    />
+    <>
+      <Field
+        {...common}
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={14}
+        value={typed ?? ""}
+        onChange={(e) => {
+          const whole = parseWhole(e.target.value);
+          onType(e.target.value, whole !== undefined && q.type === "money" ? whole * 100 : whole);
+        }}
+      />
+      {q.unsure && <UnsureOption name={q.key} label={q.unsure} picked={value === UNSURE} onPick={(picked) => onType("", picked ? UNSURE : undefined)} />}
+    </>
   );
 }
 
@@ -314,6 +326,7 @@ function FreeSpots({ left }: { left: number }) {
 
 function thanks(audience: SurveyAudience, a: SurveyAnswers): string {
   if (audience === "CUSTOMER" && a.notify === "YES") return "Te avisamos cuando puedas hacer tu primer pedido.";
-  if (audience === "MERCHANT" && a.nextStep !== "NOTHING") return "Te escribimos para coordinar. Vamos con tus respuestas, así no te hacemos repetir nada.";
+  if (audience === "MERCHANT" && a.launch === "YES") return "¡Contamos con vos para el lanzamiento! Te escribimos para coordinar y te ayudamos con todo.";
+  if (audience === "MERCHANT" && a.launch === "SEE_FIRST") return "Te escribimos para coordinar. Vamos con tus respuestas, así no te hacemos repetir nada.";
   return "Tus respuestas nos ayudan a armar Voyya como la necesitás.";
 }

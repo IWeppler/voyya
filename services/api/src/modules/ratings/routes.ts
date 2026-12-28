@@ -204,8 +204,14 @@ export const ratingRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db 
       schema: {
         tags: ["ratings"],
         summary: "Calificaciones del comercio: resumen y las últimas con comentarios",
+        description: "`offset` pagina las de clientes (en total, `summary.count`) y `pickupOffset`, los comentarios del retiro.",
         security,
         params: z.object({ merchantId: z.uuid() }),
+        querystring: z.object({
+          limit: z.coerce.number().int().min(1).max(50).default(50),
+          offset: z.coerce.number().int().min(0).default(0),
+          pickupOffset: z.coerce.number().int().min(0).default(0),
+        }),
         response: {
           200: z.object({
             summary: z
@@ -219,12 +225,14 @@ export const ratingRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db 
             recent: z.array(
               z.object({ id: z.uuid(), orderCode: z.string(), stars: z.number().int(), comment: z.string().nullable(), createdAt: z.string() }),
             ),
-            pickup: anonymousRatingsSchema.describe("El retiro, calificado por los repartidores (ADR 0044)"),
+            pickup: anonymousRatingsSchema
+              .extend({ commentsCount: z.number().int().describe("Comentarios en total; `comments` trae una página") })
+              .describe("El retiro, calificado por los repartidores (ADR 0044)"),
           }),
           ...errorResponses,
         },
       },
     },
-    (request) => listMerchantRatings(db, request.params.merchantId, authOf(request).userId),
+    (request) => listMerchantRatings(db, request.params.merchantId, authOf(request).userId, request.query),
   );
 };

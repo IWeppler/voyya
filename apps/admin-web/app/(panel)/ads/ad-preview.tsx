@@ -1,5 +1,5 @@
 import { AD_ISSUE_TEXT, type AdIssue, PROMO_IMAGE } from "@pedilo/domain";
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "reicon-react";
 
 /** Un banner como en la app: 2:1, sin nada encima («Publicidad» va debajo, ADR 0107). */
 export function BannerPreview({ imageUrl, title }: { imageUrl: string | null; title: string }) {

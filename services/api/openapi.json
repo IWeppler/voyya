@@ -3298,6 +3298,10 @@
                                     ],
                                     "description": "Lo que contestó en el cuestionario"
                                   },
+                                  "surveyUnfinished": {
+                                    "type": "boolean",
+                                    "description": "Lo dejó por la mitad: `survey` tiene lo que llegó a contestar"
+                                  },
                                   "promoOptIn": {
                                     "type": "boolean"
                                   },
@@ -3315,6 +3319,7 @@
                                   "source",
                                   "answers",
                                   "survey",
+                                  "surveyUnfinished",
                                   "promoOptIn",
                                   "createdAt"
                                 ],
@@ -39259,6 +39264,17 @@
                         "null"
                       ]
                     },
+                    "teamUnavailable": {
+                      "type": "boolean",
+                      "description": "«Solo los míos» y nadie del equipo la puede tomar ahora: no le llega a nadie (ADR 0116)"
+                    },
+                    "releaseAt": {
+                      "description": "Desde cuándo el comercio puede buscar otro repartidor (ADR 0118)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "statusReason": {
                       "type": [
                         "string",
@@ -39312,6 +39328,8 @@
                     "courierLocation",
                     "offerExpiresAt",
                     "priorityUntil",
+                    "teamUnavailable",
+                    "releaseAt",
                     "statusReason",
                     "assignedAt",
                     "pickedUpAt",
@@ -40111,6 +40129,17 @@
                           "null"
                         ]
                       },
+                      "teamUnavailable": {
+                        "type": "boolean",
+                        "description": "«Solo los míos» y nadie del equipo la puede tomar ahora: no le llega a nadie (ADR 0116)"
+                      },
+                      "releaseAt": {
+                        "description": "Desde cuándo el comercio puede buscar otro repartidor (ADR 0118)",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "statusReason": {
                         "type": [
                           "string",
@@ -40199,6 +40228,8 @@
                       "courierLocation",
                       "offerExpiresAt",
                       "priorityUntil",
+                      "teamUnavailable",
+                      "releaseAt",
                       "statusReason",
                       "assignedAt",
                       "pickedUpAt",
@@ -40823,6 +40854,17 @@
                         "null"
                       ]
                     },
+                    "teamUnavailable": {
+                      "type": "boolean",
+                      "description": "«Solo los míos» y nadie del equipo la puede tomar ahora: no le llega a nadie (ADR 0116)"
+                    },
+                    "releaseAt": {
+                      "description": "Desde cuándo el comercio puede buscar otro repartidor (ADR 0118)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "statusReason": {
                       "type": [
                         "string",
@@ -40876,6 +40918,8 @@
                     "courierLocation",
                     "offerExpiresAt",
                     "priorityUntil",
+                    "teamUnavailable",
+                    "releaseAt",
                     "statusReason",
                     "assignedAt",
                     "pickedUpAt",
@@ -41720,6 +41764,17 @@
                           "null"
                         ]
                       },
+                      "teamUnavailable": {
+                        "type": "boolean",
+                        "description": "«Solo los míos» y nadie del equipo la puede tomar ahora: no le llega a nadie (ADR 0116)"
+                      },
+                      "releaseAt": {
+                        "description": "Desde cuándo el comercio puede buscar otro repartidor (ADR 0118)",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "statusReason": {
                         "type": [
                           "string",
@@ -41773,6 +41828,8 @@
                       "courierLocation",
                       "offerExpiresAt",
                       "priorityUntil",
+                      "teamUnavailable",
+                      "releaseAt",
                       "statusReason",
                       "assignedAt",
                       "pickedUpAt",
@@ -42370,6 +42427,17 @@
                         "null"
                       ]
                     },
+                    "teamUnavailable": {
+                      "type": "boolean",
+                      "description": "«Solo los míos» y nadie del equipo la puede tomar ahora: no le llega a nadie (ADR 0116)"
+                    },
+                    "releaseAt": {
+                      "description": "Desde cuándo el comercio puede buscar otro repartidor (ADR 0118)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "statusReason": {
                       "type": [
                         "string",
@@ -42423,6 +42491,645 @@
                     "courierLocation",
                     "offerExpiresAt",
                     "priorityUntil",
+                    "teamUnavailable",
+                    "releaseAt",
+                    "statusReason",
+                    "assignedAt",
+                    "pickedUpAt",
+                    "deliveredAt",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/merchants/{merchantId}/deliveries/{deliveryId}/release": {
+      "post": {
+        "summary": "El repartidor no vino a buscarlo: buscar otro (ADR 0118)",
+        "tags": [
+          "deliveries"
+        ],
+        "description": "Desde `releaseAt`. Antes responde 409 `TOO_EARLY`. Se le avisa y no se le vuelve a ofrecer.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "merchantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "deliveryId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "orderId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "DELIVERY_NEEDED",
+                        "OFFERED",
+                        "OFFER_EXPIRED",
+                        "ASSIGNED",
+                        "ARRIVING_PICKUP",
+                        "PICKED_UP",
+                        "ARRIVING_DROPOFF",
+                        "DELIVERED",
+                        "COURIER_CANCELLED",
+                        "DELIVERY_FAILED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "city": {
+                      "type": "string",
+                      "description": "«Tostado, Santa Fe». Las direcciones vienen sin ciudad"
+                    },
+                    "pickup": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "location": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -90,
+                                  "maximum": 90
+                                },
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -180,
+                                  "maximum": 180
+                                }
+                              },
+                              "required": [
+                                "lat",
+                                "lng"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Dónde está el comercio, si lo marcó en el mapa (ADR 0081)"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "address",
+                        "phone",
+                        "location"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "dropoff": {
+                      "type": "object",
+                      "properties": {
+                        "area": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "notes": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "location": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -90,
+                                  "maximum": 90
+                                },
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -180,
+                                  "maximum": 180
+                                }
+                              },
+                              "required": [
+                                "lat",
+                                "lng"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Punto exacto que marcó el cliente (ADR 0023); solo con el reparto asignado"
+                        }
+                      },
+                      "required": [
+                        "area",
+                        "address",
+                        "notes",
+                        "location"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "recipient": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "phone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "packageDescription": {
+                      "type": "string"
+                    },
+                    "courierFeeMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tipMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "cashToCollectMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pickupReady": {
+                      "type": "boolean",
+                      "description": "La comida ya está lista para retirar"
+                    },
+                    "courier": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "phone": {
+                              "type": "string"
+                            },
+                            "vehicle": {
+                              "type": "string",
+                              "enum": [
+                                "WALK",
+                                "BIKE",
+                                "MOTO",
+                                "CAR"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "phone",
+                            "vehicle"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pinRequired": {
+                      "type": "boolean",
+                      "description": "Para marcar entregado hay que ingresar el PIN del cliente"
+                    },
+                    "pin": {
+                      "description": "Solo para el comercio; el repartidor nunca lo recibe",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "pinLocked": {
+                      "type": "boolean",
+                      "description": "Demasiados intentos: el comercio tiene que desbloquearlo"
+                    },
+                    "courierLocation": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "lat": {
+                              "type": "number"
+                            },
+                            "lng": {
+                              "type": "number"
+                            },
+                            "accuracyM": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Precisión del GPS en metros"
+                            },
+                            "recordedAt": {
+                              "type": "string",
+                              "description": "Cuándo se tomó el punto (hora del servidor)"
+                            }
+                          },
+                          "required": [
+                            "lat",
+                            "lng",
+                            "accuracyM",
+                            "recordedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Última ubicación del repartidor con el reparto en curso. Solo para el comercio (ADR 0022)"
+                    },
+                    "offerExpiresAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "priorityUntil": {
+                      "description": "Con la oferta publicada: hasta cuándo es solo para los repartidores del comercio (ADR 0052)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "teamUnavailable": {
+                      "type": "boolean",
+                      "description": "«Solo los míos» y nadie del equipo la puede tomar ahora: no le llega a nadie (ADR 0116)"
+                    },
+                    "releaseAt": {
+                      "description": "Desde cuándo el comercio puede buscar otro repartidor (ADR 0118)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "statusReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "assignedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "pickedUpAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "deliveredAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "orderId",
+                    "reference",
+                    "status",
+                    "version",
+                    "city",
+                    "pickup",
+                    "dropoff",
+                    "recipient",
+                    "packageDescription",
+                    "courierFeeMinor",
+                    "tipMinor",
+                    "cashToCollectMinor",
+                    "pickupReady",
+                    "courier",
+                    "pinRequired",
+                    "pin",
+                    "pinLocked",
+                    "courierLocation",
+                    "offerExpiresAt",
+                    "priorityUntil",
+                    "teamUnavailable",
+                    "releaseAt",
                     "statusReason",
                     "assignedAt",
                     "pickedUpAt",
@@ -43014,6 +43721,17 @@
                         "null"
                       ]
                     },
+                    "teamUnavailable": {
+                      "type": "boolean",
+                      "description": "«Solo los míos» y nadie del equipo la puede tomar ahora: no le llega a nadie (ADR 0116)"
+                    },
+                    "releaseAt": {
+                      "description": "Desde cuándo el comercio puede buscar otro repartidor (ADR 0118)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "statusReason": {
                       "type": [
                         "string",
@@ -43067,6 +43785,8 @@
                     "courierLocation",
                     "offerExpiresAt",
                     "priorityUntil",
+                    "teamUnavailable",
+                    "releaseAt",
                     "statusReason",
                     "assignedAt",
                     "pickedUpAt",
@@ -43638,6 +44358,17 @@
                         "null"
                       ]
                     },
+                    "teamUnavailable": {
+                      "type": "boolean",
+                      "description": "«Solo los míos» y nadie del equipo la puede tomar ahora: no le llega a nadie (ADR 0116)"
+                    },
+                    "releaseAt": {
+                      "description": "Desde cuándo el comercio puede buscar otro repartidor (ADR 0118)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "statusReason": {
                       "type": [
                         "string",
@@ -43691,6 +44422,8 @@
                     "courierLocation",
                     "offerExpiresAt",
                     "priorityUntil",
+                    "teamUnavailable",
+                    "releaseAt",
                     "statusReason",
                     "assignedAt",
                     "pickedUpAt",
@@ -45464,6 +46197,12 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "expectedBalanceMinor": {
+                    "description": "El saldo que se veía al registrarlo. Si ya cambió, 409 `BALANCE_CHANGED`: así un reintento no lo anota dos veces",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
@@ -48924,6 +49663,10 @@
                                     ],
                                     "description": "Lo que contestó en el cuestionario"
                                   },
+                                  "surveyUnfinished": {
+                                    "type": "boolean",
+                                    "description": "Lo dejó por la mitad: `survey` tiene lo que llegó a contestar"
+                                  },
                                   "promoOptIn": {
                                     "type": "boolean"
                                   },
@@ -48941,6 +49684,7 @@
                                   "source",
                                   "answers",
                                   "survey",
+                                  "surveyUnfinished",
                                   "promoOptIn",
                                   "createdAt"
                                 ],
@@ -64831,6 +65575,17 @@
                                 "null"
                               ]
                             },
+                            "teamUnavailable": {
+                              "type": "boolean",
+                              "description": "«Solo los míos» y nadie del equipo la puede tomar ahora: no le llega a nadie (ADR 0116)"
+                            },
+                            "releaseAt": {
+                              "description": "Desde cuándo el comercio puede buscar otro repartidor (ADR 0118)",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "statusReason": {
                               "type": [
                                 "string",
@@ -64883,6 +65638,8 @@
                             "courierLocation",
                             "offerExpiresAt",
                             "priorityUntil",
+                            "teamUnavailable",
+                            "releaseAt",
                             "statusReason",
                             "assignedAt",
                             "pickedUpAt",
@@ -66434,6 +67191,10 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "onlyIfUnpaid": {
+                    "description": "Anular solo si todavía falta el pago (para cambiar de medio)",
+                    "type": "boolean"
                   }
                 }
               }
@@ -67658,7 +68419,7 @@
     },
     "/v1/merchants/{merchantId}/orders": {
       "get": {
-        "summary": "Pedidos del comercio: en curso (más antiguos primero) o finalizados (últimos 50)",
+        "summary": "Pedidos del comercio: en curso (más antiguos primero), finalizados (últimos 50) o entregados sin cobrar",
         "tags": [
           "orders"
         ],
@@ -67669,7 +68430,8 @@
               "type": "string",
               "enum": [
                 "active",
-                "done"
+                "done",
+                "unpaid"
               ]
             },
             "in": "query",
@@ -68697,6 +69459,17 @@
                                   "null"
                                 ]
                               },
+                              "teamUnavailable": {
+                                "type": "boolean",
+                                "description": "«Solo los míos» y nadie del equipo la puede tomar ahora: no le llega a nadie (ADR 0116)"
+                              },
+                              "releaseAt": {
+                                "description": "Desde cuándo el comercio puede buscar otro repartidor (ADR 0118)",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
                               "statusReason": {
                                 "type": [
                                   "string",
@@ -68749,6 +69522,8 @@
                               "courierLocation",
                               "offerExpiresAt",
                               "priorityUntil",
+                              "teamUnavailable",
+                              "releaseAt",
                               "statusReason",
                               "assignedAt",
                               "pickedUpAt",
@@ -68849,6 +69624,1448 @@
                     ],
                     "additionalProperties": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/merchants/{merchantId}/orders/finished": {
+      "get": {
+        "summary": "Pedidos finalizados del comercio, por páginas",
+        "tags": [
+          "orders"
+        ],
+        "description": "Del más nuevo al más viejo. No incluye lo entregado sin cobrar (`scope=unpaid`, ADR 0118).",
+        "parameters": [
+          {
+            "schema": {
+              "default": 12,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "in": "query",
+            "name": "offset",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "merchantId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "merchant": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "slug": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "slug",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "branch": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "address": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "address"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "DRAFT",
+                              "QUOTED",
+                              "PENDING_PAYMENT",
+                              "PLACED",
+                              "ACCEPTED",
+                              "PREPARING",
+                              "READY",
+                              "READY_FOR_PICKUP",
+                              "PICKED_UP",
+                              "PICKED_UP_BY_COURIER",
+                              "DELIVERED",
+                              "DELIVERY_FAILED",
+                              "REJECTED",
+                              "CANCELLED",
+                              "EXPIRED"
+                            ]
+                          },
+                          "statusReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "fulfillmentType": {
+                            "type": "string",
+                            "enum": [
+                              "PICKUP",
+                              "DELIVERY"
+                            ]
+                          },
+                          "paymentMethod": {
+                            "type": "string",
+                            "enum": [
+                              "MERCADO_PAGO",
+                              "CASH",
+                              "TRANSFER"
+                            ]
+                          },
+                          "paymentStatus": {
+                            "type": "string"
+                          },
+                          "customer": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "phone": {
+                                "description": "Oculto (null), salvo en un envío en curso con cadete propio y sin destinatario aparte (ADR 0077)",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "phone"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "recipient": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "phone": {
+                                    "description": "Oculto (null), salvo en un envío en curso con cadete propio (ADR 0077)",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "phone"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "delivery": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "zoneName": {
+                                    "type": "string"
+                                  },
+                                  "addressLine": {
+                                    "type": "string"
+                                  },
+                                  "addressNotes": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "location": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "lat": {
+                                            "type": "number",
+                                            "minimum": -90,
+                                            "maximum": 90
+                                          },
+                                          "lng": {
+                                            "type": "number",
+                                            "minimum": -180,
+                                            "maximum": 180
+                                          }
+                                        },
+                                        "required": [
+                                          "lat",
+                                          "lng"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Punto que marcó el cliente en el mapa (ADR 0023)"
+                                  }
+                                },
+                                "required": [
+                                  "zoneName",
+                                  "addressLine",
+                                  "addressNotes",
+                                  "location"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "notes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "productId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Identificador actual del producto, si sigue existiendo"
+                                },
+                                "productName": {
+                                  "type": "string"
+                                },
+                                "variantId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Variante elegida, si se puede volver a identificar"
+                                },
+                                "variantName": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "unitPriceMinor": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "quantity": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "totalMinor": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "notes": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "comboItems": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "quantity": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "quantity"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "description": "Combo (ADR 0046): lo que trae; vacío si no es combo"
+                                },
+                                "options": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "modifierId": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "groupName": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "quantity": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "priceDeltaMinor": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "modifierId",
+                                      "groupName",
+                                      "name",
+                                      "quantity",
+                                      "priceDeltaMinor"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "productId",
+                                "productName",
+                                "variantId",
+                                "variantName",
+                                "unitPriceMinor",
+                                "quantity",
+                                "totalMinor",
+                                "notes",
+                                "comboItems",
+                                "options"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "subtotalMinor": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "discountMinor": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Descuento de una promo del comercio (ADR 0030)"
+                          },
+                          "platformDiscountMinor": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Descuento de una promo de Voyya (ADR 0047): se suma al del comercio"
+                          },
+                          "platformPromotion": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "code": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "title",
+                                  "label",
+                                  "code"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
+                          },
+                          "promotion": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "description": "«20% off», «Envío gratis»"
+                                  },
+                                  "code": {
+                                    "description": "Código del cupón, si fue uno",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "freeDelivery": {
+                                    "type": "boolean",
+                                    "description": "El descuento del comercio es el envío: se muestra el envío tachado"
+                                  }
+                                },
+                                "required": [
+                                  "title",
+                                  "label",
+                                  "code",
+                                  "freeDelivery"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "deliveryFeeMinor": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "serviceFeeMinor": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra"
+                          },
+                          "totalMinor": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "subtotal − descuentos + envío + tarifa de servicio"
+                          },
+                          "events": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "fromStatus": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "DRAFT",
+                                        "QUOTED",
+                                        "PENDING_PAYMENT",
+                                        "PLACED",
+                                        "ACCEPTED",
+                                        "PREPARING",
+                                        "READY",
+                                        "READY_FOR_PICKUP",
+                                        "PICKED_UP",
+                                        "PICKED_UP_BY_COURIER",
+                                        "DELIVERED",
+                                        "DELIVERY_FAILED",
+                                        "REJECTED",
+                                        "CANCELLED",
+                                        "EXPIRED"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "toStatus": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "QUOTED",
+                                    "PENDING_PAYMENT",
+                                    "PLACED",
+                                    "ACCEPTED",
+                                    "PREPARING",
+                                    "READY",
+                                    "READY_FOR_PICKUP",
+                                    "PICKED_UP",
+                                    "PICKED_UP_BY_COURIER",
+                                    "DELIVERED",
+                                    "DELIVERY_FAILED",
+                                    "REJECTED",
+                                    "CANCELLED",
+                                    "EXPIRED"
+                                  ]
+                                },
+                                "actorType": {
+                                  "type": "string",
+                                  "enum": [
+                                    "CUSTOMER",
+                                    "MERCHANT",
+                                    "SYSTEM"
+                                  ]
+                                },
+                                "reason": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "createdAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "fromStatus",
+                                "toStatus",
+                                "actorType",
+                                "reason",
+                                "createdAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "acceptDeadlineAt": {
+                            "description": "Hasta cuándo el comercio puede aceptarlo; después vence solo",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "eta": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "from": {
+                                    "type": "string"
+                                  },
+                                  "to": {
+                                    "type": "string"
+                                  },
+                                  "late": {
+                                    "type": "boolean",
+                                    "description": "La franja se corrió más de 5 min de la prometida, o ya pasó"
+                                  }
+                                },
+                                "required": [
+                                  "from",
+                                  "to",
+                                  "late"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Hora estimada de llegada o de retiro (ADR 0057); null si ya terminó o espera el pago"
+                          },
+                          "acknowledgedAt": {
+                            "description": "Cuándo el comercio lo vio por primera vez",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "scheduledFor": {
+                            "description": "Pedido programado: inicio de la franja de 30 min. null = lo antes posible",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "transfer": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "alias": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "cbu": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "holder": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "alias",
+                                  "cbu",
+                                  "holder"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Datos para transferir (solo con pago por transferencia)"
+                          },
+                          "paymentConfirmedAt": {
+                            "description": "Cuándo el comercio confirmó el cobro o la transferencia",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "transferReceipt": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "uploadedAt": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "url",
+                                  "uploadedAt"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual"
+                          },
+                          "cashPaysWithMinor": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037)"
+                          },
+                          "ageConfirmed": {
+                            "type": "boolean",
+                            "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "string"
+                          },
+                          "commission": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "amountMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "basisMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "plan": {
+                                    "type": "string"
+                                  },
+                                  "pricingVersionId": {
+                                    "type": "string"
+                                  },
+                                  "capMinor": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "null = sin tope"
+                                  },
+                                  "capApplied": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "amountMinor",
+                                  "basisMinor",
+                                  "plan",
+                                  "pricingVersionId",
+                                  "capMinor",
+                                  "capApplied"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Comisión Voyya congelada al crear el pedido (ADR 0012)"
+                          },
+                          "dispatch": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "orderId": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "reference": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "description": "DeliveryStatus (@pedilo/domain)"
+                                  },
+                                  "version": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "pickup": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "address": {
+                                        "type": "string"
+                                      },
+                                      "phone": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "address",
+                                      "phone"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "dropoff": {
+                                    "type": "object",
+                                    "properties": {
+                                      "area": {
+                                        "type": "string"
+                                      },
+                                      "address": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "notes": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "location": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "lat": {
+                                                "type": "number",
+                                                "minimum": -90,
+                                                "maximum": 90
+                                              },
+                                              "lng": {
+                                                "type": "number",
+                                                "minimum": -180,
+                                                "maximum": 180
+                                              }
+                                            },
+                                            "required": [
+                                              "lat",
+                                              "lng"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "Punto exacto que marcó el cliente (ADR 0023); solo con el reparto asignado"
+                                      }
+                                    },
+                                    "required": [
+                                      "area",
+                                      "address",
+                                      "notes",
+                                      "location"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "recipient": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "name": {
+                                            "type": "string"
+                                          },
+                                          "phone": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "name",
+                                          "phone"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "packageDescription": {
+                                    "type": "string"
+                                  },
+                                  "courierFeeMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "tipMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "cashToCollectMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "pickupReady": {
+                                    "type": "boolean",
+                                    "description": "El comercio ya marcó la comida como lista"
+                                  },
+                                  "courier": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          },
+                                          "phone": {
+                                            "type": "string"
+                                          },
+                                          "vehicle": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "name",
+                                          "phone",
+                                          "vehicle"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "pinRequired": {
+                                    "type": "boolean",
+                                    "description": "Para marcar entregado hay que ingresar el PIN del cliente"
+                                  },
+                                  "pin": {
+                                    "description": "Solo para el comercio; el repartidor nunca lo recibe",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "pinLocked": {
+                                    "type": "boolean",
+                                    "description": "Demasiados intentos: el comercio tiene que desbloquearlo"
+                                  },
+                                  "courierLocation": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "lat": {
+                                            "type": "number"
+                                          },
+                                          "lng": {
+                                            "type": "number"
+                                          },
+                                          "accuracyM": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "Precisión del GPS en metros"
+                                          },
+                                          "recordedAt": {
+                                            "type": "string",
+                                            "description": "Cuándo se tomó el punto (hora del servidor)"
+                                          }
+                                        },
+                                        "required": [
+                                          "lat",
+                                          "lng",
+                                          "accuracyM",
+                                          "recordedAt"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Última ubicación del repartidor con el reparto en curso (ADR 0022)"
+                                  },
+                                  "offerExpiresAt": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "priorityUntil": {
+                                    "description": "Con la oferta publicada: hasta cuándo es solo para los repartidores del comercio (ADR 0052)",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "teamUnavailable": {
+                                    "type": "boolean",
+                                    "description": "«Solo los míos» y nadie del equipo la puede tomar ahora: no le llega a nadie (ADR 0116)"
+                                  },
+                                  "releaseAt": {
+                                    "description": "Desde cuándo el comercio puede buscar otro repartidor (ADR 0118)",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "statusReason": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "assignedAt": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "pickedUpAt": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "deliveredAt": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "createdAt": {
+                                    "type": "string"
+                                  },
+                                  "updatedAt": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "orderId",
+                                  "reference",
+                                  "status",
+                                  "version",
+                                  "pickup",
+                                  "dropoff",
+                                  "recipient",
+                                  "packageDescription",
+                                  "courierFeeMinor",
+                                  "tipMinor",
+                                  "cashToCollectMinor",
+                                  "pickupReady",
+                                  "courier",
+                                  "pinRequired",
+                                  "pin",
+                                  "pinLocked",
+                                  "courierLocation",
+                                  "offerExpiresAt",
+                                  "priorityUntil",
+                                  "teamUnavailable",
+                                  "releaseAt",
+                                  "statusReason",
+                                  "assignedAt",
+                                  "pickedUpAt",
+                                  "deliveredAt",
+                                  "createdAt",
+                                  "updatedAt"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Reparto con repartidor de Voyya (ADR 0014), si se pidió"
+                          },
+                          "courierRating": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "stars": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "ratableUntil": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "stars",
+                                  "ratableUntil"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Calificación al repartidor (ADR 0044): las estrellas que dio, o hasta cuándo puede calificar"
+                          },
+                          "chatUnread": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Mensajes del cliente sin leer (ADR 0058)"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code",
+                          "merchant",
+                          "branch",
+                          "status",
+                          "statusReason",
+                          "fulfillmentType",
+                          "paymentMethod",
+                          "paymentStatus",
+                          "customer",
+                          "recipient",
+                          "delivery",
+                          "notes",
+                          "items",
+                          "subtotalMinor",
+                          "discountMinor",
+                          "platformDiscountMinor",
+                          "platformPromotion",
+                          "promotion",
+                          "deliveryFeeMinor",
+                          "serviceFeeMinor",
+                          "totalMinor",
+                          "events",
+                          "acceptDeadlineAt",
+                          "eta",
+                          "acknowledgedAt",
+                          "scheduledFor",
+                          "transfer",
+                          "paymentConfirmedAt",
+                          "transferReceipt",
+                          "cashPaysWithMinor",
+                          "ageConfirmed",
+                          "createdAt",
+                          "updatedAt",
+                          "commission",
+                          "dispatch",
+                          "courierRating",
+                          "chatUnread"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "orders"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -71714,6 +73931,297 @@
         }
       }
     },
+    "/v1/merchants/{merchantId}/orders/cash-received": {
+      "post": {
+        "summary": "El repartidor entregó el efectivo de uno o más pedidos (ADR 0118)",
+        "tags": [
+          "orders"
+        ],
+        "description": "Los pedidos quedan cobrados y el monto entra en su cuenta. Puede ser menos de lo que cobró: la diferencia queda en la cuenta. 409 si alguno ya estaba cobrado.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "courierId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "orderIds": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "amountMinor": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "courierId",
+                  "orderIds",
+                  "amountMinor"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "merchantId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "saved": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "saved"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/merchants/{merchantId}/orders/{orderId}/delivery": {
       "post": {
         "summary": "Pedir un repartidor de Voyya para un pedido con envío",
@@ -72786,6 +75294,17 @@
                                 "null"
                               ]
                             },
+                            "teamUnavailable": {
+                              "type": "boolean",
+                              "description": "«Solo los míos» y nadie del equipo la puede tomar ahora: no le llega a nadie (ADR 0116)"
+                            },
+                            "releaseAt": {
+                              "description": "Desde cuándo el comercio puede buscar otro repartidor (ADR 0118)",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "statusReason": {
                               "type": [
                                 "string",
@@ -72838,6 +75357,8 @@
                             "courierLocation",
                             "offerExpiresAt",
                             "priorityUntil",
+                            "teamUnavailable",
+                            "releaseAt",
                             "statusReason",
                             "assignedAt",
                             "pickedUpAt",
@@ -73144,6 +75665,61 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "claims": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "MISSING_ITEM",
+                              "WRONG_ITEM",
+                              "QUALITY",
+                              "DELAY",
+                              "NOT_DELIVERED",
+                              "WRONG_CHARGE"
+                            ]
+                          },
+                          "todo": {
+                            "type": "string",
+                            "enum": [
+                              "RESPOND",
+                              "PROPOSE_AGAIN",
+                              "REFUND",
+                              "REPLY"
+                            ]
+                          },
+                          "dueAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "eventAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code",
+                          "reason",
+                          "todo",
+                          "dueAt",
+                          "eventAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Reclamos que esperan al comercio; `eventAt` cambia con cada novedad (ADR 0117)"
+                    },
                     "waiting": {
                       "type": "array",
                       "items": {
@@ -73184,6 +75760,7 @@
                   "required": [
                     "version",
                     "activeCount",
+                    "claims",
                     "waiting"
                   ],
                   "additionalProperties": false
@@ -94327,6 +96904,322 @@
         }
       }
     },
+    "/v1/public/surveys/progress": {
+      "post": {
+        "summary": "Guardar un cuestionario sin terminar",
+        "tags": [
+          "interest"
+        ],
+        "description": "Guarda las respuestas válidas y descarta el resto. No cambia un cuestionario ya terminado. 400 INVALID_CONTACT o INVALID_ANSWERS (sin nombre).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "CUSTOMER",
+                      "MERCHANT"
+                    ]
+                  },
+                  "answers": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 40
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 400
+                        },
+                        {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 40
+                          }
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "contact": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 254,
+                        "description": "Celular argentino, o email si es un cliente"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "source": {
+                    "description": "De qué link o QR vino",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "trap": {
+                    "description": "Siempre vacío: lo llenan los bots",
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "audience",
+                  "answers"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/public/survey-spots": {
       "get": {
         "summary": "Lugares con descuento que quedan para comercios",
@@ -94888,6 +97781,12 @@
                           ],
                           "description": "Lo que deja de vender por mes el comercio del medio, según sus números"
                         },
+                        "unfinished": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Empezaron el cuestionario y no lo terminaron. No suman en el total"
+                        },
                         "comments": {
                           "type": "array",
                           "items": {
@@ -94944,6 +97843,7 @@
                         "questions",
                         "merchantsLosing",
                         "lostPerMonthMinor",
+                        "unfinished",
                         "comments",
                         "wantedMerchants"
                       ],
@@ -95020,6 +97920,12 @@
                           ],
                           "description": "Lo que deja de vender por mes el comercio del medio, según sus números"
                         },
+                        "unfinished": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Empezaron el cuestionario y no lo terminaron. No suman en el total"
+                        },
                         "comments": {
                           "type": "array",
                           "items": {
@@ -95076,6 +97982,7 @@
                         "questions",
                         "merchantsLosing",
                         "lostPerMonthMinor",
+                        "unfinished",
                         "comments",
                         "wantedMerchants"
                       ],
@@ -95152,6 +98059,12 @@
                           ],
                           "description": "Lo que deja de vender por mes el comercio del medio, según sus números"
                         },
+                        "unfinished": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Empezaron el cuestionario y no lo terminaron. No suman en el total"
+                        },
                         "comments": {
                           "type": "array",
                           "items": {
@@ -95208,6 +98121,7 @@
                         "questions",
                         "merchantsLosing",
                         "lostPerMonthMinor",
+                        "unfinished",
                         "comments",
                         "wantedMerchants"
                       ],
@@ -95716,6 +98630,10 @@
                             ],
                             "description": "Lo que contestó en el cuestionario"
                           },
+                          "surveyUnfinished": {
+                            "type": "boolean",
+                            "description": "Lo dejó por la mitad: `survey` tiene lo que llegó a contestar"
+                          },
                           "promoOptIn": {
                             "type": "boolean"
                           },
@@ -95733,6 +98651,7 @@
                           "source",
                           "answers",
                           "survey",
+                          "surveyUnfinished",
                           "promoOptIn",
                           "createdAt"
                         ],
@@ -105091,7 +108010,41 @@
         "tags": [
           "ratings"
         ],
+        "description": "`offset` pagina las de clientes (en total, `summary.count`) y `pickupOffset`, los comentarios del retiro.",
         "parameters": [
+          {
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "offset",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "pickupOffset",
+            "required": false
+          },
           {
             "schema": {
               "type": "string",
@@ -105265,12 +108218,19 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "commentsCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Comentarios en total; `comments` trae una página"
                         }
                       },
                       "required": [
                         "count",
                         "summary",
-                        "comments"
+                        "comments",
+                        "commentsCount"
                       ],
                       "additionalProperties": false,
                       "description": "El retiro, calificado por los repartidores (ADR 0044)"
@@ -108674,6 +111634,68 @@
                       },
                       "updatedAt": {
                         "type": "string"
+                      },
+                      "order": {
+                        "type": "object",
+                        "properties": {
+                          "customer": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "phone": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "phone"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "paymentMethod": {
+                            "type": "string",
+                            "enum": [
+                              "MERCADO_PAGO",
+                              "CASH",
+                              "TRANSFER"
+                            ]
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "quantity": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "totalMinor": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "quantity",
+                                "totalMinor"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "customer",
+                          "paymentMethod",
+                          "items"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -108693,7 +111715,8 @@
                       "evidence",
                       "events",
                       "createdAt",
-                      "updatedAt"
+                      "updatedAt",
+                      "order"
                     ],
                     "additionalProperties": false
                   }
@@ -109517,6 +112540,68 @@
                     },
                     "updatedAt": {
                       "type": "string"
+                    },
+                    "order": {
+                      "type": "object",
+                      "properties": {
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "phone": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "phone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "paymentMethod": {
+                          "type": "string",
+                          "enum": [
+                            "MERCADO_PAGO",
+                            "CASH",
+                            "TRANSFER"
+                          ]
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "quantity": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "totalMinor": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "quantity",
+                              "totalMinor"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "customer",
+                        "paymentMethod",
+                        "items"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -109536,7 +112621,8 @@
                     "evidence",
                     "events",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "order"
                   ],
                   "additionalProperties": false
                 }
@@ -110040,6 +113126,68 @@
                     },
                     "updatedAt": {
                       "type": "string"
+                    },
+                    "order": {
+                      "type": "object",
+                      "properties": {
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "phone": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "phone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "paymentMethod": {
+                          "type": "string",
+                          "enum": [
+                            "MERCADO_PAGO",
+                            "CASH",
+                            "TRANSFER"
+                          ]
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "quantity": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "totalMinor": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "quantity",
+                              "totalMinor"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "customer",
+                        "paymentMethod",
+                        "items"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -110059,7 +113207,8 @@
                     "evidence",
                     "events",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "order"
                   ],
                   "additionalProperties": false
                 }
@@ -110545,6 +113694,68 @@
                     },
                     "updatedAt": {
                       "type": "string"
+                    },
+                    "order": {
+                      "type": "object",
+                      "properties": {
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "phone": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "phone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "paymentMethod": {
+                          "type": "string",
+                          "enum": [
+                            "MERCADO_PAGO",
+                            "CASH",
+                            "TRANSFER"
+                          ]
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "quantity": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "totalMinor": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "quantity",
+                              "totalMinor"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "customer",
+                        "paymentMethod",
+                        "items"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -110564,7 +113775,8 @@
                     "evidence",
                     "events",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "order"
                   ],
                   "additionalProperties": false
                 }
@@ -111039,6 +114251,68 @@
                     },
                     "updatedAt": {
                       "type": "string"
+                    },
+                    "order": {
+                      "type": "object",
+                      "properties": {
+                        "customer": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "phone": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "phone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "paymentMethod": {
+                          "type": "string",
+                          "enum": [
+                            "MERCADO_PAGO",
+                            "CASH",
+                            "TRANSFER"
+                          ]
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "quantity": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "totalMinor": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "quantity",
+                              "totalMinor"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "customer",
+                        "paymentMethod",
+                        "items"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -111058,7 +114332,8 @@
                     "evidence",
                     "events",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "order"
                   ],
                   "additionalProperties": false
                 }

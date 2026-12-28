@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { formatARSWhole, offerUnitPrice, thumbnailUrl } from "@pedilo/domain";
-import { ArrowDown, Bike, Clock3, MapPin, Store } from "lucide-react";
+import { ArrowDown, Bicycle as Bike, Clock as Clock3, Pin as MapPin, Store } from "reicon-react";
 
 import { ShareStore } from "./share-store";
 import { getPublicStore } from "@/lib/public-store";

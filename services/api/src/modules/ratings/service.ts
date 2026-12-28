@@ -96,11 +96,16 @@ export interface MerchantRatingsDto {
    * Cómo califican el retiro los repartidores (ADR 0044). Sin el pedido ni el repartidor, para que el
    * comercio no sepa quién calificó; el promedio aparece recién con el mínimo de calificaciones.
    */
-  pickup: AnonymousRatings;
+  pickup: AnonymousRatings & { commentsCount: number };
 }
 
 /** Para el panel: resumen, si ya es público, y las últimas calificaciones con comentarios. */
-export async function listMerchantRatings(db: Db, merchantId: string, userId: string, limit = 50): Promise<MerchantRatingsDto> {
+export async function listMerchantRatings(
+  db: Db,
+  merchantId: string,
+  userId: string,
+  { limit, offset, pickupOffset }: { limit: number; offset: number; pickupOffset: number },
+): Promise<MerchantRatingsDto> {
   await getMerchantAccess(db, merchantId, userId);
   const all = await db
     .select()
@@ -113,11 +118,12 @@ export async function listMerchantRatings(db: Db, merchantId: string, userId: st
     .from(deliveryRatings)
     .where(and(eq(deliveryRatings.merchantId, merchantId), eq(deliveryRatings.kind, DeliveryRatingKind.PICKUP_BY_COURIER)))
     .orderBy(desc(deliveryRatings.createdAt));
+  const comments = anonymousRatings(pickup, pickup.length);
   return {
     summary,
     public: publicRating(summary) !== null,
-    recent: all.slice(0, limit).map((r) => ({ id: r.id, orderCode: r.orderCode, stars: r.stars, comment: r.commentHiddenAt ? null : r.comment, createdAt: r.createdAt.toISOString() })),
-    pickup: anonymousRatings(pickup, limit),
+    recent: all.slice(offset, offset + limit).map((r) => ({ id: r.id, orderCode: r.orderCode, stars: r.stars, comment: r.commentHiddenAt ? null : r.comment, createdAt: r.createdAt.toISOString() })),
+    pickup: { ...comments, comments: comments.comments.slice(pickupOffset, pickupOffset + limit), commentsCount: comments.comments.length },
   };
 }
 

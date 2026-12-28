@@ -1,5 +1,5 @@
 import { formatARSWhole, GOAL_METRIC_LABELS, type GoalMetric, goalStatusLabel, goalUnit, lowerIsBetter } from "@pedilo/domain";
-import { Check, CircleAlert, CircleDashed, TrendingUp } from "lucide-react";
+import { Check, AlertCircle as CircleAlert, Record as CircleDashed, TrendUp as TrendingUp } from "reicon-react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";

@@ -2,7 +2,7 @@
 
 import { DELIVERY_COURIERS_LABELS } from "@pedilo/domain";
 import type { FormState } from "@pedilo/web-utils";
-import { Check, ExternalLink } from "lucide-react";
+import { Check, ArrowUpRightSquare as ExternalLink } from "reicon-react";
 import Link from "next/link";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 

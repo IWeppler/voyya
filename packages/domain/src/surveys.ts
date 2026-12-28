@@ -28,6 +28,8 @@ export interface ChoiceQuestion extends BaseQuestion {
 export interface NumberQuestion extends BaseQuestion {
   type: "number" | "money";
   max: number;
+  /** Cómo se dice que no lo sabe, si se puede. Se guarda `UNSURE`. */
+  unsure?: string;
 }
 export interface TextQuestion extends BaseQuestion {
   type: "text";
@@ -47,6 +49,10 @@ export interface SurveyScreen {
 
 /** Opción que no se combina con otras. */
 const NONE = "NONE";
+/** Respuesta a una pregunta de número cuando no lo sabe. */
+export const UNSURE = "UNSURE";
+/** La pantalla del nombre y el celular: va primera, así se puede llamar a quien no termina (ADR 0119). */
+export const CONTACT_SCREEN = "contact";
 const ordered = (a: SurveyAnswers) => a.orders30d !== NONE;
 const sells = (a: SurveyAnswers) => a.weeklyOrders !== NONE;
 
@@ -83,6 +89,7 @@ export const SURVEY_CATEGORIES = withoutPharmacy;
 // Pocas pantallas, aunque alguna tenga dos preguntas: ver muchos pasos hace abandonar.
 export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
   CUSTOMER: [
+    { id: CONTACT_SCREEN, title: "¿Quién sos?", questions: [PERSON_NAME] },
     {
       id: "frequency",
       questions: [
@@ -145,12 +152,6 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           },
           max: 7,
         },
-      ],
-    },
-    {
-      id: "outcome",
-      when: ordered,
-      questions: [
         {
           type: "choice",
           key: "outcome",
@@ -202,7 +203,7 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
       ],
     },
     {
-      id: "contact",
+      id: "notify",
       questions: [
         { type: "choice", key: "phoneOs", label: "¿Qué celular tenés?", title: "Qué celular tienen", options: { ANDROID: "Android", IPHONE: "iPhone", UNSURE: "No sé" }, max: 1 },
         {
@@ -213,23 +214,20 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           options: { YES: "Sí, avisame", NO: "No, gracias" },
           max: 1,
         },
-        PERSON_NAME,
       ],
     },
   ],
   // Primero qué hacen hoy, qué falla y cuánto les cuesta; recién después se cuenta qué es Voyya (ADR 0115).
   MERCHANT: [
     {
-      id: "business",
-      questions: [
-        { type: "text", key: "businessName", label: "¿Cómo se llama tu negocio?", max: 80 },
-        { type: "choice", key: "category", label: "¿Qué vendés?", title: "Rubro", options: SURVEY_CATEGORIES, max: 1 },
-        { type: "text", key: "categoryOther", label: "¿Qué cosa?", max: 80, when: (a) => a.category === "OTHER" },
-      ],
+      id: CONTACT_SCREEN,
+      questions: [{ type: "text", key: "businessName", label: "¿Cómo se llama tu negocio?", max: 80 }, PERSON_NAME],
     },
     {
       id: "orders",
       questions: [
+        { type: "choice", key: "category", label: "¿Qué vendés?", title: "Rubro", options: SURVEY_CATEGORIES, max: 1 },
+        { type: "text", key: "categoryOther", label: "¿Qué cosa?", max: 80, when: (a) => a.category === "OTHER" },
         { type: "choice", key: "weeklyOrders", label: "¿Cuántos pedidos a domicilio hacés por semana?", title: "Pedidos a domicilio por semana", options: WEEKLY_ORDERS_LABELS, max: 1 },
         { type: "choice", key: "delivery", label: "¿Hoy hacés envíos?", title: "Si hacen envíos", options: MERCHANT_DELIVERY_LABELS, max: 1, when: sells },
       ],
@@ -306,7 +304,7 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           options: { UP_TO_1: "Ninguno o 1", FROM_2_TO_4: "Entre 2 y 4", FROM_5_TO_7: "Entre 5 y 7", OVER_8: "8 o más", UNSURE: "No sé" },
           max: 1,
         },
-        { type: "number", key: "lostOrders", label: "La semana pasada, ¿cuántas ventas se te fueron por no contestar a tiempo?", hint: "Más o menos. Si no perdiste ninguna, poné 0", max: 500 },
+        { type: "number", key: "lostOrders", label: "La semana pasada, ¿cuántas ventas se te fueron por no contestar a tiempo?", hint: "Más o menos. Si no perdiste ninguna, poné 0", max: 500, unsure: "No sé" },
         { type: "money", key: "ticketMinor", label: "¿De cuánto es una venta tuya?", hint: "Más o menos, en pesos", max: 100_000_000 },
       ],
     },
@@ -361,17 +359,17 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
       ],
     },
     {
-      id: "contact",
+      id: "launch",
+      intro: ["Fecha estimada: jueves 4 de febrero, en Tostado.", "No te preocupes por nada, te ayudamos con todo: cargamos tu catálogo, te mostramos cómo recibir los pedidos y te acompañamos desde el primer día. No hace falta que sepas de tecnología."],
       questions: [
         {
           type: "choice",
-          key: "nextStep",
-          label: "¿Qué te gustaría hacer ahora?",
-          title: "Qué quieren hacer ahora",
-          options: { DEMO: "Verlo funcionando", SHARE_MENU: "Que carguen mi catálogo", PILOT: "Probar con pedidos reales", NOTHING: "Nada por ahora" },
+          key: "launch",
+          label: "¿Contamos con vos para el lanzamiento de la app?",
+          title: "Si contamos con ellos para el lanzamiento",
+          options: { YES: "Sí, cuenten conmigo", SEE_FIRST: "Primero quiero verla funcionando", NO: "Por ahora no" },
           max: 1,
         },
-        PERSON_NAME,
       ],
     },
   ],
@@ -403,6 +401,7 @@ export function surveyError(q: SurveyQuestion, value: SurveyAnswers[string]): st
     return new Set(picked).size > q.max || picked.length > q.max ? `Elegí hasta ${q.max}.` : null;
   }
   if (q.type === "text") return typeof value !== "string" || value.trim().length > q.max ? `Hasta ${q.max} letras.` : null;
+  if (q.unsure && value === UNSURE) return null;
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= q.max ? null : "Escribí un número, sin letras.";
 }
 
@@ -420,6 +419,27 @@ export function checkSurvey(
     else if (value !== undefined && value !== "" && !(Array.isArray(value) && value.length === 0)) clean[q.key] = typeof value === "string" ? value.trim() : value;
   }
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, answers: clean };
+}
+
+/** Lo que ya se puede guardar de un cuestionario sin terminar: solo las respuestas que están bien (ADR 0119). */
+export function partialSurvey(audience: SurveyAudience, answers: SurveyAnswers): SurveyRecord {
+  const questions = surveyScreens(audience, answers).flatMap((s) => s.questions);
+  return Object.fromEntries(
+    questions.flatMap((q) => {
+      const value = answers[q.key];
+      if (value === undefined || value === "" || (Array.isArray(value) && value.length === 0) || surveyError(q, value)) return [];
+      return [[q.key, typeof value === "string" ? value.trim() : value]];
+    }),
+  );
+}
+
+/** En qué pantalla quedó quien no terminó: la primera a la que le falta algo. Desde 1. */
+export function surveyStep(audience: SurveyAudience, answers: SurveyAnswers): { step: number; total: number; title: string } {
+  const screens = surveyScreens(audience, answers);
+  const found = screens.findIndex((s) => s.questions.some((q) => surveyError(q, answers[q.key]) !== null));
+  const index = found === -1 ? screens.length - 1 : found;
+  const screen = screens[index]!;
+  return { step: index + 1, total: screens.length, title: screen.title ?? screen.questions[0]!.label };
 }
 
 const ROUND_MINOR = 500_000;

@@ -15,6 +15,8 @@ import {
 import { merchantCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
+import { DayTable } from "./day-table";
+
 const RANGES = [7, 30, 90] as const;
 const PAYMENT_LABELS = {
   CASH: "Efectivo",
@@ -163,49 +165,7 @@ export async function EarningsTab({
             <CardTitle>Detalle por día</CardTitle>
           </CardHeader>
           <CardContent>
-            <details>
-              <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
-                Ver la tabla
-              </summary>
-              <div className="mt-3 max-h-96 overflow-auto">
-                <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-background text-left text-muted-foreground">
-                    <tr>
-                      <th className="py-1.5 font-medium">Día</th>
-                      <th className="py-1.5 text-right font-medium">Pedidos</th>
-                      <th className="py-1.5 text-right font-medium">Ventas</th>
-                      <th className="py-1.5 text-right font-medium">
-                        Cargos
-                      </th>
-                      <th className="py-1.5 text-right font-medium">Neto</th>
-                      <th className="py-1.5 text-right font-medium">
-                        Acumulado
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="tabular-nums">
-                    {[...report.days].reverse().map((d) => (
-                      <tr key={d.date} className="border-t">
-                        <td className="py-1.5">{formatDay(d.date, true)}</td>
-                        <td className="py-1.5 text-right">{d.orders}</td>
-                        <td className="py-1.5 text-right">
-                          {formatARS(d.salesMinor)}
-                        </td>
-                        <td className="py-1.5 text-right">
-                          {formatARS(d.commissionMinor)}
-                        </td>
-                        <td className="py-1.5 text-right font-medium">
-                          {formatARS(d.netMinor)}
-                        </td>
-                        <td className="py-1.5 text-right">
-                          {formatARS(d.cumulativeNetMinor)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
+            <DayTable days={[...report.days].reverse().map((d) => ({ ...d, label: formatDay(d.date, true) }))} />
           </CardContent>
         </Card>
       </div>

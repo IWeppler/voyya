@@ -25,6 +25,9 @@ y no crece con lo que vende el local. La encuesta prometía 3 meses sin cuota y 
 - Para que sean 8 pantallas y no 10 se sacan: qué hace en el negocio, por dónde le piden, por qué no hace envíos, si le
   alcanza la gente para repartir, qué resolvería primero y qué lo haría dudar.
 
+- **La última pregunta es si contamos con el comercio para el lanzamiento** (`launch`, 2026-12-28): sí, primero quiere
+  verla o por ahora no. Va con un texto que lo tranquiliza: lo ayudamos con todo. Dice la fecha estimada, 4 de febrero de 2027: si cambia, hay que cambiarla ahí. Reemplaza a «¿Qué te gustaría hacer ahora?».
+
 ## Consecuencias
 
 - Las respuestas anteriores a las preguntas que se sacaron quedan en la base, pero el admin ya no las muestra.

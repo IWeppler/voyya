@@ -5,6 +5,7 @@ import {
   localArgentinePhone,
   MERCHANT_DELIVERY_LABELS,
   ORDER_FREQUENCY_LABELS,
+  surveyStep,
   VEHICLE_LABELS,
   WEEKLY_ORDERS_LABELS,
   WOULD_USE_LABELS,
@@ -16,9 +17,14 @@ export const contactText = ({ phone, email }: Person) => (phone ? localArgentine
 
 /** Del comercio interesa primero el local; de los demás, la persona. */
 export function names(p: Person): { title: string; owner: string | null } {
-  const business = "businessName" in p.answers ? p.answers.businessName : null;
+  // Quien no terminó el cuestionario dejó el nombre del local solo ahí.
+  const started = p.survey?.businessName;
+  const business = "businessName" in p.answers ? p.answers.businessName : typeof started === "string" ? started : null;
   return { title: business ?? p.name ?? contactText(p), owner: business ? p.name : null };
 }
+
+/** Dónde dejó el cuestionario, si no lo terminó (ADR 0119). */
+export const leftAt = (p: Person) => (p.surveyUnfinished && p.survey && p.audience !== "COURIER" ? surveyStep(p.audience, p.survey) : null);
 
 const list = <K extends string>(labels: Record<K, string>, keys: K[]) => keys.map((k) => labels[k]).join(", ") || "—";
 

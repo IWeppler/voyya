@@ -3,20 +3,23 @@ import { randomInt } from "node:crypto";
 import {
   MIN_RATINGS_PUBLIC,
   ACTIVE_COURIER_STATUSES,
+  argentinePhoneKeys,
   canRevealDropoffAddress,
   COURIER_LOCATION_MAX_AGE_MS,
   courierDeliveryActions,
+  courierReleaseAt,
   CourierStatus,
   CUSTOMER_TRACKING_STATUSES,
   deliveryStateMachine,
   DeliveryStatus,
   formatARS,
+  settlesAccount,
   type Vehicle,
 } from "@pedilo/domain";
 import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, lte, max, notExists, notInArray, or, type SQL, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
-import { badRequest, conflict, forbidden, isUniqueViolation, notFound } from "../../lib/errors";
+import { AppError, badRequest, conflict, ErrorCode, forbidden, isUniqueViolation, notFound } from "../../lib/errors";
 import { publishLive } from "../../lib/live-events";
 import { type Actor, recordAudit } from "../audit/service";
 import { cities } from "../geography/schema";
@@ -67,6 +70,13 @@ export interface DeliveryStatusEvent {
 export type DeliveryStatusListener = (tx: Tx, event: DeliveryStatusEvent) => Promise<void>;
 
 const listeners = new Set<DeliveryStatusListener>();
+
+/** El comercio y el repartidor quedaron a mano: los pedidos cuyo efectivo tenía ya están cobrados (ADR 0118). */
+export type CourierSettledListener = (tx: Tx, event: { merchantId: string; courierId: string; actor: Actor }) => Promise<void>;
+const settledListeners = new Set<CourierSettledListener>();
+export function onCourierSettled(listener: CourierSettledListener): void {
+  settledListeners.add(listener);
+}
 
 /** Suscribe un módulo a los cambios de estado (lo conecta `app.ts`). Idempotente. */
 export function onDeliveryStatusChange(listener: DeliveryStatusListener): void {
@@ -228,17 +238,7 @@ async function notifyOffer(tx: Tx, d: DeliveryRow, now = new Date()): Promise<De
   await skipPendingNotifications(tx, offerTag(d.id), "La oferta cambió");
   const eligible = await eligibleCourierIds(tx, d);
   // Repartidores del comercio (ADR 0052): la ven solos durante la ventana; al resto le llega después.
-  const team =
-    eligible.length === 0
-      ? new Set<string>()
-      : new Set(
-          (
-            await tx
-              .select({ id: merchantCouriers.courierId })
-              .from(merchantCouriers)
-              .where(and(eq(merchantCouriers.merchantId, d.merchantId), inArray(merchantCouriers.courierId, eligible)))
-          ).map((r) => r.id),
-        );
+  const team = new Set(await eligibleTeamIds(tx, d, eligible));
   // «Solo los míos» (ADR 0101): la prioridad dura toda la oferta y al resto no le llega.
   const priorityUntil = d.teamOnly
     ? d.offerExpiresAt
@@ -386,6 +386,10 @@ export interface DeliveryDto {
   offerExpiresAt: string | null;
   /** Hasta cuándo la oferta es solo para los repartidores del comercio (ADR 0052). */
   priorityUntil: string | null;
+  /** «Solo los míos» y nadie del equipo la puede tomar ahora: la oferta no le llega a nadie (ADR 0116). */
+  teamUnavailable: boolean;
+  /** Desde cuándo el comercio puede buscar otro repartidor (ADR 0118). Solo para el comercio. */
+  releaseAt: string | null;
   statusReason: string | null;
   assignedAt: string | null;
   pickedUpAt: string | null;
@@ -403,6 +407,7 @@ function toDeliveryDto(
   hideRecipientPhone: boolean,
   place: { city: string; pickup: { lat: number; lng: number } | null },
   location: CourierLocationDto | null = null,
+  teamUnavailable = false,
 ): DeliveryDto {
   return {
     id: d.id,
@@ -439,6 +444,8 @@ function toDeliveryDto(
     courierLocation: location,
     offerExpiresAt: d.offerExpiresAt?.toISOString() ?? null,
     priorityUntil: d.status === DeliveryStatus.OFFERED ? (d.priorityUntil?.toISOString() ?? null) : null,
+    teamUnavailable,
+    releaseAt: showPin ? (courierReleaseAt(d)?.toISOString() ?? null) : null,
     statusReason: d.statusReason,
     assignedAt: d.assignedAt?.toISOString() ?? null,
     pickedUpAt: d.pickedUpAt?.toISOString() ?? null,
@@ -446,6 +453,23 @@ function toDeliveryDto(
     createdAt: d.createdAt.toISOString(),
     updatedAt: d.updatedAt.toISOString(),
   };
+}
+
+/** Quién del equipo del comercio puede tomar la oferta, entre los que se le puede ofrecer. */
+async function eligibleTeamIds(tx: DbOrTx, d: DeliveryRow, eligible: string[]): Promise<string[]> {
+  if (eligible.length === 0) return [];
+  const rows = await tx
+    .select({ id: merchantCouriers.courierId })
+    .from(merchantCouriers)
+    .where(and(eq(merchantCouriers.merchantId, d.merchantId), inArray(merchantCouriers.courierId, eligible)));
+  return rows.map((r) => r.id);
+}
+
+/** Ofertas «Solo los míos» que nadie del equipo puede tomar ahora: no disponibles, con un mínimo más alto o ya la rechazaron. */
+async function withoutTeam(db: DbOrTx, rows: DeliveryRow[]): Promise<Set<string>> {
+  const open = rows.filter((r) => r.status === DeliveryStatus.OFFERED && r.teamOnly);
+  const stuck = await Promise.all(open.map(async (r) => ((await eligibleTeamIds(db, r, await eligibleCourierIds(db, r))).length === 0 ? r.id : null)));
+  return new Set(stuck.filter((id): id is string => id !== null));
 }
 
 /** `forMerchant`: incluye el PIN y la ubicación del repartidor. */
@@ -457,11 +481,12 @@ async function withCouriers(
   hideRecipientPhone = false,
 ): Promise<DeliveryDto[]> {
   const ids = [...new Set(rows.map((r) => r.courierId).filter((x): x is string => x !== null))];
-  const [couriers, locations, towns, shops] = await Promise.all([
+  const [couriers, locations, towns, shops, unreachable] = await Promise.all([
     ids.length ? db.select().from(courierProfiles).where(inArray(courierProfiles.id, ids)) : [],
     forMerchant ? freshLocations(db, ids) : new Map<string, CourierLocationDto>(),
     rows.length ? db.select({ id: cities.id, name: cities.name, province: cities.province }).from(cities).where(inArray(cities.id, rows.map((r) => r.cityId))) : [],
     rows.length ? db.select({ id: branches.id, lat: branches.lat, lng: branches.lng }).from(branches).where(inArray(branches.id, rows.map((r) => r.branchId))) : [],
+    forMerchant ? withoutTeam(db, rows) : new Set<string>(),
   ]);
   const byId = new Map(couriers.map((c) => [c.id, c]));
   const cityOf = new Map(towns.map((c) => [c.id, `${c.name}, ${c.province}`]));
@@ -475,6 +500,7 @@ async function withCouriers(
       hideRecipientPhone,
       { city: cityOf.get(r.cityId)!, pickup: shopAt.get(r.branchId) ?? null },
       r.courierId && ACTIVE_COURIER_STATUSES.includes(r.status) ? (locations.get(r.courierId) ?? null) : null,
+      unreachable.has(r.id),
     ),
   );
 }
@@ -618,6 +644,17 @@ export async function lastDeliveryChange(db: DbOrTx, merchantId: string): Promis
   return row?.at ?? "0";
 }
 
+/** Quiénes son los repartidores del comercio y si están disponibles (para el pulso del tablero). */
+export async function teamVersion(db: DbOrTx, merchantId: string): Promise<string> {
+  const rows = await db
+    .select({ id: courierProfiles.id, available: courierProfiles.available, status: courierProfiles.status })
+    .from(merchantCouriers)
+    .innerJoin(courierProfiles, eq(courierProfiles.id, merchantCouriers.courierId))
+    .where(eq(merchantCouriers.merchantId, merchantId))
+    .orderBy(asc(courierProfiles.id));
+  return rows.map((r) => `${r.id.slice(0, 8)}${r.available && r.status === CourierStatus.APPROVED ? "+" : "-"}`).join("");
+}
+
 // ---------------------------------------------------------------------------
 // Comercio
 // ---------------------------------------------------------------------------
@@ -650,6 +687,8 @@ export async function reofferDelivery(
   await getMerchantAccess(db, merchantId, userId);
   await db.transaction(async (tx) => {
     const row = await loadMerchantDelivery(tx, merchantId, deliveryId);
+    // Con alguien yendo solo se vuelve a ofertar por `releaseCourier`, pasado el plazo.
+    if (row.courierId) throw conflict("Ya hay un repartidor con este envío", { reason: "COURIER_ASSIGNED" });
     // Volver a ofertar la abre a todos, aunque fuera «Solo los míos»: es la salida si nadie del equipo la toma.
     const set = {
       courierFeeMinor: offer.feeMinor,
@@ -675,6 +714,41 @@ export async function reofferDelivery(
   return deliveryDto(db, deliveryId, true, true);
 }
 
+/**
+ * El repartidor lo tomó y no viene (ADR 0118): pasado el plazo, el comercio busca otro. Se le avisa que ya
+ * no lo busque y no se le vuelve a ofrecer. Misma tarifa y mismos destinatarios («Solo los míos» se respeta).
+ */
+export async function releaseCourier(db: Db, merchantId: string, deliveryId: string, userId: string, now = new Date()): Promise<DeliveryDto> {
+  await getMerchantAccess(db, merchantId, userId);
+  await db.transaction(async (tx) => {
+    const row = await loadMerchantDelivery(tx, merchantId, deliveryId);
+    if (row.status !== DeliveryStatus.ASSIGNED && row.status !== DeliveryStatus.ARRIVING_PICKUP) {
+      throw conflict("El envío cambió mientras tanto. Fijate cómo está ahora.", { reason: "INVALID_TRANSITION", status: row.status });
+    }
+    const releaseAt = courierReleaseAt(row);
+    if (!releaseAt || releaseAt > now) {
+      throw conflict("Todavía está a tiempo de venir a buscarlo", { reason: "TOO_EARLY", releaseAt: releaseAt?.toISOString() ?? null });
+    }
+    const courierId = row.courierId!;
+    const offered = await changeStatus(
+      tx,
+      row,
+      DeliveryStatus.OFFERED,
+      { type: "MERCHANT", userId },
+      { courierId: null, assignedAt: null, pinAttempts: 0, offerExpiresAt: new Date(now.getTime() + DEFAULT_OFFER_MINUTES * 60_000) },
+    );
+    await tx.insert(deliveryDeclines).values({ deliveryId, courierId }).onConflictDoNothing();
+    await notifyCourier(tx, row, courierId, {
+      title: `El envío ${row.reference} pasó a otro repartidor`,
+      body: `${row.pickupName} no pudo esperar más. Ya no lo retires.`,
+      url: "/active",
+      tag: deliveryTag(row.id),
+    });
+    await notifyOffer(tx, offered, now);
+  });
+  return deliveryDto(db, deliveryId, true, true);
+}
+
 export async function cancelDeliveryByMerchant(
   db: Db,
   merchantId: string,
@@ -685,6 +759,10 @@ export async function cancelDeliveryByMerchant(
   await getMerchantAccess(db, merchantId, userId);
   await db.transaction(async (tx) => {
     const row = await loadMerchantDelivery(tx, merchantId, deliveryId);
+    // Ya lo tomó alguien (ADR 0118): está yendo y no se le saca el envío. Cancelar el pedido entero sí lo cancela.
+    if (row.status === DeliveryStatus.ASSIGNED || row.status === DeliveryStatus.ARRIVING_PICKUP) {
+      throw conflict("Ya hay un repartidor yendo a buscarlo. Si no viene, vas a poder buscar otro.", { reason: "COURIER_ASSIGNED" });
+    }
     if (!deliveryStateMachine.canTransition(row.status, DeliveryStatus.CANCELLED)) {
       throw conflict("El repartidor ya retiró el pedido: no se puede cancelar el reparto", { reason: "ALREADY_PICKED_UP" });
     }
@@ -775,6 +853,11 @@ export async function updateMyCourier(
     })
     .where(eq(courierProfiles.id, current.id))
     .returning();
+  // Los comercios de su equipo ven quién está disponible: se les actualiza solo (ADR 0116).
+  if (row!.available !== current.available) {
+    const teams = await db.select({ id: merchantCouriers.merchantId }).from(merchantCouriers).where(eq(merchantCouriers.courierId, current.id));
+    await publishLive(db, ...teams.map((t) => ({ topic: `merchant:${t.id}` as const, event: { type: "orders" as const } })));
+  }
   return toCourierDto(row!);
 }
 
@@ -896,18 +979,13 @@ export async function declineOffer(db: Db, userId: string, deliveryId: string, n
     await tx.insert(deliveryDeclines).values({ deliveryId, courierId: courier.id }).onConflictDoNothing();
     // Si ya no queda nadie del equipo del comercio que pueda tomarla, se abre a todos sin esperar.
     if (row.status !== DeliveryStatus.OFFERED || !row.priorityUntil || row.priorityUntil <= now) return;
-    // «Solo los míos»: no se abre a todos; el comercio la vuelve a ofertar si quiere.
-    if (row.teamOnly) return;
-    const eligible = await eligibleCourierIds(tx, row);
-    const [teamLeft] =
-      eligible.length === 0
-        ? []
-        : await tx
-            .select({ id: merchantCouriers.courierId })
-            .from(merchantCouriers)
-            .where(and(eq(merchantCouriers.merchantId, row.merchantId), inArray(merchantCouriers.courierId, eligible)))
-            .limit(1);
-    if (teamLeft) return;
+    // «Solo los míos»: no se abre a todos; el comercio la vuelve a ofertar si quiere. Si era el último, se entera ya.
+    if (row.teamOnly) {
+      await tx.update(deliveries).set({ updatedAt: now }).where(eq(deliveries.id, row.id));
+      await publishDeliveryLive(tx, row);
+      return;
+    }
+    if ((await eligibleTeamIds(tx, row, await eligibleCourierIds(tx, row))).length > 0) return;
     await tx.update(deliveries).set({ priorityUntil: now }).where(eq(deliveries.id, row.id));
     await releasePendingNotifications(tx, offerTag(row.id), now);
   });
@@ -1186,8 +1264,17 @@ export async function purgeStaleCourierLocations(db: Db, now = new Date()): Prom
 // Cuenta comercio ↔ repartidor (SPEC §8.3, ADR 0016)
 // ---------------------------------------------------------------------------
 
+/**
+ * La cuenta entre un comercio y un repartidor cambia de a un movimiento por vez: si dos personas registran
+ * la misma plata juntas, la segunda ve lo que hizo la primera (ADR 0118). Va antes de bloquear pedidos.
+ */
+export async function lockCourierAccount(tx: Tx, merchantId: string, courierId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`courier-account:${merchantId}:${courierId}`}, 0))`);
+}
+
 /** Al entregar: el comercio le debe el pago (+ propina) y el repartidor le debe el efectivo cobrado. */
 async function recordDeliveryEntries(tx: Tx, d: DeliveryRow): Promise<void> {
+  await lockCourierAccount(tx, d.merchantId, d.courierId!);
   const values: Array<typeof courierMerchantEntries.$inferInsert> = [];
   const fee = d.courierFeeMinor + d.tipMinor;
   if (fee > 0) {
@@ -1288,44 +1375,102 @@ export async function recordCourierPayment(
   db: Db,
   merchantId: string,
   courierId: string,
-  input: { direction: "TO_COURIER" | "FROM_COURIER"; amountMinor: number; note?: string | null | undefined },
+  input: { direction: "TO_COURIER" | "FROM_COURIER"; amountMinor: number; note?: string | null | undefined; expectedBalanceMinor?: number | undefined },
   actor: Actor,
 ) {
   await getMerchantAccess(db, merchantId, actor.userId);
   await db.transaction(async (tx) => {
+    await lockCourierAccount(tx, merchantId, courierId);
     const [existing] = await tx
       .select({ id: courierMerchantEntries.id })
       .from(courierMerchantEntries)
       .where(and(eq(courierMerchantEntries.merchantId, merchantId), eq(courierMerchantEntries.courierId, courierId)))
       .limit(1);
     if (!existing) throw notFound("Cuenta con el repartidor");
-    const note = input.note?.trim();
-    const description =
-      (input.direction === "TO_COURIER" ? "Pago al repartidor" : "Efectivo rendido por el repartidor") + (note ? ` · ${note}` : "");
-    const amountMinor = input.direction === "TO_COURIER" ? -input.amountMinor : input.amountMinor;
-    const [row] = await tx
-      .insert(courierMerchantEntries)
-      .values({ merchantId, courierId, kind: "PAYMENT", amountMinor, description, createdBy: actor.userId })
-      .returning({ id: courierMerchantEntries.id });
-    const names = await getMerchantNames(tx, [merchantId]);
-    const merchantName = names.get(merchantId) ?? "El comercio";
-    await notifyCourier(tx, { merchantId, orderId: null }, courierId, {
-      title: input.direction === "TO_COURIER" ? `${merchantName} te pagó ${formatARS(input.amountMinor)}` : `Rendiste ${formatARS(input.amountMinor)}`,
-      body:
-        input.direction === "TO_COURIER"
-          ? "Lo registró en tu cuenta con el comercio. Si no te llegó, hablalo con ellos."
-          : `${merchantName} registró que le entregaste ese efectivo.`,
-      url: "/profile",
-      tag: `account-${merchantId}-${row!.id}`,
-    });
-    await recordAudit(tx, actor, {
-      action: "courier_account.payment",
-      entityType: "merchant",
-      entityId: merchantId,
-      after: { entryId: row!.id, courierId, direction: input.direction, amountMinor: input.amountMinor },
-    });
+    const pair = and(eq(courierMerchantEntries.merchantId, merchantId), eq(courierMerchantEntries.courierId, courierId))!;
+    const before = (await pairBalances(tx, pair))[0]?.balance ?? 0;
+    if (input.expectedBalanceMinor !== undefined && input.expectedBalanceMinor !== before) {
+      throw conflict("La cuenta cambió mientras tanto. Fijate si el pago ya está anotado antes de registrarlo de nuevo.", {
+        reason: "BALANCE_CHANGED",
+        balanceMinor: before,
+      });
+    }
+    const signed = await insertPayment(tx, merchantId, courierId, input, actor);
+    if (settlesAccount(before, before + signed)) {
+      for (const listener of settledListeners) await listener(tx, { merchantId, courierId, actor });
+    }
   });
   return getMerchantCourierAccount(db, merchantId, courierId, actor.userId);
+}
+
+/** El efectivo que cobró un repartidor al entregar cada pedido, por pedido (ADR 0118). */
+export async function deliveredCash(
+  tx: DbOrTx,
+  orderIds: string[],
+): Promise<Map<string, { courierId: string; cashMinor: number }>> {
+  if (orderIds.length === 0) return new Map();
+  const rows = await tx
+    .select({ orderId: deliveries.orderId, courierId: deliveries.courierId, cashMinor: deliveries.cashToCollectMinor })
+    .from(deliveries)
+    .where(and(inArray(deliveries.orderId, orderIds), eq(deliveries.status, DeliveryStatus.DELIVERED), gt(deliveries.cashToCollectMinor, 0)));
+  return new Map(rows.map((r) => [r.orderId!, { courierId: r.courierId!, cashMinor: r.cashMinor }]));
+}
+
+/** Un repartidor lo tiene asignado y cobra el efectivo al entregarlo: todavía no lo puede tener el comercio. */
+export async function courierWillCollect(tx: DbOrTx, orderId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: deliveries.id })
+    .from(deliveries)
+    .where(and(eq(deliveries.orderId, orderId), inArray(deliveries.status, [...ACTIVE_COURIER_STATUSES]), gt(deliveries.cashToCollectMinor, 0)))
+    .limit(1);
+  return row !== undefined;
+}
+
+/** Asiento del efectivo que el repartidor le entregó al comercio por unos pedidos. */
+export async function recordCashReceived(
+  tx: Tx,
+  input: { merchantId: string; courierId: string; amountMinor: number; codes: string[] },
+  actor: Actor,
+): Promise<void> {
+  // No entregó nada: lo que cobró sigue en su cuenta como deuda.
+  if (input.amountMinor === 0) return;
+  await insertPayment(tx, input.merchantId, input.courierId, { direction: "FROM_COURIER", amountMinor: input.amountMinor, note: input.codes.join(", ") }, actor);
+}
+
+/** Registra el pago, le avisa al repartidor y devuelve el monto con el signo de la cuenta. */
+async function insertPayment(
+  tx: Tx,
+  merchantId: string,
+  courierId: string,
+  input: { direction: "TO_COURIER" | "FROM_COURIER"; amountMinor: number; note?: string | null | undefined },
+  actor: Actor,
+): Promise<number> {
+  const note = input.note?.trim();
+  const description =
+    (input.direction === "TO_COURIER" ? "Pago al repartidor" : "Efectivo rendido por el repartidor") + (note ? ` · ${note}` : "");
+  const amountMinor = input.direction === "TO_COURIER" ? -input.amountMinor : input.amountMinor;
+  const [row] = await tx
+    .insert(courierMerchantEntries)
+    .values({ merchantId, courierId, kind: "PAYMENT", amountMinor, description, createdBy: actor.userId })
+    .returning({ id: courierMerchantEntries.id });
+  const names = await getMerchantNames(tx, [merchantId]);
+  const merchantName = names.get(merchantId) ?? "El comercio";
+  await notifyCourier(tx, { merchantId, orderId: null }, courierId, {
+    title: input.direction === "TO_COURIER" ? `${merchantName} te pagó ${formatARS(input.amountMinor)}` : `Rendiste ${formatARS(input.amountMinor)}`,
+    body:
+      input.direction === "TO_COURIER"
+        ? "Lo registró en tu cuenta con el comercio. Si no te llegó, hablalo con ellos."
+        : `${merchantName} registró que le entregaste ese efectivo.`,
+    url: "/profile",
+    tag: `account-${merchantId}-${row!.id}`,
+  });
+  await recordAudit(tx, actor, {
+    action: "courier_account.payment",
+    entityType: "merchant",
+    entityId: merchantId,
+    after: { entryId: row!.id, courierId, direction: input.direction, amountMinor: input.amountMinor },
+  });
+  return amountMinor;
 }
 
 export interface CourierBalanceDto {
@@ -1628,35 +1773,30 @@ export async function listMerchantCouriers(db: Db, merchantId: string, userId: s
   }));
 }
 
-/** Solo los dígitos, sin el 0 ni el 15 de larga distancia: lo que suele escribir cada uno. */
-const phoneKey = (phone: string) => phone.replace(/\D/g, "").slice(-10);
-
 /**
  * Suma un repartidor al equipo por su teléfono. Tiene que estar aprobado y trabajar en una ciudad
  * donde el comercio tiene local. Solo el dueño.
  */
 export async function addMerchantCourier(db: Db, merchantId: string, phone: string, actor: Actor): Promise<MerchantCourierDto[]> {
   await getMerchantAccess(db, merchantId, actor.userId, { owner: true });
-  const key = phoneKey(phone);
-  if (key.length < 8) throw badRequest("Revisá el teléfono", { reason: "INVALID_PHONE" });
+  // Cada uno lo escribe a su manera (+54 9, 0, 15): se comparan los 10 dígitos de los dos lados.
+  const keys = argentinePhoneKeys(phone);
+  if (keys.length === 0) throw badRequest("Escribí el teléfono completo, con la característica.", { reason: "INVALID_PHONE" });
   const cityIds = (await db.selectDistinct({ id: branches.cityId }).from(branches).where(eq(branches.merchantId, merchantId))).map((r) => r.id);
-  const candidates =
+  const nearby =
     cityIds.length === 0
       ? []
       : await db
-          .select()
+          .select({ id: courierProfiles.id, phone: courierProfiles.phone })
           .from(courierProfiles)
-          .where(
-            and(
-              eq(courierProfiles.status, CourierStatus.APPROVED),
-              inArray(courierProfiles.cityId, cityIds),
-              sql`right(regexp_replace(${courierProfiles.phone}, '[^0-9]', '', 'g'), 10) = ${key}`,
-            ),
-          );
+          .where(and(eq(courierProfiles.status, CourierStatus.APPROVED), inArray(courierProfiles.cityId, cityIds)));
+  const candidates = nearby.filter((c) => argentinePhoneKeys(c.phone).some((k) => keys.includes(k)));
   if (candidates.length !== 1) {
-    throw notFound(
+    throw new AppError(
+      404,
+      ErrorCode.NOT_FOUND,
       candidates.length === 0
-        ? "No hay un repartidor aprobado de Voyya con ese teléfono en tu ciudad. Pedile que se registre en la app de repartidores."
+        ? "No hay un repartidor aprobado con ese teléfono en tu ciudad. Pedile que se registre en la app de repartidores."
         : "Hay más de un repartidor con ese teléfono: escribilo completo, con la característica.",
     );
   }

@@ -2,9 +2,9 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { Popover } from "@base-ui/react/popover";
-import { MERCHANT_ALERT_TOPICS } from "@pedilo/domain";
+import { CLAIM_REASON_LABELS, type ClaimReason, type ClaimTodo, MERCHANT_ALERT_TOPICS } from "@pedilo/domain";
 import { createRefreshGate, type FormState, initialFormState, withConnection } from "@pedilo/web-utils";
-import { Bell, BellRing, CloudOff, Volume2, VolumeX } from "lucide-react";
+import { Bell, BellRing, CloudCross as CloudOff, MessageQuestion as MessageSquareWarning, VolumeHigh as Volume2, VolumeX } from "reicon-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -39,10 +39,13 @@ import { MUTED_KEY, usePushDevice } from "./orders/push-setup";
  * - Si se corta internet o vence la sesión, lo dice: un panel que no recibe pedidos no puede
  *   verse igual que uno que sí (ADR 0079).
  *
+ * Los reclamos que esperan al comercio (ADR 0117) viajan en el mismo pulso: suenan una vez por
+ * novedad, quedan contados en el menú y en la campana, y el aviso de arriba se va al abrirlos.
+ *
  * Los avisos se prenden y se apagan con un solo botón (ADR 0099): la alarma y las notificaciones
  * de este dispositivo van juntas. El estado vive en `OrderAlertsProvider` (en el layout del
- * comercio) y lo muestran: `AlertsToggle` y `NotificationBell` en el navbar, `AlertBanner` arriba
- * del contenido, `AlertsIntro` (la primera vez, en Pedidos) y `AlertPreferences` en «Mi comercio».
+ * comercio) y lo muestran: `ConnectionIndicator`, `AlertsToggle` y `NotificationBell` en el navbar,
+ * `AlertBanner` arriba del contenido, `AlertsIntro` (la primera vez, en Pedidos) y `AlertPreferences` en «Mi comercio».
  *
  * Límite conocido: con la pestaña en segundo plano el navegador puede espaciar el pulso hasta
  * 1 por minuto. El push con la pestaña cerrada llega después (ADR 0008).
@@ -60,12 +63,38 @@ interface Pulse {
   version: string;
   activeCount: number;
   waiting: Waiting[];
+  /** Falta si la API todavía no se actualizó. */
+  claims?: PendingClaim[];
 }
+
+export interface PendingClaim {
+  id: string;
+  code: string;
+  reason: ClaimReason;
+  todo: ClaimTodo;
+  dueAt: string | null;
+  eventAt: string;
+}
+
+/** Una novedad de un reclamo: si el cliente vuelve a escribir, es otra. */
+const newsKey = (c: PendingClaim) => `${c.id}:${c.eventAt}`;
+const seenClaimsKey = (merchantId: string) => `pedilo.claims.seen.${merchantId}`;
+
+export const CLAIM_TODO_LABELS: Record<ClaimTodo, string> = {
+  RESPOND: "Reclamo sin responder",
+  PROPOSE_AGAIN: "No aceptó tu propuesta",
+  REFUND: "Falta hacer la devolución",
+  REPLY: "Te escribieron por un reclamo",
+};
 
 interface AlertsState {
   merchantId: string;
   unseen: Waiting[];
   activeCount: number;
+  /** Reclamos que esperan al comercio, y cuáles tienen una novedad sin ver. */
+  claims: PendingClaim[];
+  unseenClaims: PendingClaim[];
+  seeClaims: () => void;
   /** Alarma y notificaciones de este dispositivo: van juntas. */
   alertsOn: boolean;
   audioBlocked: boolean;
@@ -122,6 +151,21 @@ function MerchantIdReader({ onChange }: { onChange: (id: string) => void }) {
   return null;
 }
 
+/** Entrar a Reclamos cuenta como verlos. */
+function ClaimsSeen({ pending, onSee }: { pending: boolean; onSee: () => void }) {
+  const onClaims = usePathname().includes("/claims");
+  useEffect(() => {
+    if (!pending || !onClaims) return;
+    const see = () => document.visibilityState === "visible" && onSee();
+    see();
+    document.addEventListener("visibilitychange", see);
+    return () => document.removeEventListener("visibilitychange", see);
+  }, [pending, onClaims, onSee]);
+  return null;
+}
+
+const NO_CLAIMS: PendingClaim[] = [];
+
 export function OrderAlertsProvider({ children }: { children: ReactNode }) {
   const [merchantId, setMerchantId] = useState("");
   const router = useRouter();
@@ -136,10 +180,18 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
   const gate = useRef(createRefreshGate());
   const live = useRef(false);
   const notified = useRef(new Set<string>());
+  const rung = useRef(new Set<string>());
   const audio = useRef<AudioContext | null>(null);
 
   const unseen = pulse?.waiting.filter((w) => !w.acknowledged) ?? [];
   const unseenKey = unseen.map((w) => w.id).join(",");
+
+  const claims = pulse?.claims ?? NO_CLAIMS;
+  const seenClaims = useSyncExternalStore(subscribePrefs, () => localStorage.getItem(seenClaimsKey(merchantId)) ?? "", () => "").split(",");
+  const unseenClaims = claims.filter((c) => !seenClaims.includes(newsKey(c)));
+  const unseenClaimsKey = unseenClaims.map(newsKey).join(",");
+  const claimsKey = claims.map(newsKey).join(",");
+  const seeClaims = useCallback(() => setPref(seenClaimsKey(merchantId), claimsKey), [merchantId, claimsKey]);
 
   // Pulso.
   useEffect(() => {
@@ -302,7 +354,8 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (!unseenKey) {
-      document.title = pulse && pulse.activeCount > 0 ? `(${pulse.activeCount}) ${BASE_TITLE}` : BASE_TITLE;
+      if (unseenClaimsKey) document.title = `⚠ Reclamo · ${BASE_TITLE}`;
+      else document.title = pulse && pulse.activeCount > 0 ? `(${pulse.activeCount}) ${BASE_TITLE}` : BASE_TITLE;
       return;
     }
     const count = unseenKey.split(",").length;
@@ -327,7 +380,28 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
       window.clearInterval(beepTimer);
       document.title = BASE_TITLE;
     };
-  }, [unseenKey, alertsOn, pulse, connection]);
+  }, [unseenKey, unseenClaimsKey, alertsOn, pulse, connection]);
+
+  // Reclamos: un aviso por novedad, distinto del de los pedidos y sin repetirse.
+  useEffect(() => {
+    if (!alertsOn) return;
+    const fresh = unseenClaims.filter((c) => !rung.current.has(newsKey(c)));
+    if (fresh.length === 0) return;
+    for (const c of fresh) rung.current.add(newsKey(c));
+    if (localStorage.getItem(MUTED_KEY)?.includes("CLAIMS")) return;
+    if (audio.current?.state === "running") chime(audio.current);
+    if (notifications !== "granted") return;
+    for (const c of fresh) {
+      // Mismo `tag` que el push: si llegan los dos, queda uno.
+      const n = new Notification(`${CLAIM_TODO_LABELS[c.todo]} · ${c.code}`, { body: CLAIM_REASON_LABELS[c.reason], tag: `claim-${c.id}` });
+      n.onclick = () => {
+        window.focus();
+        router.push(`/m/${merchantId}/claims`);
+        n.close();
+      };
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- se dispara por la lista de novedades, no por cada pulso
+  }, [unseenClaimsKey, notifications, alertsOn]);
 
   // Una notificación del sistema por pedido nuevo, con los avisos prendidos.
   useEffect(() => {
@@ -382,6 +456,9 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
         merchantId,
         unseen,
         activeCount: pulse?.activeCount ?? 0,
+        claims,
+        unseenClaims,
+        seeClaims,
         alertsOn,
         audioBlocked,
         acking,
@@ -396,6 +473,7 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
     >
       <Suspense fallback={null}>
         <MerchantIdReader onChange={setMerchantId} />
+        <ClaimsSeen pending={unseenClaimsKey !== ""} onSee={seeClaims} />
       </Suspense>
       {children}
     </AlertsContext.Provider>
@@ -410,32 +488,60 @@ export function useBoardAction(action: (prev: FormState, formData: FormData) => 
 
 export const useRunAction = () => useAlerts().runAction;
 
-/** Arriba de todo y fijo: el panel no está recibiendo pedidos, por la conexión o por la sesión. */
-export function ConnectionNotice() {
+/**
+ * En el navbar, solo sin conexión: un ícono rojo que, al tocarlo, explica qué pasa. El título de
+ * la pestaña también lo dice. La región viva queda siempre montada para que el lector lo anuncie.
+ */
+export function ConnectionIndicator() {
   const { connection } = useAlerts();
-  if (connection === "ok") return null;
+  const lost = connection === "lost";
+  return (
+    <>
+      <span role="alert" className="sr-only">
+        {lost ? "Sin conexión: no están entrando pedidos a esta pantalla." : ""}
+      </span>
+      {lost && (
+        <Popover.Root>
+          <Popover.Trigger
+            aria-label="Sin conexión"
+            title="Sin conexión"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-destructive text-white pointer-coarse:size-11 transition-[scale,opacity] duration-150 ease-out starting:scale-95 starting:opacity-0 active:scale-[0.97] motion-reduce:starting:scale-100 motion-reduce:active:scale-100 focus-visible:ring-3 focus-visible:ring-destructive/40 focus-visible:outline-none"
+          >
+            <CloudOff className="size-5" aria-hidden />
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner side="bottom" align="end" sideOffset={8} className="z-50">
+              <Popover.Popup className="w-72 origin-(--transform-origin) rounded-xl border bg-background p-3 text-sm shadow-lg outline-none transition-[scale,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-ending-style:duration-100 data-starting-style:scale-[0.97] data-starting-style:opacity-0 motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100">
+                <Popover.Title className="font-semibold">Sin conexión</Popover.Title>
+                <Popover.Description className="text-muted-foreground">
+                  No están entrando pedidos a esta pantalla. Cuando vuelva internet, se actualiza sola.
+                </Popover.Description>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      )}
+    </>
+  );
+}
+
+/** Arriba de todo y fijo: venció la sesión y hay que volver a ingresar. */
+export function SessionNotice() {
+  const { connection } = useAlerts();
+  if (connection !== "expired") return null;
   return (
     <div
       role="alert"
       className="sticky top-16 z-40 flex flex-wrap items-center gap-3 rounded-lg bg-destructive px-4 py-3 text-white"
     >
       <CloudOff className="size-5 shrink-0" aria-hidden />
-      {connection === "lost" ? (
-        <div className="min-w-0 flex-1 basis-56">
-          <p className="font-semibold">Sin conexión</p>
-          <p className="text-sm">No están entrando pedidos a esta pantalla. Cuando vuelva internet, se actualiza sola.</p>
-        </div>
-      ) : (
-        <>
-          <div className="min-w-0 flex-1 basis-56">
-            <p className="font-semibold">Se venció tu sesión</p>
-            <p className="text-sm">No te estamos avisando de los pedidos nuevos.</p>
-          </div>
-          <Link href="/login?reason=expired" className="rounded-md bg-white px-3 py-2 text-sm font-semibold text-destructive">
-            Volver a ingresar
-          </Link>
-        </>
-      )}
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="font-semibold">Se venció tu sesión</p>
+        <p className="text-sm">No te estamos avisando de los pedidos nuevos.</p>
+      </div>
+      <Link href="/login?reason=expired" className="rounded-md bg-white px-3 py-2 text-sm font-semibold text-destructive">
+        Volver a ingresar
+      </Link>
     </div>
   );
 }
@@ -515,10 +621,71 @@ export function AlertsToggle() {
   );
 }
 
-/** Aviso arriba del contenido mientras haya pedidos sin ver. */
+/** Aviso arriba del contenido mientras haya pedidos o reclamos sin ver. */
 export function AlertBanner() {
-  const { unseen } = useAlerts();
-  return unseen.length > 0 ? <NewOrdersBanner /> : null;
+  const { unseen, unseenClaims } = useAlerts();
+  return (
+    <>
+      {unseen.length > 0 && <NewOrdersBanner />}
+      {unseenClaims.length > 0 && <ClaimsBanner />}
+    </>
+  );
+}
+
+function ClaimsBanner() {
+  const { merchantId, unseenClaims, seeClaims } = useAlerts();
+  const onClaims = usePathname().startsWith(`/m/${merchantId}/claims`);
+  if (onClaims) return null;
+  const [first] = unseenClaims;
+  const several = unseenClaims.length > 1;
+  return (
+    <div role="alert" className="flex items-center gap-3 rounded-lg border border-red-300 bg-red-50 py-2 pr-2 pl-4 text-red-950">
+      <MessageSquareWarning className="size-5 shrink-0 text-red-700 max-sm:hidden" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="leading-snug font-semibold">{several ? `${unseenClaims.length} reclamos te esperan` : CLAIM_TODO_LABELS[first!.todo]}</p>
+        <p className="truncate text-sm">
+          <span className="font-mono">{first!.code}</span> · {CLAIM_REASON_LABELS[first!.reason]}
+          {first!.dueAt && (
+            <>
+              {" · "}
+              <ClaimDeadline dueAt={first!.dueAt} />
+            </>
+          )}
+        </p>
+      </div>
+      <Button type="button" variant="ghost" className="hover:bg-red-100 hover:text-red-950" onClick={seeClaims}>
+        Visto
+      </Button>
+      <Link href={`/m/${merchantId}/claims`} className="inline-flex h-9 shrink-0 items-center rounded-lg bg-red-700 px-3 text-sm font-semibold text-white pointer-coarse:h-11">
+        Resolver
+      </Link>
+    </div>
+  );
+}
+
+/** «Quedan 22 h»: ámbar con menos de 12 h y rojo con menos de 3. */
+export function ClaimDeadline({ dueAt }: { dueAt: string }) {
+  const minutes = useMinutesLeft(dueAt);
+  if (minutes === null) return null;
+  const hours = Math.floor(minutes / 60);
+  const text = minutes === 0 ? "Venció el plazo" : hours > 0 ? (hours === 1 ? "Queda 1 h" : `Quedan ${hours} h`) : minutes === 1 ? "Queda 1 min" : `Quedan ${minutes} min`;
+  return (
+    <span className={cn("tabular-nums", minutes < 180 ? "font-semibold text-red-700" : minutes < 720 ? "font-medium text-amber-800" : undefined)}>{text}</span>
+  );
+}
+
+/** En el menú, al lado de «Reclamos»: cuántos esperan al comercio, vistos o no. */
+export function ClaimsNavCount() {
+  const { claims } = useAlerts();
+  if (claims.length === 0) return null;
+  return (
+    <span
+      className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-700 px-1.5 text-xs font-semibold text-white tabular-nums md:group-data-[collapsed=true]/sidebar:absolute md:group-data-[collapsed=true]/sidebar:top-0.5 md:group-data-[collapsed=true]/sidebar:right-0.5 md:group-data-[collapsed=true]/sidebar:size-2 md:group-data-[collapsed=true]/sidebar:min-w-0 md:group-data-[collapsed=true]/sidebar:p-0 md:group-data-[collapsed=true]/sidebar:text-[0px]"
+      aria-label={`${claims.length} para resolver`}
+    >
+      {claims.length}
+    </span>
+  );
 }
 
 /** Con más de estos, los códigos no se leen: alcanza con el número. */
@@ -571,11 +738,11 @@ function NewOrdersBanner() {
   );
 }
 
-/** Campana del navbar: solo los avisos. Contador de pedidos sin ver y, al abrirla, la lista con «Visto». */
+/** Campana del navbar: solo los avisos. Contador de lo que no se vio y, al abrirla, los pedidos nuevos y los reclamos por resolver. */
 export function NotificationBell() {
-  const { merchantId, unseen, activeCount, acking, acknowledge } = useAlerts();
-  const count = unseen.length;
-  const label = count === 0 ? "Avisos" : count === 1 ? "Avisos: 1 pedido nuevo" : `Avisos: ${count} pedidos nuevos`;
+  const { merchantId, unseen, activeCount, claims, unseenClaims, acking, acknowledge } = useAlerts();
+  const count = unseen.length + unseenClaims.length;
+  const label = count === 0 ? "Avisos" : `Avisos: ${count} sin ver`;
 
   return (
     <Popover.Root>
@@ -594,7 +761,7 @@ export function NotificationBell() {
         <Popover.Positioner side="bottom" align="end" sideOffset={8} className="z-50">
           <Popover.Popup className="max-h-[min(36rem,var(--available-height))] w-80 origin-(--transform-origin) overflow-y-auto rounded-xl border bg-background p-1 text-sm shadow-lg outline-none transition-[scale,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-ending-style:duration-100 data-starting-style:scale-[0.97] data-starting-style:opacity-0 motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100">
             <Popover.Title className="px-3 pt-2 pb-1 font-semibold">Avisos</Popover.Title>
-            {count === 0 ? (
+            {unseen.length === 0 ? (
               <p className="px-3 pb-3 text-muted-foreground">
                 No hay pedidos nuevos.
                 {activeCount > 0 && ` Tenés ${activeCount === 1 ? "1 pedido" : `${activeCount} pedidos`} en curso.`}
@@ -628,6 +795,34 @@ export function NotificationBell() {
                   </Button>
                 </div>
               </>
+            )}
+            {claims.length > 0 && (
+              <div className="border-t pt-1">
+                <p className="px-3 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">Reclamos para resolver</p>
+                <ul className="grid">
+                  {claims.map((c) => (
+                    <li key={c.id}>
+                      <Popover.Close
+                        nativeButton={false}
+                        render={<Link href={`/m/${merchantId}/claims/${c.id}`} />}
+                        className="flex items-baseline justify-between gap-3 rounded-lg px-3 py-2 hover:bg-muted"
+                      >
+                        <span className="grid min-w-0">
+                          <span className="truncate">
+                            <span className="font-mono font-medium">{c.code}</span> · {CLAIM_REASON_LABELS[c.reason]}
+                          </span>
+                          <span className="text-xs text-muted-foreground">{CLAIM_TODO_LABELS[c.todo]}</span>
+                        </span>
+                        {c.dueAt && (
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            <ClaimDeadline dueAt={c.dueAt} />
+                          </span>
+                        )}
+                      </Popover.Close>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </Popover.Popup>
         </Popover.Positioner>
@@ -823,5 +1018,22 @@ function beep(ctx: AudioContext) {
     osc.connect(gain).connect(ctx.destination);
     osc.start(t);
     osc.stop(t + 0.17);
+  }
+}
+
+/** Reclamo: dos notas que bajan, suaves, para no confundirlo con un pedido. */
+function chime(ctx: AudioContext) {
+  for (const [i, freq] of [660, 440].entries()) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    const t = ctx.currentTime + i * 0.28;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.35, t + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.47);
   }
 }

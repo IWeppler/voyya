@@ -1,6 +1,6 @@
 "use client";
 
-import { Share2 } from "lucide-react";
+import { Share as Share2 } from "reicon-react";
 import { type ReactNode, useState } from "react";
 
 import { SidePanel } from "@/components/side-panel";

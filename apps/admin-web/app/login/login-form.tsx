@@ -1,7 +1,7 @@
 "use client";
 
 import { initialFormState } from "@pedilo/web-utils";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "reicon-react";
 import { useActionState, useState } from "react";
 
 import { FormField, fieldA11y } from "@/components/form-field";

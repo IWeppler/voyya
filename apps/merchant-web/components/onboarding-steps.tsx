@@ -1,5 +1,5 @@
 import type { MerchantDetail } from "@pedilo/api-client";
-import { CheckCircle2, ChevronRight, Circle } from "lucide-react";
+import { CheckCircle as CheckCircle2, ChevronRight, Record as Circle } from "reicon-react";
 import Link from "next/link";
 
 /**
