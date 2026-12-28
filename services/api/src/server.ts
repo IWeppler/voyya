@@ -4,6 +4,7 @@ import { createTokenVerifier } from "./auth";
 import { loadConfig } from "./config";
 import { createDb } from "./db/client";
 import { initAnalytics, shutdownAnalytics } from "./lib/analytics";
+import { initWeather } from "./lib/weather";
 import { startIntervalWorker } from "./lib/interval-worker";
 import { processEmailOutbox } from "./modules/notifications/email";
 import { processOutbox, processPushReceipts } from "./modules/notifications/service";
@@ -37,6 +38,7 @@ const live = await createLiveHub(listen).catch((err: unknown) => {
 });
 const tokenVerifier = await createTokenVerifier(config);
 initAnalytics(config.analytics);
+initWeather(config.weatherUserAgent);
 const mp = config.mercadoPago;
 const paymentsCtx: PaymentsContext | null = mp
   ? {

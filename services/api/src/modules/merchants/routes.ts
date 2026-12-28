@@ -736,7 +736,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         tags: ["merchants"],
         summary: "Platos para probar: productos con foto de los comercios de la ciudad",
         description:
-          "Activos y no pausados, de comercios de comida (rubro gastronomía) abiertos ahora, con sucursal en la ciudad. Repartidos entre comercios (ADR 0028, ADR 0073). 404 si la ciudad no existe.",
+          "Activos y no pausados, de comercios de comida (rubro gastronomía) abiertos ahora, con sucursal en la ciudad. Repartidos entre comercios, los mejor calificados primero (ADR 0028, ADR 0073, ADR 0120). 404 si la ciudad no existe.",
         params: z.object({ citySlug: z.string().min(1).max(100) }),
         querystring: z.object({ limit: z.coerce.number().int().min(1).max(30).default(12) }),
         response: {
@@ -757,7 +757,8 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       const merchants = await listApprovedMerchantsInCity(db, request.params.citySlug);
       if (!merchants) throw notFound("Ciudad");
       // Solo comida, y de comercios abiertos: un producto del súper o un local cerrado no van acá (ADR 0073).
-      return listCityDishes(db, merchants.filter((m) => m.food && m.openNow), request.query.limit);
+      const pool = merchants.filter((m) => m.food && m.openNow);
+      return listCityDishes(db, pool, request.query.limit, await publicRatings(db, pool.map((m) => m.id)));
     },
   );
 

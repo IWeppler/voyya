@@ -73,7 +73,7 @@ export const DAYPARTS: readonly Daypart[] = [
     toMinute: 15 * 60 + 30,
     defaultFoodTypes: ["milanesas", "pastas", "parrilla", "empanadas", "lomitos-y-sandwiches", "saludable", "pizzas", "hamburguesas"],
   },
-  { key: "SNACK", name: "Merienda", title: "Algo rico para la merienda", fromMinute: 15 * 60 + 30, toMinute: 19 * 60, defaultFoodTypes: ["cafeteria", "panaderia", "postres", "helados", "snacks"] },
+  { key: "SNACK", name: "Merienda", title: "Algo rico para la merienda", fromMinute: 15 * 60 + 30, toMinute: 19 * 60, defaultFoodTypes: ["cafeteria", "panaderia", "pasteleria", "alfajores-y-budines", "helados", "snacks"] },
   {
     key: "DINNER",
     name: "Cena",
@@ -96,6 +96,66 @@ export function currentDaypart(local: { weekday: number; minute: number }): { ke
   if (part.key === "LUNCH" && weekday === 0) return { key: part.key, title: "Domingo sin cocinar" };
   return { key: part.key, title: part.title };
 }
+
+/** El clima de ahora en la ciudad. */
+export interface Weather {
+  temperatureC: number;
+  raining: boolean;
+}
+
+export interface Occasion {
+  key: string;
+  title: string;
+  dayparts: readonly DaypartKey[];
+  foodTypes: readonly string[];
+  /** Platos que van primero por su nombre (expresión regular, sin distinguir mayúsculas). */
+  dishes?: string;
+  /** El título nombra ese plato: sin ninguno a la venta, no se muestra. */
+  needsDish?: boolean;
+  when: (day: { month: number; day: number }, weather: Weather | null) => boolean;
+}
+
+const MEALS = ["LUNCH", "DINNER"] as const;
+export const HOT_C = 34;
+export const COLD_C = 12;
+
+/**
+ * Títulos con motivo (ADR 0120): una fecha o un clima que cambia lo que se come. Los días comunes
+ * queda el del momento. En orden: gana la primera que corresponda y tenga platos.
+ */
+export const OCCASIONS: readonly Occasion[] = [
+  {
+    key: "patria",
+    title: "Hoy comemos bien argentino",
+    dayparts: MEALS,
+    foodTypes: ["empanadas", "parrilla"],
+    dishes: "locro|mondongo|guiso|pastelito|empanada|humita|tamal|asado",
+    when: ({ month, day }) => (month === 5 && day === 25) || (month === 7 && day === 9),
+  },
+  { key: "san-valentin", title: "Hoy invitás vos", dayparts: ["DINNER"], foodTypes: ["sushi", "pastas", "pasteleria"], when: ({ month, day }) => month === 2 && day === 14 },
+  { key: "noquis", title: "Es 29, hay ñoquis", dayparts: MEALS, foodTypes: ["pastas"], dishes: "[ñn]oqui", needsDish: true, when: ({ day }) => day === 29 },
+  {
+    key: "lluvia",
+    title: "Hoy es un gran día para tortas fritas",
+    dayparts: ["SNACK"],
+    foodTypes: ["panaderia", "cafeteria", "pasteleria"],
+    dishes: "tortas? fritas?",
+    needsDish: true,
+    when: (_, weather) => weather?.raining === true,
+  },
+  { key: "calor", title: "Hace un calor bárbaro. ¿Un helado?", dayparts: ["SNACK"], foodTypes: ["helados", "jugos"], dishes: "helad[oa]|cucurucho", needsDish: true, when: (_, weather) => weather !== null && weather.temperatureC >= HOT_C },
+  {
+    key: "frio",
+    title: "Con este frío, ni salgas",
+    dayparts: MEALS,
+    foodTypes: ["pastas", "minutas", "milanesas", "empanadas", "pizzas"],
+    dishes: "guiso|locro|mondongo|sopa|lenteja|cazuela|puchero|polenta",
+    when: (_, weather) => weather !== null && weather.temperatureC <= COLD_C,
+  },
+];
+
+export const occasionsFor = (daypart: DaypartKey, day: { month: number; day: number }, weather: Weather | null): Occasion[] =>
+  OCCASIONS.filter((o) => o.dayparts.includes(daypart) && o.when(day, weather));
 
 /** Domingo de Pascua (algoritmo de Meeus/Butcher, calendario gregoriano). */
 export function easterSunday(year: number): { month: number; day: number } {
@@ -143,14 +203,15 @@ function holyWeek(year: number) {
 
 /** Plantillas para armar una campaña en dos clics. Las de fecha fija se cargan solas. */
 export const CAMPAIGN_TEMPLATES: readonly CampaignTemplate[] = [
-  { key: "clasico", name: "Superclásico", title: "El clásico se vive en casa", subtitle: "Pizzas, empanadas y bebidas para ver el partido", foodTypes: ["pizzas", "empanadas", "bebidas", "cervezas"], dates: null },
+  { key: "clasico", name: "Superclásico", title: "", subtitle: "", foodTypes: ["pizzas", "empanadas", "gaseosas-y-aguas", "cervezas"], dates: null },
   { key: "partido-local", name: "Partido del pueblo", title: "Hoy juega el pueblo", subtitle: "Combos para compartir con la hinchada", foodTypes: ["pizzas", "empanadas", "hamburguesas", "cervezas"], dates: null },
-  { key: "san-valentin", name: "San Valentín", title: "Una noche para dos", subtitle: "Cenas, chocolates y postres", foodTypes: ["sushi", "pastas", "postres"], dates: fixed(2, 12, 2, 14), dailyFrom: "17:00", dailyTo: "23:59" },
-  { key: "semana-santa", name: "Semana Santa", title: "Sabores de Semana Santa", subtitle: "Pescado, opciones sin carne y huevos de Pascua", foodTypes: ["saludable", "empanadas", "postres", "panaderia"], dates: holyWeek },
-  { key: "9-de-julio", name: "9 de Julio", title: "Sabores de nuestra tierra", subtitle: "Locro, pastelitos y empanadas", foodTypes: ["empanadas", "panaderia"], dates: fixed(7, 9) },
+  { key: "san-valentin", name: "San Valentín", title: "Hoy invitás vos", subtitle: "Cenas, chocolates y postres", foodTypes: ["sushi", "pastas", "pasteleria"], dates: fixed(2, 12, 2, 14), dailyFrom: "17:00", dailyTo: "23:59" },
+  { key: "semana-santa", name: "Semana Santa", title: "Sabores de Semana Santa", subtitle: "Pescado, opciones sin carne y huevos de Pascua", foodTypes: ["saludable", "empanadas", "pasteleria", "panaderia"], dates: holyWeek },
+  { key: "25-de-mayo", name: "25 de Mayo", title: "Hoy comemos bien argentino", subtitle: "Empanadas, asado, guisos y pastelitos", foodTypes: ["empanadas", "parrilla", "panaderia"], dates: fixed(5, 25) },
+  { key: "9-de-julio", name: "9 de Julio", title: "Hoy comemos bien argentino", subtitle: "Empanadas, asado, guisos y pastelitos", foodTypes: ["empanadas", "parrilla", "panaderia"], dates: fixed(7, 9) },
   { key: "dia-del-amigo", name: "Día del Amigo", title: "Juntada con amigos", subtitle: "Pizzas, hamburguesas y helados", foodTypes: ["pizzas", "hamburguesas", "helados", "cervezas"], dates: fixed(7, 20) },
-  { key: "navidad", name: "Navidad", title: "Compartí algo rico", subtitle: "Pan dulce, tortas y picadas", foodTypes: ["panaderia", "postres", "snacks"], dates: fixed(12, 20, 12, 25) },
+  { key: "navidad", name: "Navidad", title: "Compartí algo rico", subtitle: "Pan dulce, tortas y picadas", foodTypes: ["panaderia", "pasteleria", "snacks"], dates: fixed(12, 20, 12, 25) },
   { key: "lluvia", name: "Día de lluvia", title: "Hoy no salgas de casa", subtitle: "Comidas calientes hasta tu puerta", foodTypes: ["pastas", "milanesas", "empanadas", "pizzas"], dates: null },
-  { key: "calor", name: "Día de calor", title: "Refrescá tu día", subtitle: "Helados y bebidas frías", foodTypes: ["helados", "bebidas", "saludable"], dates: null },
+  { key: "calor", name: "Día de calor", title: "Hace un calor bárbaro", subtitle: "Helados y bebidas frías", foodTypes: ["helados", "gaseosas-y-aguas", "saludable"], dates: null },
   { key: "fiesta-local", name: "Fiesta del pueblo", title: "El pueblo está de fiesta", subtitle: "Comercios y productos que participan", foodTypes: [], dates: null },
 ];

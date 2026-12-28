@@ -6,8 +6,9 @@
  * a ponderar con el historial por rubro o local y por día y hora.
  */
 
-/** Si el comercio no cargó su tiempo de preparación. */
-export const DEFAULT_PREP_MINUTES = 25;
+/** Si el comercio no cargó su tiempo de preparación (ADR 0120): para retirar y, con envío, de punta a punta. */
+export const DEFAULT_PREP_MINUTES = 30;
+export const DEFAULT_DELIVERY_MINUTES = { min: 30, max: 45 } as const;
 /** Viaje del local a la casa, con el repartidor esperando la comida o yendo a buscarla. */
 export const TRAVEL_MINUTES = { min: 10, max: 20 } as const;
 /** Ya retirado: solo falta el viaje. */
@@ -39,6 +40,16 @@ export interface EtaWindow {
   to: Date;
 }
 
+/** Minutos hasta la puerta de un pedido recién hecho. */
+const deliveryMinutes = (prep: number | null) => (prep === null ? DEFAULT_DELIVERY_MINUTES : { min: prep + TRAVEL_MINUTES.min, max: prep + TRAVEL_MINUTES.max });
+
+/** El tiempo en la app y la web: «25–35 min» con envío, «Listo en 15 min» para retirar. */
+export function etaLabel(m: { prepMinutes: number | null; acceptsDelivery: boolean }): string {
+  if (!m.acceptsDelivery) return `Listo en ${m.prepMinutes ?? DEFAULT_PREP_MINUTES} min`;
+  const { min, max } = deliveryMinutes(m.prepMinutes);
+  return `${min}–${max} min`;
+}
+
 const MINUTE = 60_000;
 const at = (base: Date, minutes: number) => new Date(Math.ceil((base.getTime() + minutes * MINUTE) / MINUTE) * MINUTE);
 
@@ -51,8 +62,9 @@ export function estimateArrival({ now, stage, fulfillment, prepMinutes, schedule
   switch (stage) {
     case "KITCHEN": {
       const prep = prepMinutes ?? DEFAULT_PREP_MINUTES;
+      const door = deliveryMinutes(prepMinutes);
       return delivery
-        ? { from: at(now, prep + TRAVEL_MINUTES.min), to: at(now, prep + TRAVEL_MINUTES.max) }
+        ? { from: at(now, door.min), to: at(now, door.max) }
         : { from: at(now, prep), to: at(now, prep + PICKUP_WINDOW_MINUTES) };
     }
     case "READY":

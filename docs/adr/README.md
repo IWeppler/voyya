@@ -105,6 +105,8 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0116](0116-repartidores-para-el-dia-a-dia.md) | Repartidores: una pantalla para el día a día | Aceptada |
 | [0117](0117-reclamos-que-se-resuelven-en-el-momento.md) | Reclamos: resolverlos en el momento, con avisos | Aceptada |
 | [0118](0118-entregado-no-es-cobrado.md) | Entregado no es cobrado: el efectivo se recibe antes de finalizar | Aceptada |
+| [0119](0119-encuestas-sin-terminar.md) | Las encuestas se guardan a medida que se contestan | Aceptada |
+| [0120](0120-titulos-con-motivo-tiempo-y-recomendados.md) | Títulos con motivo, tiempo por defecto y recomendados por calificación | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 
