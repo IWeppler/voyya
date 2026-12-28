@@ -59,7 +59,7 @@ export default function PrivacyPage() {
         </List>
         <h3 className="font-semibold">Si tenés un comercio</h3>
         <List>
-          <li>Datos del comercio y de contacto, CUIT, dirección, menú, ventas y datos de cobro.</li>
+          <li>Datos del comercio y de contacto, CUIT o DNI, dirección, menú, ventas y datos de cobro.</li>
           <li>Si cargás el menú con una foto de tu carta, la imagen la lee un servicio de inteligencia artificial (OpenAI).</li>
         </List>
         <h3 className="font-semibold">Si completás un formulario en nuestra web</h3>

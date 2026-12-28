@@ -8,21 +8,25 @@ export function ContactButton({
   name,
   phone,
   email,
+  message,
   compact,
   className,
 }: {
   name: string;
   phone: string | null;
   email: string | null;
+  /** Texto ya escrito; se revisa antes de mandarlo. */
+  message?: string;
   /** En el celular, solo el ícono. */
   compact?: boolean;
   className?: string;
 }) {
   if (!phone && !email) return null;
   const label = phone ? "WhatsApp" : "Email";
+  const href = phone ? `https://wa.me/${phone.slice(1)}` : `mailto:${email}`;
   return (
     <a
-      href={phone ? `https://wa.me/${phone.slice(1)}` : `mailto:${email}`}
+      href={message ? `${href}?${phone ? "text" : "body"}=${encodeURIComponent(message)}` : href}
       {...(phone && { target: "_blank", rel: "noreferrer" })}
       aria-label={`${label}: escribirle a ${name}`}
       className={cn(buttonVariants({ variant: "outline" }), compact ? "max-sm:size-11" : "max-sm:h-11 max-sm:px-4", className)}

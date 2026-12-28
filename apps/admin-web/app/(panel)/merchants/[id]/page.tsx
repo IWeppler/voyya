@@ -1,5 +1,5 @@
 import { ApiError } from "@pedilo/api-client";
-import { formatARS, formatCuit, toArgentineMobile } from "@pedilo/domain";
+import { formatARS, formatTaxId, taxIdLabel, toArgentineMobile } from "@pedilo/domain";
 import { formatDateTime, ONBOARDING_ISSUE_LABELS, scheduleByDay } from "@pedilo/web-utils";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,6 +16,7 @@ import { adminCall } from "@/lib/api";
 import { commissionLabel } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 
+import { DecisionNotice } from "../decision-notice";
 import { AccountTab } from "./account-tab";
 import { CardPaymentCard } from "./card-payment-card";
 import { HomemadeCard } from "./homemade-card";
@@ -77,6 +78,8 @@ async function MerchantDetail({ params, searchParams }: PageProps<"/merchants/[i
         }
       />
 
+      <DecisionNotice merchant={merchant} requireCardPayment={listing.requireCardPayment} />
+
       <nav className="flex w-fit gap-1 rounded-lg bg-muted p-1" aria-label="Ficha del comercio">
         {(Object.keys(TABS) as Tab[]).map((t) => (
           <Link
@@ -128,8 +131,8 @@ async function MerchantDetail({ params, searchParams }: PageProps<"/merchants/[i
             <CardContent>
               <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                 <Item label="Razón social">{merchant.legalName}</Item>
-                <Item label="CUIT">
-                  <span className="font-mono">{formatCuit(merchant.taxId)}</span>
+                <Item label={taxIdLabel(merchant.taxId)}>
+                  <span className="font-mono">{formatTaxId(merchant.taxId)}</span>
                 </Item>
                 <Item label="Rubro">
                   {rubro ? rubro.name : "—"}

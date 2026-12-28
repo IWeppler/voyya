@@ -1,13 +1,12 @@
 import type { MerchantDetail } from "@pedilo/api-client";
-import { formatCuit } from "@pedilo/domain";
-import { formatDateTime } from "@pedilo/web-utils";
+import { formatTaxId, taxIdLabel } from "@pedilo/domain";
 import { ArrowUpRightSquare as ExternalLink } from "reicon-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { MerchantStatusBadge } from "@/components/merchant-status-badge";
-import { OnboardingSteps } from "@/components/onboarding-steps";
 import { PageHeader } from "@/components/page-header";
+import { SetupCard } from "@/components/setup/setup-card";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
@@ -15,12 +14,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getMyMerchant, getReferenceData } from "@/lib/api";
 import { getLaunchSteps, type LaunchSteps, serverPending } from "@/lib/launch";
 import { mainLocation } from "@/lib/location";
+import { inSetup } from "@/lib/setup";
 
 import { connectMercadoPago, setDeliveryCouriers } from "./actions";
 import { LaunchGuide } from "./launch";
 import { AlertPreferences } from "./order-alerts";
 import { PrintSettingsForm } from "./orders/print";
-import { SubmitForReview } from "./submit-button";
 
 type Params = PageProps<"/m/[merchantId]">["params"];
 
@@ -40,7 +39,6 @@ async function MerchantHome({ params }: { params: Params }) {
   const rubro = rubros.find((r) => r.id === merchant.categoryId);
   const cityName = new Map(cities.map((c) => [c.id, c.name]));
   const editable = merchant.status !== "PENDING_REVIEW" && merchant.status !== "SUSPENDED";
-  const canSubmit = merchant.status === "DRAFT" || merchant.status === "REJECTED";
   const base = `/m/${merchant.id}`;
 
   return (
@@ -70,21 +68,7 @@ async function MerchantHome({ params }: { params: Params }) {
         />
       )}
 
-      {canSubmit && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Para enviar a revisión</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4">
-            <OnboardingSteps merchant={merchant} />
-            {merchant.onboarding.ready ? (
-              <SubmitForReview merchantId={merchant.id} resubmit={merchant.status === "REJECTED"} />
-            ) : (
-              <p className="text-sm text-muted-foreground">Completá lo que falta y vas a poder enviarlo.</p>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      {inSetup(merchant.status) && <SetupCard merchant={merchant} />}
 
       {merchant.status === "APPROVED" && (
         <Card id="avisos" className="scroll-mt-20">
@@ -139,8 +123,8 @@ async function MerchantHome({ params }: { params: Params }) {
           <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
             <Item label="Rubro">{rubro?.name ?? "—"}</Item>
             <Item label="Razón social">{merchant.legalName}</Item>
-            <Item label="CUIT">
-              <span className="font-mono">{formatCuit(merchant.taxId)}</span>
+            <Item label={taxIdLabel(merchant.taxId)}>
+              <span className="font-mono">{formatTaxId(merchant.taxId)}</span>
             </Item>
             <Item label="Contacto">
               {merchant.contactPhone}
@@ -158,16 +142,9 @@ async function MerchantHome({ params }: { params: Params }) {
 function StatusMessage({ merchant, launch }: { merchant: MerchantDetail; launch: LaunchSteps | null }) {
   switch (merchant.status) {
     case "DRAFT":
-      return null;
+    // En revisión alcanza con el estado que está bajo el título.
     case "PENDING_REVIEW":
-      return (
-        <Alert>
-          <AlertTitle>Estamos revisando tu comercio</AlertTitle>
-          <AlertDescription>
-            Lo enviaste el {formatDateTime(merchant.submittedAt)}; mientras dure la revisión no se pueden hacer cambios.
-          </AlertDescription>
-        </Alert>
-      );
+      return null;
     case "REJECTED":
       return (
         <Alert variant="destructive">

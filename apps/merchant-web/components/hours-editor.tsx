@@ -2,8 +2,9 @@
 
 import type { OpeningRange } from "@pedilo/api-client";
 import { type FormState, initialFormState, WEEKDAYS_MONDAY_FIRST, weekdayLabel } from "@pedilo/web-utils";
-import { startTransition, useActionState, useState } from "react";
+import { Fragment, startTransition, useActionState, useState } from "react";
 
+import { SetupSubmit } from "@/components/setup/footer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,10 +55,13 @@ export function HoursEditor({
   action,
   hours,
   disabled,
+  setupBackHref,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   hours: OpeningRange[];
   disabled?: boolean;
+  /** En el alta guiada: a dónde vuelve. Cambia los botones y propone copiar el lunes apenas se carga. */
+  setupBackHref?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, initialFormState);
   const [week, setWeek] = useState<Week>(() => toWeek(hours));
@@ -76,6 +80,17 @@ export function HoursEditor({
     setDirty(true);
   };
 
+  const copyButtons = (
+    <>
+      <Button type="button" variant="outline" size="sm" onClick={() => copyMondayTo([2, 3, 4, 5])}>
+        Copiar lunes a martes–viernes
+      </Button>
+      <Button type="button" variant="outline" size="sm" onClick={() => copyMondayTo([2, 3, 4, 5, 6, 0])}>
+        Copiar lunes a todos los días
+      </Button>
+    </>
+  );
+
   return (
     // Se envía desde onSubmit (no con `action`) para evitar el reseteo automático del form de React 19,
     // que desmarca los checkboxes controlados aunque el estado diga lo contrario.
@@ -89,7 +104,7 @@ export function HoursEditor({
       className="grid gap-4"
     >
       <input type="hidden" name="ranges" value={JSON.stringify(toRanges(week))} />
-      {state.message && (
+      {state.message && !(setupBackHref && dirty) && (
         <Alert variant="destructive">
           <AlertDescription>{state.message}</AlertDescription>
         </Alert>
@@ -106,50 +121,48 @@ export function HoursEditor({
           const d = week[wd]!;
           const label = weekdayLabel(wd);
           return (
-            <div key={wd} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[8rem_1fr] sm:items-start">
-              <label className="flex items-center gap-2 text-sm font-medium">
-                <input
-                  type="checkbox"
-                  checked={d.open}
-                  onChange={(e) => update(wd, { open: e.target.checked })}
-                  className="size-4 accent-primary"
-                />
-                {label}
-              </label>
-              {d.open ? (
-                <div className="grid gap-2">
-                  <TimeRange
-                    label={label}
-                    value={d.r1}
-                    onChange={(r1) => update(wd, { r1 })}
+            <Fragment key={wd}>
+              <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[8rem_1fr] sm:items-start">
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input
+                    type="checkbox"
+                    checked={d.open}
+                    onChange={(e) => update(wd, { open: e.target.checked })}
+                    className="size-4 accent-primary"
                   />
-                  {d.split && <TimeRange label={`${label}, segundo turno`} value={d.r2} onChange={(r2) => update(wd, { r2 })} />}
-                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <input
-                      type="checkbox"
-                      checked={d.split}
-                      onChange={(e) => update(wd, { split: e.target.checked })}
-                      className="size-3.5 accent-primary"
+                  {label}
+                </label>
+                {d.open ? (
+                  <div className="grid gap-2">
+                    <TimeRange
+                      label={label}
+                      value={d.r1}
+                      onChange={(r1) => update(wd, { r1 })}
                     />
-                    Horario cortado (dos turnos)
-                  </label>
-                </div>
-              ) : (
-                <span className="text-sm text-muted-foreground">Cerrado</span>
-              )}
-            </div>
+                    {d.split && <TimeRange label={`${label}, segundo turno`} value={d.r2} onChange={(r2) => update(wd, { r2 })} />}
+                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        checked={d.split}
+                        onChange={(e) => update(wd, { split: e.target.checked })}
+                        className="size-3.5 accent-primary"
+                      />
+                      Horario cortado (dos turnos)
+                    </label>
+                  </div>
+                ) : (
+                  <span className="text-sm text-muted-foreground">Cerrado</span>
+                )}
+              </div>
+              {setupBackHref && wd === 1 && d.open && <div className="flex flex-wrap gap-2">{copyButtons}</div>}
+            </Fragment>
           );
         })}
       </fieldset>
 
-      {!disabled && (
+      {!disabled && !setupBackHref && (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => copyMondayTo([2, 3, 4, 5])}>
-            Copiar lunes a martes–viernes
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => copyMondayTo([2, 3, 4, 5, 6, 0])}>
-            Copiar lunes a todos los días
-          </Button>
+          {copyButtons}
           <Button type="submit" disabled={pending}>
             {pending ? "Guardando…" : "Guardar horario"}
           </Button>
@@ -158,6 +171,7 @@ export function HoursEditor({
       <p className="text-xs text-muted-foreground">
         Si cerrás después de medianoche, poné la hora de cierre tal cual (por ejemplo 20:00 a 01:00).
       </p>
+      {setupBackHref && <SetupSubmit backHref={setupBackHref} pending={pending} />}
     </form>
   );
 }

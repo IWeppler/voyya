@@ -17,13 +17,16 @@ export default function HomePage() {
   );
 }
 
+const merchantHref = (m: { id: string; status: string }) =>
+  m.status === "APPROVED" ? `/m/${m.id}/orders` : m.status === "DRAFT" ? `/alta/${m.id}` : `/m/${m.id}`;
+
 async function MyMerchants() {
   const merchants = await merchantCall((api) => api.GET("/v1/me/merchants"));
 
-  // Con un solo comercio se va directo a su panel: a Pedidos si ya está aprobado.
+  // Con un solo comercio se va directo: a Pedidos si está aprobado, o a seguir el alta donde la dejó.
   if (merchants.length === 1) {
     const only = merchants[0]!;
-    redirect(only.status === "APPROVED" ? `/m/${only.id}/orders` : `/m/${only.id}`);
+    redirect(merchantHref(only));
   }
 
   if (merchants.length === 0) {
@@ -32,13 +35,21 @@ async function MyMerchants() {
         <CardHeader>
           <CardTitle>Vendé con Voyya</CardTitle>
           <CardDescription>
-            Registrá tu comercio, cargá tu local con horarios y formas de entrega, y lo revisamos para que puedas
-            empezar a recibir pedidos.
+            Te guiamos paso a paso.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="grid justify-items-start gap-5">
+          <div className="grid gap-2">
+            <p className="font-medium">Tené a mano</p>
+            <ul className="grid list-disc gap-1 pl-5 text-muted-foreground">
+              <li>Tu CUIT o DNI</li>
+              <li>Tu logo y una foto para la portada</li>
+              <li>Tus productos con precio y, si tenés, foto</li>
+              <li>Tu cuenta de Mercado Pago, para cobrar con tarjeta</li>
+            </ul>
+          </div>
           <Link href="/onboarding" className={buttonVariants({ size: "lg" })}>
-            Registrar mi comercio
+            Empezar
           </Link>
         </CardContent>
       </Card>
@@ -57,7 +68,7 @@ async function MyMerchants() {
       />
       <div className="grid gap-3">
         {merchants.map((m) => (
-          <Link key={m.id} href={m.status === "APPROVED" ? `/m/${m.id}/orders` : `/m/${m.id}`} className="rounded-xl border p-4 transition-colors hover:bg-muted">
+          <Link key={m.id} href={merchantHref(m)} className="rounded-xl border p-4 transition-colors hover:bg-muted">
             <div className="flex items-center justify-between gap-3">
               <span className="font-medium">{m.displayName}</span>
               <MerchantStatusBadge status={m.status} />

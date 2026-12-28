@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, SidebarLeft2 as PanelLeftClose, SidebarRight2 as PanelLeftOpen } from "reicon-react";
+import { Menu, SidebarLeft2 as PanelLeftClose, SidebarRight2 as PanelLeftOpen, X } from "reicon-react";
 import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, Suspense, useContext, useEffect, useState, useSyncExternalStore } from "react";
 
@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Sidebar del panel. En escritorio se colapsa a solo íconos (la elección queda guardada en el
- * navegador); en celular es un cajón que se abre desde el botón del navbar y se cierra al navegar.
+ * navegador); en celular ocupa toda la pantalla: se abre desde el botón del navbar y se cierra con la X o al
+ * elegir una sección.
  * Los hijos leen el estado con el grupo de Tailwind `group/sidebar` y `data-collapsed`.
  */
 
@@ -51,7 +52,7 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** En celular, el cajón se cierra al ir a otra página. En su propio Suspense por `usePathname`. */
+/** En celular, el menú se cierra al ir a otra página. En su propio Suspense por `usePathname`. */
 function CloseOnNavigate() {
   const { setMobileOpen } = useSidebar();
   const pathname = usePathname();
@@ -67,26 +68,33 @@ export function SidebarFrame({ children }: { children: ReactNode }) {
       <Suspense fallback={null}>
         <CloseOnNavigate />
       </Suspense>
-      {mobileOpen && (
-        <div className="fixed inset-0 z-40 bg-black/40 md:hidden" aria-hidden onClick={() => setMobileOpen(false)} />
-      )}
       <aside
         id="panel-sidebar"
         data-collapsed={collapsed}
+        // También al tocar la sección en la que ya se está, que no cambia la ruta.
+        onClick={(e) => (e.target as Element).closest("a") && setMobileOpen(false)}
         className={cn(
-          "group/sidebar fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r bg-sidebar transition-[transform,width] duration-200",
-          mobileOpen ? "translate-x-0" : "-translate-x-full",
+          "group/sidebar fixed inset-y-0 left-0 z-50 flex w-full flex-col bg-sidebar transition-[transform,width,visibility] duration-200 md:border-r",
+          mobileOpen ? "translate-x-0" : "-translate-x-full max-md:invisible",
           "md:sticky md:top-0 md:z-auto md:h-svh md:translate-x-0",
           collapsed ? "md:w-16" : "md:w-60",
         )}
       >
         {children}
+        <button
+          type="button"
+          aria-label="Cerrar menú"
+          onClick={() => setMobileOpen(false)}
+          className="absolute top-1.5 right-2 inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:hidden"
+        >
+          <X className="size-5" aria-hidden />
+        </button>
       </aside>
     </>
   );
 }
 
-/** Botón del navbar: colapsa el sidebar en escritorio y abre el cajón en celular. */
+/** Botón del navbar: colapsa el sidebar en escritorio y abre el menú en celular. */
 export function SidebarToggle() {
   const { collapsed, toggleCollapsed, mobileOpen, setMobileOpen } = useSidebar();
   const base =

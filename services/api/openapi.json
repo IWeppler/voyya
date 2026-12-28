@@ -8156,7 +8156,7 @@
                   },
                   "taxId": {
                     "type": "string",
-                    "description": "CUIT, con o sin guiones"
+                    "description": "CUIT o DNI, con o sin guiones ni puntos"
                   },
                   "categoryId": {
                     "type": "string",
@@ -10119,7 +10119,7 @@
                   },
                   "taxId": {
                     "type": "string",
-                    "description": "CUIT, con o sin guiones"
+                    "description": "CUIT o DNI, con o sin guiones ni puntos"
                   },
                   "categoryId": {
                     "type": "string",

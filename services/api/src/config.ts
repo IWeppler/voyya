@@ -88,7 +88,7 @@ const envSchema = z
     MP_TEST_MODE: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
     /** URL pública de la API (https) para el webhook. Sin esto, el estado se confirma consultando. */
     API_PUBLIC_URL: z.url().optional(),
-    /** A dónde vuelve el comercio después de conectar Mercado Pago. */
+    /** Panel de comercios: a dónde vuelve después de conectar Mercado Pago y a dónde llevan sus emails. */
     MERCHANT_PANEL_URL: z.url().default("http://localhost:3000"),
     // 8081/8082: Expo en modo web durante el desarrollo.
     /**
@@ -151,7 +151,7 @@ export interface Config {
   shortCache: boolean;
   settlement: { timeZone: string; dueDays: number; sweepMs: number };
   expoPush: { enabled: boolean; accessToken?: string | undefined };
-  email: { resend: { apiKey: string; from: string; replyTo?: string | undefined } | null; customerAppUrl: string | null };
+  email: { resend: { apiKey: string; from: string; replyTo?: string | undefined } | null; customerAppUrl: string | null; merchantPanelUrl: string };
   mercadoPago: {
     appId: string;
     clientSecret: string;
@@ -252,6 +252,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
           ? { apiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM, ...(env.EMAIL_REPLY_TO && { replyTo: env.EMAIL_REPLY_TO }) }
           : null,
       customerAppUrl: env.CUSTOMER_APP_URL?.replace(/\/+$/, "") ?? null,
+      merchantPanelUrl: env.MERCHANT_PANEL_URL.replace(/\/+$/, ""),
     },
     media:
       env.MEDIA_STORAGE === "supabase"

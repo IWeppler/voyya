@@ -9,12 +9,13 @@ import { startTransition, useActionState, useRef, useState } from "react";
 
 import { CatalogPicker, type KnownProduct, type SearchFn } from "@/components/catalog-picker";
 import { NativeSelect } from "@/components/native-select";
-import { ProductTypeCombobox, type TypeOption } from "@/components/product-type-combobox";
+import { ProductTypeCombobox } from "@/components/product-type-combobox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { type ProductType, typeOptions } from "@/lib/product-types";
 import { PHOTO_TOO_HEAVY, productPhotoError, shrinkPhoto } from "@/lib/shrink-photo";
 
 // Estado editable: precios como texto (lo que tipea el comercio, en pesos) y una `key` local por fila.
@@ -231,13 +232,6 @@ function ComboCard({
       </CardContent>
     </Card>
   );
-}
-
-/** Categoría global de producto, como la devuelve `GET /v1/categories?kind=PRODUCT`. */
-export interface ProductType {
-  id: string;
-  parentId: string | null;
-  name: string;
 }
 
 export function ProductEditor({
@@ -623,28 +617,4 @@ export function ProductEditor({
       </div>
     </form>
   );
-}
-
-/** Los tipos para el buscador: cada grupo primero «en general» y después lo de adentro. */
-function typeOptions(types: ProductType[]): TypeOption[] {
-  return groupTypes(types).flatMap((g): TypeOption[] =>
-    g.children.length === 0
-      ? [{ id: g.id, name: g.name, group: null }]
-      : [{ id: g.id, name: `${g.name} (en general)`, group: g.name }, ...g.children.map((c) => ({ id: c.id, name: c.name, group: g.name }))],
-  );
-}
-
-/** Grupos de primer nivel con sus categorías (dos niveles alcanzan para elegir). */
-function groupTypes(types: ProductType[]): Array<ProductType & { children: ProductType[] }> {
-  const roots = types.filter((t) => !t.parentId || !types.some((p) => p.id === t.parentId));
-  const rootIds = new Set(roots.map((r) => r.id));
-  const rootOf = (t: ProductType): string | null => {
-    let current: ProductType | undefined = t;
-    for (let depth = 0; current && depth < 20; depth++) {
-      if (rootIds.has(current.id)) return current.id;
-      current = types.find((p) => p.id === current!.parentId);
-    }
-    return null;
-  };
-  return roots.map((r) => ({ ...r, children: types.filter((t) => t.id !== r.id && rootOf(t) === r.id) }));
 }

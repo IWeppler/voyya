@@ -17,7 +17,7 @@ import {
 } from "@pedilo/domain";
 import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from "react";
 
-import { PRIVACY_URL } from "@/lib/config";
+import { MERCHANT_SIGNUP_URL, PRIVACY_URL } from "@/lib/config";
 import { type FieldErrors, freeSpotsLeft, saveProgress, sendSurvey, type SurveyOutcome, visitSource } from "@/lib/interest";
 
 import { Choices, Errors, Field, LongField, Trap, UnsureOption } from "./form-fields";
@@ -163,6 +163,8 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
   }
 
   if (sent) {
+    // A quien dijo «Por ahora no» no se lo empuja a registrarse.
+    const signup = audience === "MERCHANT" && (answers.launch === "YES" || answers.launch === "SEE_FIRST");
     return (
       <div className="steps">
         <Progress step={1} total={1} />
@@ -183,7 +185,17 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
             </p>
           )}
           <p>{thanks(audience, answers)}</p>
-          <ShareSurvey audience={audience} />
+          {signup && (
+            <div className="share">
+              <p>Si querés ir adelantando, ya podés cargar tu comercio. Usá el mismo celular que nos dejaste.</p>
+              <div className="share-actions">
+                <a className="button" href={MERCHANT_SIGNUP_URL}>
+                  Registrar mi comercio
+                </a>
+              </div>
+            </div>
+          )}
+          <ShareSurvey audience={audience} quiet={signup} />
         </div>
       </div>
     );

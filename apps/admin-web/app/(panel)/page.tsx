@@ -1,3 +1,4 @@
+import { ApiError } from "@pedilo/api-client";
 import { adDurationLabel, formatARS } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
 import { Check, ChevronRight } from "reicon-react";
@@ -14,13 +15,14 @@ import { adminCall } from "@/lib/api";
 import { AiOpinion, BannerPreview, PromoPreview } from "./ads/ad-preview";
 import { ReviewButtons } from "./ads/review-buttons";
 import { PushSetup } from "./live/push-setup";
+import { DecisionNotice } from "./merchants/decision-notice";
 import { CourierSignups, MerchantSignups } from "./signups";
 
 /**
  * Inicio del admin (ADR 0105): primero lo que espera una decisión, con la publicidad y las altas para
  * resolver acá mismo; después cómo viene el día y lo que se publicó solo.
  */
-export default function HomePage() {
+export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <>
       <PageHeader title="Inicio" description="Lo que espera tu decisión y cómo viene el día." />
@@ -31,6 +33,9 @@ export default function HomePage() {
         <h2 id="pending-title" className="font-medium">
           Para resolver
         </h2>
+        <Suspense fallback={null}>
+          <JustDecided searchParams={searchParams} />
+        </Suspense>
         <Suspense fallback={<TableSkeleton rows={2} />}>
           <PendingSection />
         </Suspense>
@@ -53,6 +58,20 @@ export default function HomePage() {
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** El comercio que se acaba de aprobar o rechazar desde acá: ya no está en la lista, pero falta avisarle. */
+async function JustDecided({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+  const { avisar: id } = await searchParams;
+  if (typeof id !== "string") return null;
+  const [merchant, listing] = await Promise.all([
+    adminCall((api) => api.GET("/v1/admin/merchants/{id}", { params: { path: { id } } })).catch((err: unknown) => {
+      if (err instanceof ApiError) return null;
+      throw err;
+    }),
+    adminCall((api) => api.GET("/v1/merchant-listing-settings")),
+  ]);
+  return merchant && <DecisionNotice merchant={merchant} requireCardPayment={listing.requireCardPayment} />;
+}
 
 async function PendingSection() {
   const [pending, banners, images] = await Promise.all([

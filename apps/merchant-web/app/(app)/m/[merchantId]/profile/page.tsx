@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { MerchantForm } from "@/components/merchant-form";
@@ -9,6 +10,7 @@ import { PaymentSettingsForm } from "@/components/payment-settings-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getMyMerchant, getReferenceData, merchantCall, operationsLocked } from "@/lib/api";
+import { inSetup, setupPath } from "@/lib/setup";
 
 import {
   connectMercadoPago,
@@ -44,6 +46,10 @@ async function Profile({
     getReferenceData(),
     merchantCall((api) => api.GET("/v1/merchants/{merchantId}/mercadopago", { params: { path: { merchantId } } })),
   ]);
+  // La API siempre vuelve de Mercado Pago a esta página: en el alta guiada se sigue en su paso (ADR 0121).
+  if (inSetup(merchant.status) && typeof mp === "string") {
+    redirect(`${setupPath(merchant.id, "cobros")}?mp=${mp === "connected" ? "connected" : "error"}`);
+  }
   const locked = operationsLocked(merchant.status);
   if (locked) {
     return (

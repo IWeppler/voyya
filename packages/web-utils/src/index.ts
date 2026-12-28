@@ -8,3 +8,4 @@ export * from "./privacy";
 export * from "./live-board";
 export * from "./remember";
 export * from "./map-point";
+export * from "./setup";

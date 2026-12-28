@@ -17,14 +17,14 @@ import { logout } from "../login/actions";
 /**
  * Panel de admin, con la misma estructura que el de comercios: sidebar con las secciones
  * (colapsable a íconos) y la cuenta al pie; a la derecha, el navbar con el título de la página
- * (lo pone `PageHeader`). En celular el sidebar es un cajón.
+ * (lo pone `PageHeader`). En celular el sidebar ocupa toda la pantalla.
  */
 export default function PanelLayout({ children }: LayoutProps<"/">) {
   return (
     <SidebarProvider>
       <div className="flex min-h-svh flex-1">
         <SidebarFrame>
-          <div className="flex h-14 items-center gap-3 border-b px-4 md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0">
+          <div className="flex h-14 items-center gap-3 border-b pr-16 pl-4 md:px-4 md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0">
             <Link
               href="/"
               title="Voyya Admin"

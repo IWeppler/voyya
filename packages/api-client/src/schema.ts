@@ -3637,7 +3637,7 @@ export interface paths {
                     "application/json": {
                         displayName: string;
                         legalName: string;
-                        /** @description CUIT, con o sin guiones */
+                        /** @description CUIT o DNI, con o sin guiones ni puntos */
                         taxId: string;
                         /**
                          * Format: uuid
@@ -4253,7 +4253,7 @@ export interface paths {
                     "application/json": {
                         displayName?: string;
                         legalName?: string;
-                        /** @description CUIT, con o sin guiones */
+                        /** @description CUIT o DNI, con o sin guiones ni puntos */
                         taxId?: string;
                         /**
                          * Format: uuid
