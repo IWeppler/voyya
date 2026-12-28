@@ -26,6 +26,7 @@ export function SettleForm({
   balanceMinor,
   full = false,
   onDone,
+  onFailed,
 }: {
   merchantId: string;
   courierId: string;
@@ -34,12 +35,17 @@ export function SettleForm({
   /** Con los dos sentidos y la nota: para lo que no es saldar. */
   full?: boolean;
   onDone: () => void;
+  /** No se registró o no se sabe: la cuenta puede haber cambiado. */
+  onFailed?: (message: string) => void;
 }) {
   const [direction, setDirection] = useState<Direction>(balanceMinor < 0 ? "FROM_COURIER" : "TO_COURIER");
   const [amount, setAmount] = useState(balanceMinor !== 0 ? minorToPesosInput(Math.abs(balanceMinor)) : "");
+  // El saldo de cuando se abrió: la página puede actualizarse sola con el formulario ya escrito.
+  const [seenMinor] = useState(balanceMinor);
   const [state, action, pending] = useBoardAction(async (prev, formData) => {
-    const result = await recordCourierPayment(merchantId, courierId, prev, formData);
+    const result = await recordCourierPayment(merchantId, courierId, seenMinor, prev, formData);
     if (result.saved) onDone();
+    else if (result.message) onFailed?.(result.message);
     return result;
   });
   const minor = parsePesosToMinor(amount);
@@ -82,7 +88,7 @@ export function SettleForm({
         {pending && <LoaderCircle className="animate-spin" aria-hidden />}
         {valid ? `Registrar ${formatARS(minor)}` : "Registrar"}
       </Button>
-      {state.message ? (
+      {state.message && !onFailed ? (
         <p role="alert" className="text-xs text-destructive">{state.message}</p>
       ) : (
         <p className="text-xs text-muted-foreground">Le llega un aviso. No se puede editar.</p>

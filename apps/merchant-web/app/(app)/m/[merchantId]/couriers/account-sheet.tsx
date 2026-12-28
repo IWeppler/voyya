@@ -48,6 +48,8 @@ const ENTRIES_LIMIT = 200;
 function Account({ merchantId, courierId, name }: { merchantId: string; courierId: string; name: string }) {
   const [result, setResult] = useState<{ account: CourierAccount } | { message: string } | null>(null);
   const [version, setVersion] = useState(0);
+  // Afuera del formulario: si la cuenta cambió, el formulario se rehace y el aviso tiene que quedar.
+  const [notice, setNotice] = useState<string | null>(null);
   const load = useCallback(() => withConnection(() => getCourierAccount(merchantId, courierId)), [merchantId, courierId]);
 
   useEffect(() => {
@@ -84,6 +86,11 @@ function Account({ merchantId, courierId, name }: { merchantId: string; courierI
       <p className="text-xl font-semibold tabular-nums" role="status">
         {balanceText(account.balanceMinor)}
       </p>
+      {notice && (
+        <p role="alert" className="text-sm text-destructive">
+          {notice}
+        </p>
+      )}
       {/* Con un movimiento más, el formulario arranca de nuevo con el saldo que quedó. */}
       <SettleForm
         key={account.entries[0]?.id}
@@ -92,7 +99,14 @@ function Account({ merchantId, courierId, name }: { merchantId: string; courierI
         courierId={courierId}
         name={name}
         balanceMinor={account.balanceMinor}
-        onDone={() => setVersion((v) => v + 1)}
+        onDone={() => {
+          setNotice(null);
+          setVersion((v) => v + 1);
+        }}
+        onFailed={(message) => {
+          setNotice(message);
+          setVersion((v) => v + 1);
+        }}
       />
       <ul className="divide-y text-sm">
         {withRunningBalance(account.balanceMinor, account.entries).map((e) => (

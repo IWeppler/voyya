@@ -27,6 +27,11 @@ Una auditoría del flujo de pedidos en efectivo encontró que:
   la diferencia queda en la cuenta entre los dos (`POST /orders/cash-received`).
 - **Un solo registro:** confirmar el cobro de un pedido anota el efectivo en la cuenta del repartidor; saldar la cuenta en
   Repartidores cobra sus pedidos. Un pago parcial no, porque no se sabe de qué pedido es.
+- **La plata se anota una sola vez:** registrar un pago manda el saldo que se veía (`expectedBalanceMinor`). Si la cuenta ya
+  cambió (otra persona, o un reintento después de un corte), no se registra y se avisa. Los movimientos de una misma
+  cuenta van de a uno.
+- **Nada de cobrar antes de la entrega:** con el efectivo a cargo de un repartidor, la API rechaza confirmarlo
+  (`COURIER_COLLECTS`). Si no, él quedaba debiendo una plata que ya no figuraba en «Por cobrar».
 - **Con alguien yendo, el envío no se cambia:** la API rechaza sacárselo (`COURIER_ASSIGNED`). Si no puede venir, lo suelta
   desde su app.
 - **Si no viene, a los 10 minutos el comercio puede buscar otro** (`POST /deliveries/{id}/release`). Cuenta desde que el

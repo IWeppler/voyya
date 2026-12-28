@@ -578,6 +578,38 @@ describe("saldos comercio ↔ repartidor (ADR 0016)", () => {
       expect(await isUnpaid(a.orderId)).toBe(false);
     });
 
+    it("un pago repetido con el saldo viejo no se anota dos veces", async () => {
+      const a = await delivered();
+      const seen = (await account(courierId)).balanceMinor as number;
+      const pay = () =>
+        req("POST", `/v1/merchants/${merchantId}/courier-balances/${courierId}/payments`, {
+          token: owner,
+          payload: { direction: "FROM_COURIER", amountMinor: -seen, expectedBalanceMinor: seen },
+        });
+      expect((await pay()).statusCode).toBe(201);
+      const again = await pay();
+      expect(again.statusCode).toBe(409);
+      expect(again.json().error.details).toMatchObject({ reason: "BALANCE_CHANGED", balanceMinor: 0 });
+      expect((await account(courierId)).balanceMinor).toBe(0);
+      expect(await isUnpaid(a.orderId)).toBe(false);
+    });
+
+    it("el efectivo que va a cobrar el repartidor no se confirma antes de la entrega", async () => {
+      const confirm = (orderId: string) => req("POST", `/v1/merchants/${merchantId}/orders/${orderId}/payment/confirm`, { token: owner });
+      const o = await offeredOrder({ feeMinor: 200000, requirePin: false });
+      await accept(courier, o.deliveryId);
+      for (const step of ["ASSIGNED", "PICKED_UP"]) {
+        if (step === "PICKED_UP") await courierStatus(courier, o.deliveryId, step);
+        const early = await confirm(o.orderId);
+        expect(early.statusCode).toBe(409);
+        expect(early.json().error.details.reason).toBe("COURIER_COLLECTS");
+      }
+      await courierStatus(courier, o.deliveryId, "DELIVERED");
+      expect((await confirm(o.orderId)).statusCode).toBe(200);
+      expect((await account(courierId)).balanceMinor).toBe(200000);
+      await settle("TO_COURIER", 200000);
+    });
+
     it("los finalizados vienen por páginas y sin lo que falta cobrar", async () => {
       const page = async (limit: number, offset: number) =>
         (await req("GET", `/v1/merchants/${merchantId}/orders/finished?limit=${limit}&offset=${offset}`, { token: owner })).json() as { total: number; orders: Array<{ id: string }> };

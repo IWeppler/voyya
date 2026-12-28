@@ -51,7 +51,9 @@ import { accrueOrderCommission, accrueServiceFee, creditPlatformPromotion, curre
 import { assertOfflineOrderCredit } from "../billing/settlements";
 import {
   cancelDeliveriesForOrder,
+  courierWillCollect,
   deliveredCash,
+  lockCourierAccount,
   recordCashReceived,
   markPickupReady,
   DEFAULT_OFFER_MINUTES,
@@ -1764,6 +1766,8 @@ export async function applyDeliveryEvent(tx: Tx, event: DeliveryStatusEvent): Pr
 export async function confirmMerchantPayment(db: Db, merchantId: string, orderId: string, actor: Actor): Promise<MerchantView<OrderDto>> {
   await getMerchantAccess(db, merchantId, actor.userId);
   await db.transaction(async (tx) => {
+    const collected = (await deliveredCash(tx, [orderId])).get(orderId);
+    if (collected) await lockCourierAccount(tx, merchantId, collected.courierId);
     const [row] = await tx
       .select()
       .from(orders)
@@ -1776,6 +1780,10 @@ export async function confirmMerchantPayment(db: Db, merchantId: string, orderId
     }
     if (!paymentStateMachine.canTransition(row.paymentStatus, PaymentStatus.APPROVED)) {
       throw conflict("Este pago ya no se puede confirmar", { reason: "INVALID_PAYMENT_STATUS", paymentStatus: row.paymentStatus });
+    }
+    // Confirmado antes de la entrega, el repartidor quedaría debiendo un efectivo que nadie va a reclamar.
+    if (row.paymentMethod === PaymentMethod.CASH && (await courierWillCollect(tx, row.id))) {
+      throw conflict("Lo cobra el repartidor al entregar. Después lo recibís desde «Por cobrar».", { reason: "COURIER_COLLECTS" });
     }
     // El efectivo que cobró un repartidor entra también en su cuenta: si no, le seguiría debiendo (ADR 0118).
     const cash = row.paymentMethod === PaymentMethod.CASH ? (await deliveredCash(tx, [row.id])).get(row.id) : undefined;
@@ -1799,6 +1807,7 @@ export async function receiveCourierCash(
   await getMerchantAccess(db, merchantId, actor.userId);
   const ids = [...new Set(input.orderIds)];
   await db.transaction(async (tx) => {
+    await lockCourierAccount(tx, merchantId, input.courierId);
     const rows = await tx
       .select()
       .from(orders)

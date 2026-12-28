@@ -628,6 +628,11 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: Ac
           direction: z.enum(["TO_COURIER", "FROM_COURIER"]),
           amountMinor: z.number().int().min(1).max(100_000_000),
           note: z.string().trim().max(200).nullable().optional(),
+          expectedBalanceMinor: z
+            .number()
+            .int()
+            .optional()
+            .describe("El saldo que se veía al registrarlo. Si ya cambió, 409 `BALANCE_CHANGED`: así un reintento no lo anota dos veces"),
         }),
         response: { 201: courierAccountSchema, ...errorResponses },
       },

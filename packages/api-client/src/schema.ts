@@ -17492,6 +17492,8 @@ export interface paths {
                         direction: "TO_COURIER" | "FROM_COURIER";
                         amountMinor: number;
                         note?: string | null;
+                        /** @description El saldo que se veía al registrarlo. Si ya cambió, 409 `BALANCE_CHANGED`: así un reintento no lo anota dos veces */
+                        expectedBalanceMinor?: number;
                     };
                 };
             };

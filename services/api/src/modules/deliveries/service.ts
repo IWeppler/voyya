@@ -1264,8 +1264,17 @@ export async function purgeStaleCourierLocations(db: Db, now = new Date()): Prom
 // Cuenta comercio ↔ repartidor (SPEC §8.3, ADR 0016)
 // ---------------------------------------------------------------------------
 
+/**
+ * La cuenta entre un comercio y un repartidor cambia de a un movimiento por vez: si dos personas registran
+ * la misma plata juntas, la segunda ve lo que hizo la primera (ADR 0118). Va antes de bloquear pedidos.
+ */
+export async function lockCourierAccount(tx: Tx, merchantId: string, courierId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`courier-account:${merchantId}:${courierId}`}, 0))`);
+}
+
 /** Al entregar: el comercio le debe el pago (+ propina) y el repartidor le debe el efectivo cobrado. */
 async function recordDeliveryEntries(tx: Tx, d: DeliveryRow): Promise<void> {
+  await lockCourierAccount(tx, d.merchantId, d.courierId!);
   const values: Array<typeof courierMerchantEntries.$inferInsert> = [];
   const fee = d.courierFeeMinor + d.tipMinor;
   if (fee > 0) {
@@ -1366,11 +1375,12 @@ export async function recordCourierPayment(
   db: Db,
   merchantId: string,
   courierId: string,
-  input: { direction: "TO_COURIER" | "FROM_COURIER"; amountMinor: number; note?: string | null | undefined },
+  input: { direction: "TO_COURIER" | "FROM_COURIER"; amountMinor: number; note?: string | null | undefined; expectedBalanceMinor?: number | undefined },
   actor: Actor,
 ) {
   await getMerchantAccess(db, merchantId, actor.userId);
   await db.transaction(async (tx) => {
+    await lockCourierAccount(tx, merchantId, courierId);
     const [existing] = await tx
       .select({ id: courierMerchantEntries.id })
       .from(courierMerchantEntries)
@@ -1379,6 +1389,12 @@ export async function recordCourierPayment(
     if (!existing) throw notFound("Cuenta con el repartidor");
     const pair = and(eq(courierMerchantEntries.merchantId, merchantId), eq(courierMerchantEntries.courierId, courierId))!;
     const before = (await pairBalances(tx, pair))[0]?.balance ?? 0;
+    if (input.expectedBalanceMinor !== undefined && input.expectedBalanceMinor !== before) {
+      throw conflict("La cuenta cambió mientras tanto. Fijate si el pago ya está anotado antes de registrarlo de nuevo.", {
+        reason: "BALANCE_CHANGED",
+        balanceMinor: before,
+      });
+    }
     const signed = await insertPayment(tx, merchantId, courierId, input, actor);
     if (settlesAccount(before, before + signed)) {
       for (const listener of settledListeners) await listener(tx, { merchantId, courierId, actor });
@@ -1398,6 +1414,16 @@ export async function deliveredCash(
     .from(deliveries)
     .where(and(inArray(deliveries.orderId, orderIds), eq(deliveries.status, DeliveryStatus.DELIVERED), gt(deliveries.cashToCollectMinor, 0)));
   return new Map(rows.map((r) => [r.orderId!, { courierId: r.courierId!, cashMinor: r.cashMinor }]));
+}
+
+/** Un repartidor lo tiene asignado y cobra el efectivo al entregarlo: todavía no lo puede tener el comercio. */
+export async function courierWillCollect(tx: DbOrTx, orderId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: deliveries.id })
+    .from(deliveries)
+    .where(and(eq(deliveries.orderId, orderId), inArray(deliveries.status, [...ACTIVE_COURIER_STATUSES]), gt(deliveries.cashToCollectMinor, 0)))
+    .limit(1);
+  return row !== undefined;
 }
 
 /** Asiento del efectivo que el repartidor le entregó al comercio por unos pedidos. */

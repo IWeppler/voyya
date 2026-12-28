@@ -14,7 +14,8 @@ const refresh = (merchantId: string): FormState => {
   return { saved: true };
 };
 
-export async function recordCourierPayment(merchantId: string, courierId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+/** `expectedBalanceMinor`: el saldo que se veía. Si ya cambió, no se registra: un reintento no lo anota dos veces. */
+export async function recordCourierPayment(merchantId: string, courierId: string, expectedBalanceMinor: number, _prev: FormState, formData: FormData): Promise<FormState> {
   const values = formValues(formData);
   const direction = text(formData, "direction");
   // Sin sentido claro no se registra: un pago al revés duplica la deuda y no se puede editar.
@@ -25,10 +26,11 @@ export async function recordCourierPayment(merchantId: string, courierId: string
     await merchantCall((api) =>
       api.POST("/v1/merchants/{merchantId}/courier-balances/{courierId}/payments", {
         params: { path: { merchantId, courierId } },
-        body: { direction, amountMinor, note: optionalText(formData, "note") ?? null },
+        body: { direction, amountMinor, note: optionalText(formData, "note") ?? null, expectedBalanceMinor },
       }),
     );
   } catch (err) {
+    revalidatePath(`/m/${merchantId}/couriers`); // si la cuenta cambió, que se vea cómo quedó
     return errorToFormState(err, values);
   }
   return refresh(merchantId);

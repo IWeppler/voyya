@@ -46192,6 +46192,12 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "expectedBalanceMinor": {
+                    "description": "El saldo que se veía al registrarlo. Si ya cambió, 409 `BALANCE_CHANGED`: así un reintento no lo anota dos veces",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
