@@ -1067,27 +1067,28 @@ export async function courierUpdateStatus(
  * llegar al máximo se bloquea hasta que el comercio lo desbloquee.
  */
 async function checkPin(db: Db, courierId: string, deliveryId: string, pin: string | null | undefined): Promise<void> {
-  const [row] = await db
-    .select({ pinRequired: deliveries.pinRequired, dropoffPin: deliveries.dropoffPin, attempts: deliveries.pinAttempts })
-    .from(deliveries)
-    .where(and(eq(deliveries.id, deliveryId), eq(deliveries.courierId, courierId)));
-  if (!row?.pinRequired) return;
-  if (row.attempts >= MAX_PIN_ATTEMPTS) {
-    throw conflict("Se bloqueó el PIN por demasiados intentos. Llamá al comercio para que lo desbloquee.", { reason: "PIN_LOCKED" });
-  }
-  if (!pin) throw badRequest("Pedile el PIN de entrega al cliente", { field: "pin" });
-  if (pin.trim() !== row.dropoffPin) {
-    const [updated] = await db
-      .update(deliveries)
-      .set({ pinAttempts: sql`${deliveries.pinAttempts} + 1` })
-      .where(eq(deliveries.id, deliveryId))
-      .returning({ attempts: deliveries.pinAttempts });
-    const left = Math.max(0, MAX_PIN_ATTEMPTS - (updated?.attempts ?? MAX_PIN_ATTEMPTS));
-    throw conflict(left > 0 ? `El PIN no es correcto. Te quedan ${left} intentos.` : "El PIN no es correcto y se bloqueó.", {
+  // Con el envío bloqueado: muchos intentos a la vez se cuentan de a uno (ADR 0125). El error se
+  // devuelve en vez de lanzarse para que el intento quede guardado.
+  const error = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ pinRequired: deliveries.pinRequired, dropoffPin: deliveries.dropoffPin, attempts: deliveries.pinAttempts })
+      .from(deliveries)
+      .where(and(eq(deliveries.id, deliveryId), eq(deliveries.courierId, courierId)))
+      .for("update");
+    if (!row?.pinRequired) return null;
+    if (row.attempts >= MAX_PIN_ATTEMPTS) {
+      return conflict("Se bloqueó el PIN por demasiados intentos. Llamá al comercio para que lo desbloquee.", { reason: "PIN_LOCKED" });
+    }
+    if (!pin) return badRequest("Pedile el PIN de entrega al cliente", { field: "pin" });
+    if (pin.trim() === row.dropoffPin) return null;
+    await tx.update(deliveries).set({ pinAttempts: row.attempts + 1 }).where(eq(deliveries.id, deliveryId));
+    const left = MAX_PIN_ATTEMPTS - row.attempts - 1;
+    return conflict(left > 0 ? `El PIN no es correcto. Te quedan ${left} intentos.` : "El PIN no es correcto y se bloqueó.", {
       reason: left > 0 ? "PIN_INVALID" : "PIN_LOCKED",
       attemptsLeft: left,
     });
-  }
+  });
+  if (error) throw error;
 }
 
 /** El comercio desbloquea el PIN (p. ej. después de confirmar por teléfono con el cliente). */

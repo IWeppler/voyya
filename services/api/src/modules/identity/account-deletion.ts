@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 
 import type { Db } from "../../db/client";
+import { forgetClaimTexts } from "../claims/photo-retention";
 import { deleteChatsForOrders, deleteCourierChats } from "../chat/service";
 import { AppError, conflict, ErrorCode } from "../../lib/errors";
 import { type Actor, recordAudit } from "../audit/service";
@@ -31,6 +32,7 @@ export const LOCAL_ACCOUNT_DELETION: AccountDeletionConfig = { authInSupabase: f
  * - Los pedidos quedan para el comercio y la contabilidad, sin datos personales ni vínculo con el usuario.
  *   Lo mismo los repartos de esos pedidos.
  * - Las calificaciones siguen en el promedio, sin comentario. Los avisos y emails pendientes se descartan.
+ * - Lo que escribió en reclamos cerrados se borra; en uno abierto, cuando se cierre (ADR 0125).
  * - Al final se borra el acceso en Supabase Auth. Si eso falla, la base ya quedó limpia y se puede
  *   reintentar: con el token todavía vigente, el usuario se vuelve a crear vacío y se borra de nuevo.
  *
@@ -69,6 +71,7 @@ export async function deleteAccount(db: Db, auth: AuthContext, actor: Actor, con
     await anonymizeDeliveriesForOrders(tx, orderIds, { name: DELETED_CUSTOMER_NAME, address: DELETED_ADDRESS });
     await forgetCustomerPushTokens(tx, orderIds);
     await deleteChatsForOrders(tx, orderIds);
+    await forgetClaimTexts(tx);
     await dropPendingCustomerEmails(tx, auth.userId);
     await clearCustomerComments(tx, auth.userId);
     // El perfil y las direcciones se van en cascada con el usuario.

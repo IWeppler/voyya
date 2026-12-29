@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 /** Cambiarla cada vez que cambie el texto. */
-const UPDATED = "17 de diciembre de 2026";
+const UPDATED = "29 de diciembre de 2026";
 
 /**
  * Política de privacidad de las apps y los paneles (ADR 0078). Describe lo que hace el código: si
@@ -123,7 +123,7 @@ export default function PrivacyPage() {
         <List>
           <li>
             Clientes: en la app Voyya, «Cuenta» → «Eliminar cuenta». Se borran tu usuario, tus datos, tus direcciones y tus
-            chats. Los pedidos quedan sin tu nombre, teléfono ni dirección. Las fotos de reclamos cerrados se conservan como
+            chats. Los pedidos quedan sin tu nombre, teléfono ni dirección. Lo que escribiste en tus reclamos se borra cuando están cerrados. Las fotos de reclamos cerrados se conservan como
             prueba del reclamo hasta {PRIVATE_PHOTO_RETENTION_DAYS} días después del cierre.
           </li>
           <li>

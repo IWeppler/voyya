@@ -68,7 +68,7 @@ function sample(s: Schema | undefined, name = ""): unknown {
     if (s.format === "date-time") return new Date(Date.now() + 864e5).toISOString();
     if (s.format === "date") return new Date(Date.now() + 864e5).toISOString().slice(0, 10);
     if (s.format === "email") return "a@b.co";
-    if (s.format === "uri") return "https://push.example.com/x";
+    if (s.format === "uri") return "https://fcm.googleapis.com/fcm/send/x";
     if (/phone/i.test(name)) return "3491 555123";
     if (/At$/.test(name) && /pattern/.test(Object.keys(s).join())) return "10:00";
     return "Texto de prueba".padEnd(Number(s.minLength ?? 0), "x").slice(0, Number(s.maxLength ?? 200));

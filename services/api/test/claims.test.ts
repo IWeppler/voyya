@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { and, eq } from "drizzle-orm";
 
-import { claimEvidence, claims, customerPushTokens, emailOutbox, notificationOutbox, orders } from "../src/db/schema";
+import { claimEvents, claimEvidence, claims, customerPushTokens, emailOutbox, notificationOutbox, orders } from "../src/db/schema";
 import { purgeOldPrivatePhotos } from "../src/modules/claims/photo-retention";
 import { escalateOverdueClaims, openClaim } from "../src/modules/claims/service";
 import { type ExpoPushSender, processOutbox } from "../src/modules/notifications/service";
@@ -238,6 +238,32 @@ describe("evidencia", () => {
     await purgeOldPrivatePhotos(ctx.db, inDays(61));
     expect([await left(), await receipt()]).toEqual([0, null]);
     expect((await ctx.app.inject({ method: "GET", url: photoUrl })).statusCode).toBe(404);
+  });
+});
+
+describe("cuenta eliminada (ADR 0125)", () => {
+  it("se borra lo que escribió en un reclamo cerrado; uno abierto, recién al cerrarse", async () => {
+    const mine = await ctx.customerToken();
+    const before = buyer;
+    buyer = mine;
+    const closed = await completedOrder();
+    const open = await completedOrder();
+    buyer = before;
+    for (const o of [closed, open]) expect((await customer(o.orderId, o.token).open({ reason: "QUALITY", description: "Llamame al 3491 555123" })).statusCode).toBe(201);
+    const claimOf = async (orderId: string) => (await ctx.db.select().from(claims).where(eq(claims.orderId, orderId)))[0]!;
+    await ctx.db.update(claims).set({ status: "RESOLVED", resolvedAt: new Date() }).where(eq(claims.orderId, closed.orderId));
+    expect((await ctx.app.inject({ method: "DELETE", url: "/v1/customer/me", headers: bearer(mine) })).statusCode).toBe(204);
+
+    const texts = async (orderId: string) => {
+      const claim = await claimOf(orderId);
+      const events = await ctx.db.select().from(claimEvents).where(eq(claimEvents.claimId, claim.id));
+      return [claim.description, events.find((e) => e.kind === "OPENED")!.body];
+    };
+    expect(await texts(closed.orderId)).toEqual(["Texto eliminado", null]);
+    expect(await texts(open.orderId)).toEqual(["Llamame al 3491 555123", "Llamame al 3491 555123"]);
+    await ctx.db.update(claims).set({ status: "CLOSED" }).where(eq(claims.orderId, open.orderId));
+    await purgeOldPrivatePhotos(ctx.db);
+    expect(await texts(open.orderId)).toEqual(["Texto eliminado", null]);
   });
 });
 

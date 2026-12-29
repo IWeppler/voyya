@@ -11,6 +11,13 @@ const merchantParams = z.object({ merchantId: z.uuid() });
 const security = [{ bearerAuth: [] }];
 const endpointSchema = z.url().max(1000).refine((u) => u.startsWith("https://"), "El endpoint debe ser https");
 
+/** Los servicios de avisos de los navegadores: la API les escribe, así que no se acepta cualquier dirección (ADR 0125). */
+const PUSH_HOSTS = [".googleapis.com", ".google.com", ".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com"];
+const pushEndpointSchema = endpointSchema.refine((value) => {
+  const url = URL.parse(value);
+  return url !== null && !url.port && !url.username && PUSH_HOSTS.some((host) => url.hostname.endsWith(host));
+}, "El endpoint no es de un servicio de avisos conocido");
+
 export const notificationRoutes: FastifyPluginAsyncZod<{ db: Db; vapidPublicKey: string | null }> = async (app, { db, vapidPublicKey }) => {
   app.get(
     "/push/public-key",
@@ -35,7 +42,7 @@ export const notificationRoutes: FastifyPluginAsyncZod<{ db: Db; vapidPublicKey:
         description: "Idempotente por endpoint: volver a registrarlo actualiza las claves.",
         security,
         params: merchantParams,
-        body: z.object({ endpoint: endpointSchema, keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }) }),
+        body: z.object({ endpoint: pushEndpointSchema, keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }) }),
         response: { 204: z.null(), ...errorResponses },
       },
     },
@@ -138,7 +145,7 @@ export const notificationRoutes: FastifyPluginAsyncZod<{ db: Db; vapidPublicKey:
         summary: "Registrar este navegador para recibir las alertas del admin",
         description: "Pedidos que el comercio no vio en 3 minutos. Idempotente por endpoint.",
         security,
-        body: z.object({ endpoint: endpointSchema, keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }) }),
+        body: z.object({ endpoint: pushEndpointSchema, keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }) }),
         response: { 204: z.null(), ...errorResponses },
       },
     },

@@ -111,6 +111,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0122](0122-pedidos-por-encargo.md) | Pedidos por encargo | Aceptada |
 | [0123](0123-requisitos-de-las-tiendas.md) | Requisitos de las tiendas | Aceptada |
 | [0124](0124-pagos-que-no-se-pierden.md) | Ningún cobro queda suelto | Aceptada |
+| [0125](0125-refuerzos-de-seguridad.md) | Refuerzos de seguridad | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

@@ -496,6 +496,9 @@ export async function getMerchantForMember(
 // Alta y perfil
 // ---------------------------------------------------------------------------
 
+/** Comercios sin aprobar por persona (ADR 0125): cada uno tiene su cupo de IA y su lugar para fotos. */
+export const MAX_UNAPPROVED_MERCHANTS = 3;
+
 export async function registerMerchant(
   db: Db,
   input: RegisterMerchantInput,
@@ -503,6 +506,21 @@ export async function registerMerchant(
 ): Promise<MerchantDetailDto> {
   return db.transaction(async (tx) => {
     await assertMerchantCategory(tx, input.categoryId);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`register-merchant:${actor.userId}`}))`);
+    const open = await tx
+      .select({ id: merchants.id })
+      .from(merchants)
+      .innerJoin(merchantMembers, eq(merchantMembers.merchantId, merchants.id))
+      .where(
+        and(
+          eq(merchantMembers.userId, actor.userId),
+          eq(merchantMembers.role, MerchantRole.OWNER),
+          inArray(merchants.status, [MerchantStatus.DRAFT, MerchantStatus.PENDING_REVIEW, MerchantStatus.REJECTED]),
+        ),
+      );
+    if (open.length >= MAX_UNAPPROVED_MERCHANTS) {
+      throw conflict(`Ya tenés ${open.length} comercios sin aprobar. Terminá uno antes de sumar otro.`, { reason: "TOO_MANY_UNAPPROVED" });
+    }
     const [row] = await tx
       .insert(merchants)
       .values({

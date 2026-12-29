@@ -14,6 +14,17 @@ const nextConfig: NextConfig = {
   ],
   // «Resultados» ahora es parte de Etapas (ADR 0093).
   redirects: async () => [{ source: "/interest", destination: "/stages", permanent: false }],
+  // Nadie puede mostrar el panel dentro de otra página (ADR 0125).
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ],
+    },
+  ],
   partialPrefetching: true,
   turbopack: {
     rules: {

@@ -461,7 +461,7 @@ describe("avisos al comercio y vencimiento", () => {
 
 describe("avisos push (outbox)", () => {
   const sub = (n: number) => ({
-    endpoint: `https://push.example.test/sub-${n}-${Date.now()}`,
+    endpoint: `https://fcm.googleapis.com/fcm/send/sub-${n}-${Date.now()}`,
     keys: { p256dh: "BPubKeyForTestsOnly-0123456789", auth: "authsecret01" },
   });
   const register = (body: ReturnType<typeof sub>, token = owner) =>
@@ -494,6 +494,9 @@ describe("avisos push (outbox)", () => {
     expect((await register(body)).statusCode).toBe(204);
     expect((await register(body, stranger)).statusCode).toBe(404);
     expect((await register({ ...body, endpoint: "http://inseguro.test/x" })).statusCode).toBe(400);
+    for (const endpoint of ["https://interno.test/x", "https://fcm.googleapis.com.malo.test/x", "https://fcm.googleapis.com:8443/x"]) {
+      expect((await register({ ...body, endpoint })).statusCode).toBe(400);
+    }
     const rows = await ctx.db.select().from(pushSubscriptions).where(eq(pushSubscriptions.merchantId, merchantId));
     expect(rows).toHaveLength(1);
   });
@@ -1366,7 +1369,7 @@ describe("pedidos en vivo y alertas del admin (ADR 0060)", () => {
     // Vacía lo que hayan dejado tests anteriores.
     await processOutbox(ctx.db, null, new Date(Date.now() + 3_600_000), 1000);
 
-    const endpoint = "https://push.example.com/admin-1";
+    const endpoint = "https://fcm.googleapis.com/fcm/send/admin-1";
     const subscription = { endpoint, keys: { p256dh: "p256dh-admin-key", auth: "auth-admin" } };
     expect((await req("POST", "/v1/admin/push-subscriptions", { token: owner, payload: subscription })).statusCode).toBe(403);
     expect((await req("POST", "/v1/admin/push-subscriptions", { token: admin, payload: subscription })).statusCode).toBe(204);

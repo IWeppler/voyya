@@ -432,6 +432,21 @@ describe("PIN de entrega (ADR 0016)", () => {
     expect(after).toMatchObject({ status: "DELIVERED", tracking: { pin: null } });
   });
 
+  it("muchos intentos a la vez no pasan el máximo (ADR 0125)", async () => {
+    const { deliveryId } = await offeredOrder();
+    const pin = await pinOf(deliveryId);
+    await accept(c2, deliveryId);
+    await courierStatus(c2, deliveryId, "PICKED_UP");
+    const guesses = Array.from({ length: 12 }, (_, n) => String((Number(pin) + 1 + n) % 10_000).padStart(4, "0"));
+    const results = await Promise.all([...guesses, pin].map((guess) => courierStatus(c2, deliveryId, "DELIVERED", undefined, undefined, guess)));
+    const reasons = results.map((r) => r.json().error?.details.reason);
+    expect(reasons.filter((r) => r === "PIN_INVALID")).toHaveLength(4);
+    expect(reasons.filter((r) => r === "PIN_LOCKED")).toHaveLength(9);
+    // El siguiente test usa al mismo repartidor: se termina el envío.
+    await req("POST", `/v1/merchants/${merchantId}/deliveries/${deliveryId}/reset-pin`, { token: owner });
+    expect((await courierStatus(c2, deliveryId, "DELIVERED", undefined, undefined, pin)).json().status).toBe("DELIVERED");
+  });
+
   it("se bloquea a los 5 intentos y el comercio lo desbloquea", async () => {
     const { deliveryId } = await offeredOrder();
     const pin = await pinOf(deliveryId);
