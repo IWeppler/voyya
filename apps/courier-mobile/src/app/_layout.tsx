@@ -12,7 +12,7 @@ import { UpdateGate } from "@/components/update-gate";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { AnalyticsProvider } from "@/lib/analytics";
 // Registra la tarea de ubicación en segundo plano al arrancar (ADR 0022).
-import "@/lib/location";
+import { stopBackground } from "@/lib/location";
 import { OutboxProvider } from "@/lib/outbox";
 import { OfferNotificationRouter } from "@/lib/push";
 import { SavedData } from "@/lib/saved-data";
@@ -63,6 +63,9 @@ export default Sentry.wrap(RootLayout);
 function Routes() {
   const { status, userId } = useAuth();
   const t = useTheme();
+  useEffect(() => {
+    if (status === "signedOut") void stopBackground();
+  }, [status]);
   if (status === "loading") return <Loading />;
   const signedIn = status === "signedIn";
   const screens = (

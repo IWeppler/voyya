@@ -62,13 +62,15 @@ async function sendPoint(loc: Location.LocationObject): Promise<boolean> {
     );
     return res.sharing;
   } catch (err) {
-    // Sesión cerrada o perfil deshabilitado: no tiene sentido seguir. Sin señal: el próximo punto.
-    if (err instanceof ApiError && [401, 403, 404].includes(err.status)) return false;
+    // Perfil deshabilitado o eliminado: no tiene sentido seguir. Sin señal, o con la sesión por renovar
+    // (401), se prueba con el próximo punto: cortar acá dejaba al cliente sin seguimiento (ADR 0126).
+    if (err instanceof ApiError && [403, 404].includes(err.status)) return false;
     return true;
   }
 }
 
-async function stopBackground(): Promise<void> {
+/** Deja de mandar la ubicación. También al quedar sin sesión, que la tarea sola no distingue de la falta de señal. */
+export async function stopBackground(): Promise<void> {
   if (!backgroundSupported) return;
   try {
     if (await Location.hasStartedLocationUpdatesAsync(TASK)) await Location.stopLocationUpdatesAsync(TASK);
@@ -115,8 +117,9 @@ interface LocationSharingValue {
 
 const LocationSharingContext = createContext<LocationSharingValue | null>(null);
 
-/** `active`: el repartidor tiene al menos un reparto asignado y sin terminar. */
-export function LocationSharingProvider({ active, children }: { active: boolean; children: ReactNode }) {
+/** `deliveries`: ids de los repartos asignados y sin terminar, en un texto; vacío si no hay. Si cambian, se arranca de nuevo. */
+export function LocationSharingProvider({ deliveries, children }: { deliveries: string; children: ReactNode }) {
+  const active = deliveries !== "";
   const [current, setState] = useState<SharingState>("foreground");
   const [attempt, setAttempt] = useState(0);
   const lastSent = useRef(0);
@@ -172,12 +175,13 @@ export function LocationSharingProvider({ active, children }: { active: boolean;
       cancelled = true;
       watcher?.remove();
     };
-  }, [active, attempt]);
+  }, [active, deliveries, attempt]);
 
-  // Al volver a la app (p. ej. de los ajustes, tras dar permiso o prender el GPS) se reintenta.
+  // Al volver a la app se revisa de nuevo, aunque pareciera andar: el teléfono pudo haber cortado la
+  // tarea, o apagarse el GPS, sin avisar (ADR 0126).
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active" && stateRef.current !== "background" && stateRef.current !== "off") retry();
+      if (s === "active" && stateRef.current !== "off") retry();
     });
     return () => sub.remove();
   }, [retry]);

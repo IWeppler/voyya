@@ -7,6 +7,7 @@ import { useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Icon } from "@/components/icon";
 import { Text } from "@/components/text";
 import { Chip, ErrorState, Field, Loading } from "@/components/ui";
 import { api, useCities } from "@/lib/api";
@@ -34,6 +35,7 @@ export default function RegisterScreen() {
   const [vehicle, setVehicle] = useState<Vehicle>("MOTO");
   const [cityId, setCityId] = useState<string | null>(null);
   const [minFee, setMinFee] = useState("");
+  const [adult, setAdult] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +48,7 @@ export default function RegisterScreen() {
   const city = fixedCity?.id ?? cityId;
   const nameOk = name.trim().length >= 2;
   const phoneOk = isValidPhone(phone);
-  const valid = nameOk && phoneOk && city !== null;
+  const valid = nameOk && phoneOk && city !== null && adult;
 
   const submit = async () => {
     setTried(true);
@@ -145,6 +147,22 @@ export default function RegisterScreen() {
             />
           </View>
 
+          <View style={{ gap: space.sm }}>
+            <Pressable
+              onPress={() => setAdult(!adult)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: adult }}
+              accessibilityLabel="Soy mayor de 18 años"
+              style={styles.check}
+            >
+              <View style={[styles.box, { borderColor: tried && !adult ? t.danger : t.text, backgroundColor: adult ? t.primary : "transparent" }]}>
+                {adult && <Icon name="check" size={18} color={t.primaryText} />}
+              </View>
+              <Text style={[styles.label, { color: t.text }]}>Soy mayor de 18 años</Text>
+            </Pressable>
+            {tried && !adult && <Text style={[styles.hint, { color: t.danger }]}>Para repartir tenés que ser mayor de 18 años.</Text>}
+          </View>
+
           {error && (
             <Text style={[styles.hint, { color: t.danger, fontWeight: "600" }]} accessibilityLiveRegion="assertive">
               {error}
@@ -192,6 +210,8 @@ const styles = StyleSheet.create({
   form: { gap: 22 },
   label: { fontSize: 15, fontWeight: "700" },
   hint: { fontSize: 13, lineHeight: 18 },
+  check: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },
+  box: { width: 26, height: 26, borderWidth: 2, borderRadius: 6, alignItems: "center", justifyContent: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   button: { height: 58, borderRadius: radius.pill, flexDirection: "row", gap: space.sm, alignItems: "center", justifyContent: "center" },
   buttonText: { fontSize: 17, fontWeight: "700" },

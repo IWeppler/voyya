@@ -1,8 +1,9 @@
+import { MAX_ACTIVE_DELIVERIES } from "@pedilo/domain";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { courierLocations, courierPushTokens, deliveries, deliveryEvents, notificationOutbox } from "../src/db/schema";
-import { expireOffers, getCourierEarnings, purgeStaleCourierLocations } from "../src/modules/deliveries/service";
+import { courierLocations, courierProfiles, courierPushTokens, deliveries, deliveryEvents, notificationOutbox } from "../src/db/schema";
+import { expireOffers, getCourierEarnings, purgeStaleCourierLocations, turnOffIdleCouriers } from "../src/modules/deliveries/service";
 import { type ExpoPushSender, processOutbox } from "../src/modules/notifications/service";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
@@ -65,7 +66,14 @@ const orderStatus = async (orderId: string) => {
   throw new Error("pedido no encontrado");
 };
 const offers = (token: string) => req("GET", "/v1/courier/offers", { token });
-const accept = (token: string, deliveryId: string) => req("POST", `/v1/courier/offers/${deliveryId}/accept`, { token });
+const tryAccept = (token: string, deliveryId: string) => req("POST", `/v1/courier/offers/${deliveryId}/accept`, { token });
+/** Los tests comparten repartidores: antes de aceptar se cierran los envíos viejos, para no chocar con el máximo (ADR 0126). */
+const accept = async (token: string, deliveryId: string) => {
+  const mine = (await req("GET", "/v1/courier/deliveries?scope=active", { token })).json() as Array<{ id: string }>;
+  const old = Array.isArray(mine) ? mine.slice(0, Math.max(0, mine.length - (MAX_ACTIVE_DELIVERIES - 1))) : [];
+  for (const d of old) await ctx.db.update(deliveries).set({ status: "CANCELLED" }).where(eq(deliveries.id, d.id));
+  return tryAccept(token, deliveryId);
+};
 const courierStatus = (
   token: string,
   deliveryId: string,
@@ -392,6 +400,44 @@ describe("vencimiento, cancelaciones y reasignación", () => {
   });
 });
 
+describe("refuerzos de la app de repartidores (ADR 0126)", () => {
+  const newCourier = async (name: string) => {
+    const { token } = await ctx.tokenFor();
+    const id = (await registerCourier(token, { displayName: name })).json().id as string;
+    await req("POST", `/v1/admin/couriers/${id}/review`, { token: admin, payload: { status: "APPROVED" } });
+    await req("PATCH", "/v1/courier/me", { token, payload: { available: true } });
+    return { token, id };
+  };
+  const available = async (token: string) => (await req("GET", "/v1/courier/me", { token })).json().available as boolean;
+
+  it("lleva hasta 3 envíos a la vez, aunque acepte varios juntos", async () => {
+    const { token } = await newCourier("Límite");
+    const ids: string[] = [];
+    for (let i = 0; i < 4; i++) ids.push((await offeredOrder()).deliveryId);
+    const results = await Promise.all(ids.map((id) => tryAccept(token, id)));
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 200, 200, 409]);
+    const rejected = results.findIndex((r) => r.statusCode === 409);
+    expect(results[rejected]!.json().error.details.reason).toBe("TOO_MANY_ACTIVE");
+
+    const done = ids.find((_, i) => i !== rejected)!;
+    await courierStatus(token, done, "COURIER_CANCELLED", undefined, "Se rompió la moto");
+    expect((await tryAccept(token, ids[rejected]!)).statusCode).toBe(200);
+  });
+
+  it("sin abrir la app en 12 horas deja de figurar disponible, salvo con un envío en curso", async () => {
+    const idle = await newCourier("Olvidado");
+    const busy = await newCourier("Ocupado");
+    const recent = await newCourier("Reciente");
+    expect((await tryAccept(busy.token, (await offeredOrder()).deliveryId)).statusCode).toBe(200);
+    const hoursAgo = (n: number) => new Date(Date.now() - n * 60 * 60 * 1000);
+    for (const [c, hours] of [[idle, 13], [busy, 13], [recent, 11]] as const) {
+      await ctx.db.update(courierProfiles).set({ lastSeenAt: hoursAgo(hours) }).where(eq(courierProfiles.id, c.id));
+    }
+    await turnOffIdleCouriers(ctx.db);
+    expect([await available(idle.token), await available(busy.token), await available(recent.token)]).toEqual([false, true, true]);
+  });
+});
+
 describe("PIN de entrega (ADR 0016)", () => {
   it("lo ven el cliente y el comercio, nunca el repartidor; sin el PIN correcto no se entrega", async () => {
     const placed = await req("POST", "/v1/public/orders", {
@@ -453,8 +499,14 @@ describe("PIN de entrega (ADR 0016)", () => {
     const wrong = pin === "0000" ? "1111" : "0000";
     await accept(c2, deliveryId);
     await courierStatus(c2, deliveryId, "PICKED_UP");
-    for (let i = 0; i < 4; i++) await courierStatus(c2, deliveryId, "DELIVERED", undefined, undefined, wrong);
-    expect((await courierStatus(c2, deliveryId, "DELIVERED", undefined, undefined, wrong)).json().error.details.reason).toBe("PIN_LOCKED");
+    // El mismo PIN repetido (un reintento sin señal) gasta un solo intento (ADR 0126).
+    for (let i = 0; i < 3; i++) {
+      const again = await courierStatus(c2, deliveryId, "DELIVERED", undefined, undefined, wrong);
+      expect(again.json().error.details).toEqual({ reason: "PIN_INVALID", attemptsLeft: 4 });
+    }
+    const other = (n: number) => String((Number(pin) + n) % 10_000).padStart(4, "0");
+    for (const n of [11, 12, 13]) await courierStatus(c2, deliveryId, "DELIVERED", undefined, undefined, other(n));
+    expect((await courierStatus(c2, deliveryId, "DELIVERED", undefined, undefined, other(14))).json().error.details.reason).toBe("PIN_LOCKED");
     // Bloqueado: ni con el correcto.
     expect((await courierStatus(c2, deliveryId, "DELIVERED", undefined, undefined, pin)).json().error.details.reason).toBe("PIN_LOCKED");
 

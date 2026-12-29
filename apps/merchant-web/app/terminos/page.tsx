@@ -112,6 +112,13 @@ export default function TermsPage() {
           <li>Usá los datos de la entrega solo para hacerla.</li>
           <li>Si el pedido tiene alcohol, pedí el DNI y no se lo entregues a menores.</li>
         </List>
+        <p>
+          Quién te paga, el efectivo, los pedidos sin entregar y los accidentes están en los{" "}
+          <Link href="/terminos/repartidores" className="font-medium underline underline-offset-4">
+            términos para repartidores
+          </Link>
+          .
+        </p>
       </Section>
 
       <Section title="Cambios y contacto">

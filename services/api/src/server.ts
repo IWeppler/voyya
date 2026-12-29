@@ -15,7 +15,7 @@ import { enforceBillingPauses } from "./modules/billing/merchant-debt";
 import { closeSettlementWeek } from "./modules/billing/settlements";
 import { purgeOldPrivatePhotos } from "./modules/claims/photo-retention";
 import { escalateOverdueClaims } from "./modules/claims/service";
-import { expireOffers, purgeStaleCourierLocations } from "./modules/deliveries/service";
+import { expireOffers, purgeStaleCourierLocations, turnOffIdleCouriers } from "./modules/deliveries/service";
 import { expireOverdueOrders, expireUnpaidOrders } from "./modules/orders/service";
 import { createMercadoPagoGateway } from "./modules/payments/gateway";
 import { type PaymentsContext, processRefunds, reconcilePayments, renewSellerTokens } from "./modules/payments/service";
@@ -145,6 +145,8 @@ const workers = workersOff ? [] : [
   startIntervalWorker({ name: "offer-expiry", intervalMs: config.orders.expirySweepMs, log: app.log, run: () => expireOffers(db) }),
   // Ubicaciones de repartidores que dejaron de mandar (ADR 0022: retención limitada).
   startIntervalWorker({ name: "courier-locations", intervalMs: 5 * 60 * 1000, log: app.log, run: () => purgeStaleCourierLocations(db) }),
+  // Repartidores que dejaron «Disponible» prendido (ADR 0126).
+  startIntervalWorker({ name: "idle-couriers", intervalMs: 15 * 60 * 1000, log: app.log, run: () => turnOffIdleCouriers(db) }),
   // Reclamos sin respuesta del comercio a tiempo → Voyya (ADR 0019).
   startIntervalWorker({ name: "claim-escalation", intervalMs: 5 * 60 * 1000, log: app.log, run: () => escalateOverdueClaims(db) }),
   // Comprobantes de transferencia y fotos de reclamos: se guardan 60 días (ADR 0095).

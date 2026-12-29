@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { CurrentDelivery, DeliveryActions, NextDelivery } from "@/components/current-delivery";
 import { Icon, type IconName } from "@/components/icon";
+import { PendingReturns, ReturnDelivery } from "@/components/return-delivery";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui";
 import { useMe, useMyDeliveries } from "@/lib/api";
@@ -130,6 +131,8 @@ export default function ActiveScreen() {
           )}
           {current && <LocationNotice place="top" />}
 
+          <PendingReturns vehicle={vehicle} />
+
           {!current && (
             <View style={styles.empty}>
               <Text style={[styles.title, { color: t.text }]} accessibilityRole="header">
@@ -144,7 +147,12 @@ export default function ActiveScreen() {
             </View>
           )}
 
-          {current && <CurrentDelivery delivery={current} status={current.status} vehicle={vehicle} />}
+          {current &&
+            (current.status === "DELIVERY_FAILED" ? (
+              <ReturnDelivery delivery={current} vehicle={vehicle} />
+            ) : (
+              <CurrentDelivery delivery={current} status={current.status} vehicle={vehicle} />
+            ))}
 
           {rest.length > 0 && (
             <View>
