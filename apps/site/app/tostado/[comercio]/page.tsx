@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- las fotos las sirve la API */
-import { formatARSWhole } from "@pedilo/domain";
+import { formatARSWhole, offerConditions } from "@pedilo/domain";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -74,7 +74,7 @@ export default async function MerchantPage({ params }: PageProps<"/tostado/[come
       closedLabel({ opensNext: branch ? opensNext(branch) : null, schedulingEnabled: branch?.scheduling.enabled ?? false, paused: merchant.paused }));
   const rating = ratingLabel(page.rating);
   const delivers = merchant.branches.some((b) => b.acceptsDelivery && b.zones.length > 0);
-  const eta = etaLabel({ prepMinutes: merchant.prepMinutes, acceptsDelivery: delivers });
+  const eta = etaLabel({ prepMinutes: merchant.prepMinutes, acceptsDelivery: delivers, scheduledOnly: branch?.scheduling.scheduledOnly ?? false, scheduleLeadMinutes: branch?.scheduling.leadMinutes ?? null });
   const url = `${SITE_URL}/tostado/${merchant.slug}`;
   const rubroName = rubro && (SHORT_RUBRO[rubro.slug] ?? rubro.name);
 
@@ -148,7 +148,7 @@ export default async function MerchantPage({ params }: PageProps<"/tostado/[come
           </div>
           {eta && (
             <div>
-              <dt>{merchant.delayMinutes ? "Con demora" : "Demora"}</dt>
+              <dt>{branch?.scheduling.scheduledOnly ? "Por encargo" : merchant.delayMinutes ? "Con demora" : "Demora"}</dt>
               <dd>{eta}</dd>
             </div>
           )}
@@ -171,7 +171,7 @@ export default async function MerchantPage({ params }: PageProps<"/tostado/[come
             <span className="label">{o.label}</span>
             <span className="row-text">
               <strong>{o.title}</strong>
-              {o.productNames && <span className="meta">En {o.productNames.join(", ")}</span>}
+              <span className="meta">{offerConditions(o)}</span>
             </span>
           </div>
         ))}

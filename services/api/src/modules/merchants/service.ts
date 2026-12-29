@@ -18,6 +18,7 @@ import {
   onboardingProblems,
   type OpeningRange,
   parseTime,
+  scheduleLeavesRoom,
   validateSchedule,
 } from "@pedilo/domain";
 import { and, asc, desc, eq, gte, inArray, isNull, like, or, type SQL, sql } from "drizzle-orm";
@@ -109,6 +110,8 @@ export interface SchedulingDto {
   maxDays: number;
   /** Pedidos por franja de 30 min; null = sin límite. */
   slotCapacity: number | null;
+  /** Pedidos programados por día (ADR 0122); null = sin límite. */
+  dayCapacity: number | null;
 }
 
 export interface OpeningRangeDto {
@@ -263,6 +266,7 @@ function toBranchDto(b: BranchRow, hours: BusinessHoursRow[], zones: DeliveryZon
       leadMinutes: b.scheduleLeadMinutes,
       maxDays: b.scheduleMaxDays,
       slotCapacity: b.slotCapacity,
+      dayCapacity: b.dayCapacity,
     },
     hours: hours
       .filter((h) => h.branchId === b.id)
@@ -492,6 +496,9 @@ export async function getMerchantForMember(
 // Alta y perfil
 // ---------------------------------------------------------------------------
 
+/** Comercios sin aprobar por persona (ADR 0125): cada uno tiene su cupo de IA y su lugar para fotos. */
+export const MAX_UNAPPROVED_MERCHANTS = 3;
+
 export async function registerMerchant(
   db: Db,
   input: RegisterMerchantInput,
@@ -499,6 +506,21 @@ export async function registerMerchant(
 ): Promise<MerchantDetailDto> {
   return db.transaction(async (tx) => {
     await assertMerchantCategory(tx, input.categoryId);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`register-merchant:${actor.userId}`}))`);
+    const open = await tx
+      .select({ id: merchants.id })
+      .from(merchants)
+      .innerJoin(merchantMembers, eq(merchantMembers.merchantId, merchants.id))
+      .where(
+        and(
+          eq(merchantMembers.userId, actor.userId),
+          eq(merchantMembers.role, MerchantRole.OWNER),
+          inArray(merchants.status, [MerchantStatus.DRAFT, MerchantStatus.PENDING_REVIEW, MerchantStatus.REJECTED]),
+        ),
+      );
+    if (open.length >= MAX_UNAPPROVED_MERCHANTS) {
+      throw conflict(`Ya tenés ${open.length} comercios sin aprobar. Terminá uno antes de sumar otro.`, { reason: "TOO_MANY_UNAPPROVED" });
+    }
     const [row] = await tx
       .insert(merchants)
       .values({
@@ -814,6 +836,13 @@ export async function createBranch(
   });
 }
 
+/** Con más anticipación que días hacia adelante no quedaría ninguna franja para elegir (ADR 0122). */
+function assertScheduleRoom(leadMinutes: number, maxDays: number) {
+  if (!scheduleLeavesRoom(leadMinutes, maxDays)) {
+    throw badRequest("Con esa anticipación no queda ningún día para elegir: sumá más días hacia adelante", { field: "scheduling.maxDays" });
+  }
+}
+
 function schedulingColumns(s: Partial<SchedulingDto> | undefined) {
   return {
     ...(s?.enabled !== undefined && { schedulingEnabled: s.enabled }),
@@ -821,6 +850,7 @@ function schedulingColumns(s: Partial<SchedulingDto> | undefined) {
     ...(s?.leadMinutes !== undefined && { scheduleLeadMinutes: s.leadMinutes }),
     ...(s?.maxDays !== undefined && { scheduleMaxDays: s.maxDays }),
     ...(s?.slotCapacity !== undefined && { slotCapacity: s.slotCapacity }),
+    ...(s?.dayCapacity !== undefined && { dayCapacity: s.dayCapacity }),
   };
 }
 
@@ -912,6 +942,9 @@ export async function updateBranch(
     const scheduledOnly = input.scheduling?.scheduledOnly ?? current.scheduledOnly;
     if (scheduledOnly && !schedulingEnabled) {
       throw badRequest("Para aceptar solo programados, activá los pedidos programados", { field: "scheduling.scheduledOnly" });
+    }
+    if (input.scheduling && schedulingEnabled) {
+      assertScheduleRoom(input.scheduling.leadMinutes ?? current.scheduleLeadMinutes, input.scheduling.maxDays ?? current.scheduleMaxDays);
     }
     const timezone = input.cityId !== undefined ? await cityTimezone(tx, input.cityId) : undefined;
 
@@ -1158,6 +1191,26 @@ export async function merchantListedCondition(db: DbOrTx): Promise<SQL> {
   )!;
 }
 
+/**
+ * Por qué el comercio no aparece en la app, o null si aparece: no se le cobra publicidad que nadie
+ * va a ver (ADR 0128). Son las condiciones de `merchantListedCondition`; con `cityId`, además una
+ * sucursal activa en esa ciudad.
+ */
+export async function merchantHiddenReason(db: DbOrTx, merchantId: string, cityId?: string): Promise<string | null> {
+  const [m] = await db.select().from(merchants).where(eq(merchants.id, merchantId));
+  if (!m) throw notFound("Comercio");
+  if (m.status !== MerchantStatus.APPROVED) return "Tu comercio todavía no está publicado en la app.";
+  if (m.billingPausedAt) return "Tu comercio no aparece en la app por un pago pendiente. Ponete al día y después hacé tu publicidad.";
+  const [listed] = await db.select({ id: merchants.id }).from(merchants).where(and(eq(merchants.id, merchantId), await merchantListedCondition(db)));
+  if (!listed) return "Tu comercio no aparece en la app hasta que conectes Mercado Pago.";
+  const [branch] = await db
+    .select({ id: branches.id })
+    .from(branches)
+    .where(and(eq(branches.merchantId, merchantId), eq(branches.active, true), cityId ? eq(branches.cityId, cityId) : undefined))
+    .limit(1);
+  return branch ? null : cityId ? "No tenés una sucursal activa en esa ciudad." : "No tenés ninguna sucursal activa.";
+}
+
 /** El admin deja (o no) que el comercio aparezca en la app sin Mercado Pago. */
 export async function setCardPaymentExempt(db: Db, merchantId: string, exempt: boolean, actor: Actor): Promise<AdminMerchantDetailDto> {
   await db.transaction(async (tx) => {
@@ -1368,6 +1421,8 @@ export interface CityMerchantDto {
   schedulingEnabled: boolean;
   /** Todas las sucursales activas de esta ciudad requieren pedidos programados. */
   scheduledOnly: boolean;
+  /** Solo por encargo: la anticipación más corta entre sus sucursales, en minutos (ADR 0122). */
+  scheduleLeadMinutes: number | null;
   /** Aprobado hace poco (`NEW_MERCHANT_DAYS`): «Nuevo en Voyya». */
   isNew: boolean;
   /** Su rubro es de comida (categoría de cobro gastronomía): entra en «Platos para probar» (ADR 0073). */
@@ -1488,6 +1543,7 @@ async function loadCityMerchants(db: Db, citySlug: string, opts: CityMerchantFil
       opensNext,
       schedulingEnabled: here.some((b) => b.scheduling.enabled),
       scheduledOnly: here.length > 0 && here.every((b) => b.scheduling.scheduledOnly),
+      scheduleLeadMinutes: here.length > 0 && here.every((b) => b.scheduling.scheduledOnly) ? Math.min(...here.map((b) => b.scheduling.leadMinutes)) : null,
       isNew: now.getTime() - approvedAt.getTime() < NEW_MERCHANT_DAYS * 86_400_000,
       food: foodRubros.has(merchant.categoryId),
       homemade: merchant.homemade,

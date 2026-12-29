@@ -116,6 +116,7 @@ const publicMenuSchema = z.object({
             leadMinutes: z.number().int(),
             maxDays: z.number().int(),
             slotCapacity: z.number().int().nullable(),
+            dayCapacity: z.number().int().nullable(),
           })
           .describe("Pedidos programados; las franjas libres salen de GET /public/merchants/{slug}/branches/{branchId}/slots"),
         zones: z.array(

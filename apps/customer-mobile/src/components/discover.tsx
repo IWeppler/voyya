@@ -100,6 +100,6 @@ const styles = StyleSheet.create({
   heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.lg, gap: space.sm },
   title: { flexShrink: 1, fontFamily: font.display, fontSize: 21, fontWeight: "700", letterSpacing: -0.3 },
   tabs: { gap: space.sm, paddingHorizontal: space.lg },
-  tab: { borderRadius: radius.pill, paddingHorizontal: space.md, height: 38, justifyContent: "center" },
+  tab: { borderRadius: radius.pill, paddingHorizontal: space.md, minHeight: 44, justifyContent: "center" },
   tabText: { fontSize: 14, fontWeight: "600" },
 });

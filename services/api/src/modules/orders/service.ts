@@ -19,8 +19,10 @@ import {
   zonesForDropoff,
   orderStatusForDeliveryStatus,
   type OpeningRange,
+  localDateKey,
   parseTime,
   paymentStateMachine,
+  SCHEDULED_ACCEPT_MAX_MINUTES,
   scheduleSlots,
   merchantOrderActions,
   OrderStatus,
@@ -42,12 +44,12 @@ import { media, mediaPath, mediaUrl, processImage } from "../../lib/media";
 import { getProductsForOrder } from "../menu/service";
 import { trackOrderStatus } from "./analytics";
 import { enqueueOrderEmail, type OrderEmailKind } from "../notifications/email";
-import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken, skipPendingNotifications } from "../notifications/service";
+import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken, skipPendingNotifications, unansweredTag } from "../notifications/service";
 import { isMerchantBanner } from "../ads/service";
 import { isCampaign } from "../campaigns/service";
 import { type Actor, recordAudit } from "../audit/service";
 import { auditLogs } from "../audit/schema";
-import { accrueOrderCommission, accrueServiceFee, creditPlatformPromotion, currentServiceFee } from "../billing/service";
+import { accrueOrderCommission, accrueServiceFee, currentServiceFee } from "../billing/service";
 import { assertOfflineOrderCredit } from "../billing/settlements";
 import {
   cancelDeliveriesForOrder,
@@ -86,6 +88,7 @@ import {
   resolvePlatformPromotion,
   reversePlatformPromotion,
 } from "../promotions/platform";
+import { settlePlatformCredit } from "../promotions/credit-review";
 import { isMerchantOffer, phoneKey, redeemPromotion, resolveOrderPromotion, reverseOrderPromotion, samePhone } from "../promotions/service";
 import {
   LeakCheckAnswer,
@@ -386,18 +389,19 @@ export function assertTrackingToken(secret: string, orderId: string, token: stri
 /** Plazo por defecto para que el comercio acepte un pedido (configurable con ORDER_ACCEPT_TIMEOUT_MINUTES). */
 export const DEFAULT_ACCEPT_TIMEOUT_MS = 15 * 60 * 1000;
 
-/** Programados: el comercio tiene hasta 30 min antes de la franja para aceptar (ADR 0011). */
+/** Programados: nunca queda sin responder a menos de 30 min de la franja (ADR 0011). */
 export const SCHEDULED_ACCEPT_MARGIN_MS = 30 * 60 * 1000;
 
 /**
- * Plazo para aceptar. Inmediato: ahora + timeout. Programado: hasta 30 min antes de la franja,
- * pero nunca menos que el timeout normal ni después del inicio de la franja.
+ * Plazo para aceptar. Inmediato: ahora + timeout. Programado: hasta 12 horas (ADR 0122) o 30 min
+ * antes de la franja, lo que pase primero; nunca menos que el timeout normal ni después de la franja.
  */
 function acceptDeadline(now: Date, timeoutMs: number, scheduledFor: Date | null): Date {
   const normal = now.getTime() + timeoutMs;
   if (!scheduledFor) return new Date(normal);
   const slot = scheduledFor.getTime();
-  return new Date(Math.min(slot, Math.max(normal, slot - SCHEDULED_ACCEPT_MARGIN_MS)));
+  const latest = Math.min(slot - SCHEDULED_ACCEPT_MARGIN_MS, now.getTime() + SCHEDULED_ACCEPT_MAX_MINUTES * 60_000);
+  return new Date(Math.min(slot, Math.max(normal, latest)));
 }
 
 function branchRanges(b: Pick<PublicBranchDto, "hours">): OpeningRange[] {
@@ -431,6 +435,8 @@ export interface CreateOrderInput {
   notes?: string | null | undefined;
   /** Cupón del comercio (ADR 0030). Sin cupón, se aplica sola la mejor oferta vigente. */
   couponCode?: string | null | undefined;
+  /** El total que vio el cliente al confirmar: si ahora es más, 409 TOTAL_CHANGED (ADR 0128). */
+  expectedTotalMinor?: number | null | undefined;
   /** Efectivo por defecto. */
   paymentMethod?: "CASH" | "TRANSFER" | "MERCADO_PAGO" | undefined;
   /** Efectivo: con cuánto paga, para el vuelto (ADR 0037). Tiene que cubrir el total. */
@@ -521,7 +527,6 @@ export async function createOrder(
   if (paymentMethod === PaymentMethod.MERCADO_PAGO && !merchant.payment.card) {
     throw conflict("Este comercio no acepta tarjeta", { reason: "PAYMENT_METHOD_NOT_AVAILABLE" });
   }
-  const digital = paymentMethod === PaymentMethod.MERCADO_PAGO;
   if (paymentMethod === PaymentMethod.CASH && !merchant.payment.cash) {
     throw conflict("Este comercio no acepta efectivo", { reason: "PAYMENT_METHOD_NOT_AVAILABLE" });
   }
@@ -575,7 +580,7 @@ export async function createOrder(
 
   // Promo del comercio (ADR 0030): la mejor oferta o el cupón. Un cupón inválido corta acá. Si el
   // código es de Voyya, el comercio aplica solo su oferta y el cupón va a la promo de Voyya.
-  const platformCode = await isPlatformCouponCode(db, input.couponCode);
+  const platformCode = await isPlatformCouponCode(db, input.couponCode, { merchantId: merchant.id, cityId: branch.cityId }, now);
   const { applied: promo } = await resolveOrderPromotion(db, {
     merchantId: merchant.id,
     customerUserId: opts.customerUserId ?? null,
@@ -606,6 +611,13 @@ export async function createOrder(
   // Tarifa de servicio (ADR 0049): la paga el cliente y es de Voyya. No entra en la comisión.
   const serviceFeeMinor = await currentServiceFee(db, now);
   const totalMinor = subtotalMinor - discountMinor - platformDiscountMinor + deliveryFeeMinor + serviceFeeMinor;
+  // Lo que el cliente vio al confirmar: si ahora sale más (venció la oferta, cambió un precio), que lo sepa antes (ADR 0128).
+  if (input.expectedTotalMinor != null && totalMinor > input.expectedTotalMinor) {
+    throw conflict("El total cambió recién. Revisalo y confirmá de nuevo.", { reason: "TOTAL_CHANGED", totalMinor });
+  }
+  // Si los descuentos cubren todo no hay nada que cobrar: entra directo, ya pagado (ADR 0124).
+  const free = paymentMethod === PaymentMethod.MERCADO_PAGO && totalMinor <= 0;
+  const digital = paymentMethod === PaymentMethod.MERCADO_PAGO && !free;
   if (paymentMethod === PaymentMethod.CASH && input.cashPaysWithMinor != null && input.cashPaysWithMinor < totalMinor) {
     throw badRequest("Con ese monto no llegás al total del pedido", { field: "cashPaysWithMinor", totalMinor });
   }
@@ -617,6 +629,16 @@ export async function createOrder(
         const replay = await findByIdempotencyKey(tx, idempotencyKey, opts.customerUserId ?? null);
         if (replay) return { id: replay.id, replayed: true };
         await assertOfflineOrderCredit(tx, merchant.id, serviceFeeMinor);
+      }
+      if (scheduledFor && branch.scheduling.dayCapacity !== null) {
+        // Primero el día y después la franja: siempre en ese orden, para no trabarse entre sí.
+        const day = localDateKey(scheduledFor, branch.timezone);
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`day:${branch.id}:${day}`}))`);
+        const taken = await takenByDay(tx, branch.id, branch.timezone, scheduledFor, scheduledFor);
+        if ((taken.get(day) ?? 0) >= branch.scheduling.dayCapacity) {
+          // Mismo motivo que la franja llena: las apps instaladas ya saben ofrecer otro horario.
+          throw conflict("Ese día ya no toma más pedidos. Elegí otro.", { reason: "SLOT_FULL" });
+        }
       }
       if (scheduledFor && branch.scheduling.slotCapacity !== null) {
         // Un lock por franja: dos pedidos simultáneos no pueden pasarse del cupo.
@@ -630,6 +652,7 @@ export async function createOrder(
           throw conflict("Ese horario se llenó. Elegí otro.", { reason: "SLOT_FULL" });
         }
       }
+      const acceptDeadlineAt = digital ? null : acceptDeadline(now, opts.acceptTimeoutMs ?? DEFAULT_ACCEPT_TIMEOUT_MS, scheduledFor);
       const [row] = await tx
         .insert(orders)
         .values({
@@ -645,7 +668,8 @@ export async function createOrder(
           status: digital ? OrderStatus.PENDING_PAYMENT : OrderStatus.PLACED,
           fulfillmentType: input.fulfillmentType,
           paymentMethod,
-          paymentStatus: PaymentStatus.PENDING,
+          paymentStatus: free ? PaymentStatus.APPROVED : PaymentStatus.PENDING,
+          ...(free && { paymentConfirmedAt: now }),
           transferDetails,
           scheduledFor,
           customerName: input.customer.name,
@@ -681,7 +705,7 @@ export async function createOrder(
           sourceId: source?.id ?? null,
           idempotencyKey,
           // Con tarjeta el plazo para aceptar corre desde que se aprueba el pago.
-          acceptDeadlineAt: digital ? null : acceptDeadline(now, opts.acceptTimeoutMs ?? DEFAULT_ACCEPT_TIMEOUT_MS, scheduledFor),
+          acceptDeadlineAt,
           // Con tarjeta se estima cuando se aprueba el pago (pasa a PLACED).
           ...(!digital &&
             etaColumns(
@@ -722,7 +746,8 @@ export async function createOrder(
         totalMinor,
         scheduledFor,
         timezone: branch.timezone,
-      });
+        acceptDeadlineAt,
+      }, now);
       return { id, replayed: false };
     });
     return { order: await loadOrder(db, orderId.id), trackingToken: trackingToken(opts.secret, orderId.id), replayed: orderId.replayed };
@@ -827,7 +852,7 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
     if (!reason?.startsWith("COUPON_")) throw err;
     couponError = { reason, message: (err as Error).message };
   };
-  const platformCode = await isPlatformCouponCode(db, input.couponCode);
+  const platformCode = await isPlatformCouponCode(db, input.couponCode, { merchantId: merchant.id, cityId: branch.cityId }, now);
   let resolved;
   try {
     resolved = await resolveOrderPromotion(db, { ...req, couponCode: platformCode ? null : input.couponCode });
@@ -968,6 +993,7 @@ export interface OrderClaimSummary {
   merchantId: string;
   /** Cuenta del cliente (null en pedidos viejos de invitado). */
   customerUserId: string | null;
+  createdAt: Date;
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   subtotalMinor: number;
@@ -999,6 +1025,7 @@ async function claimSummary(db: DbOrTx, row: OrderRow): Promise<OrderClaimSummar
     code: row.code,
     merchantId: row.merchantId,
     customerUserId: row.customerUserId,
+    createdAt: row.createdAt,
     status: row.status,
     paymentMethod: row.paymentMethod,
     subtotalMinor: row.subtotalMinor,
@@ -1424,10 +1451,31 @@ export async function transitionMerchantOrder(
 /** Cuánto antes del horario de un programado se le recuerda al comercio que lo empiece. */
 export const SCHEDULED_REMINDER_MINUTES = 60;
 
-/** Aviso push al comercio una hora antes del horario de un pedido programado (o ya, si falta menos). */
+/**
+ * Avisos push al comercio de un programado aceptado: el día anterior a la misma hora, si se pidió con
+ * tiempo (ADR 0122), y una hora antes (o ya, si falta menos).
+ */
 async function enqueueScheduledReminder(tx: Tx, row: OrderRow, scheduledFor: Date): Promise<void> {
   const { timezone } = await getBranchSummary(tx, row.branchId);
   const at = new Intl.DateTimeFormat("es-AR", { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(scheduledFor);
+  const who = `${row.customerName} · ${row.fulfillmentType === FulfillmentType.PICKUP ? "Retira" : "Envío"}`;
+  const dayBefore = scheduledFor.getTime() - 24 * 60 * 60_000;
+  if (dayBefore > Date.now() + 60 * 60_000) {
+    await enqueueNotification(tx, {
+      kind: "SCHEDULED_REMINDER",
+      audience: "MERCHANT",
+      merchantId: row.merchantId,
+      orderId: row.id,
+      payload: {
+        title: `Mañana a las ${at} · ${row.code}`,
+        body: `${who}. Fijate que tengas todo para prepararlo.`,
+        url: `/m/${row.merchantId}/orders`,
+        tag: `scheduled-${row.id}`,
+        expiresAt: new Date(scheduledFor.getTime() - 2 * SCHEDULED_REMINDER_MINUTES * 60_000).toISOString(),
+      },
+      sendAt: new Date(dayBefore),
+    });
+  }
   await enqueueNotification(tx, {
     kind: "SCHEDULED_REMINDER",
     audience: "MERCHANT",
@@ -1435,7 +1483,7 @@ async function enqueueScheduledReminder(tx: Tx, row: OrderRow, scheduledFor: Dat
     orderId: row.id,
     payload: {
       title: `Programado para las ${at} · ${row.code}`,
-      body: `${row.customerName} · ${row.fulfillmentType === FulfillmentType.PICKUP ? "Retira" : "Envío"}. Empezá a prepararlo.`,
+      body: `${who}. Falta una hora: que esté listo a tiempo.`,
       url: `/m/${row.merchantId}/orders`,
       tag: `scheduled-${row.id}`,
       expiresAt: scheduledFor.toISOString(),
@@ -1456,9 +1504,11 @@ async function applyTransition(
   // pendiente: puede haber llegado igual y el comercio tiene que poder registrarla (para devolverla).
   // Pago con tarjeta aprobado en un pedido que no sigue: hay que devolverlo (SPEC §8.2.2).
   const refundDigital =
-    RELEASES_SLOT.includes(to) && row.paymentMethod === PaymentMethod.MERCADO_PAGO && row.paymentStatus === PaymentStatus.APPROVED;
+    RELEASES_SLOT.includes(to) && row.paymentMethod === PaymentMethod.MERCADO_PAGO && row.paymentStatus === PaymentStatus.APPROVED && row.totalMinor > 0;
   const dropCash =
     RELEASES_SLOT.includes(to) && row.paymentMethod === PaymentMethod.CASH && row.paymentStatus === PaymentStatus.PENDING;
+  // Respondido (o vencido): ya no hay que insistirle al comercio (ADR 0122).
+  if (row.status === OrderStatus.PLACED && row.scheduledFor) await skipPendingNotifications(tx, unansweredTag(row.id), `Pasó a ${to}`);
   const stage = ETA_STAGE[to];
   // El tiempo de preparación cuenta desde que se acepta; listo y en camino solo miran el viaje.
   const eta = stage ? etaColumns(row, stage, stage === "KITCHEN" ? await prepMinutesNow(tx, row.merchantId, at) : null, at) : null;
@@ -1504,8 +1554,8 @@ async function applyTransition(
   // El pedido no siguió: el uso de la promo vuelve al cupo (ADR 0030).
   if (RELEASES_SLOT.includes(to) && row.promotionId) await reverseOrderPromotion(tx, row.id);
   if (RELEASES_SLOT.includes(to) && row.platformPromotionId) await reversePlatformPromotion(tx, row.id);
-  // Promo de Voyya (ADR 0047): el descuento se le acredita al comercio, pague como pague el cliente.
-  if (to === OrderStatus.PICKED_UP || to === OrderStatus.DELIVERED) await creditPlatformPromotion(tx, updated!);
+  // Promo de Voyya (ADR 0047): el descuento se le acredita al comercio, salvo que haya que revisarlo (ADR 0129).
+  if (to === OrderStatus.PICKED_UP || to === OrderStatus.DELIVERED) await settlePlatformCredit(tx, updated!, at);
   if (refundDigital) {
     for (const listener of paidCancelListeners) await listener(tx, { orderId: row.id, reason: actor.reason ?? `Pedido ${to.toLowerCase()}` });
   }
@@ -1605,7 +1655,7 @@ async function enqueueStatusPush(
           : to === OrderStatus.DELIVERED
             ? { title: "¡Llegó tu pedido!", body: `Contanos cómo estuvo ${merchant}.` }
             : to === OrderStatus.DELIVERY_FAILED
-              ? { title: "No pudieron entregar tu pedido", body: `${actor.reason ?? "Hubo un problema con la entrega"}. Escribile a ${merchant}.` }
+              ? { title: "No pudieron entregar tu pedido", body: `${actor.reason ?? "Hubo un problema con la entrega"}. Escribile a ${merchant} o hacé un reclamo desde el pedido.` }
               : to === OrderStatus.REJECTED
                 ? { title: `${merchant} no pudo tomar tu pedido`, body: `${why.trim() || "Probá con otro comercio."}${refundNote}`.trim() }
                 : to === OrderStatus.CANCELLED
@@ -1923,6 +1973,27 @@ export interface BranchSlotsDto {
   slots: Array<{ startsAt: string; available: boolean }>;
 }
 
+/** Programados que ocupan lugar, por día local de la sucursal, en los días de `from` a `to`. */
+async function takenByDay(db: DbOrTx, branchId: string, timezone: string, from: Date, to: Date): Promise<Map<string, number>> {
+  const day = 24 * 60 * 60_000;
+  const rows = await db
+    .select({ at: orders.scheduledFor, n: count() })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.branchId, branchId),
+        // Un día de más a cada lado: los bordes del día local los decide `localDateKey`.
+        gte(orders.scheduledFor, new Date(from.getTime() - day)),
+        lte(orders.scheduledFor, new Date(to.getTime() + day)),
+        notInArray(orders.status, RELEASES_SLOT),
+      ),
+    )
+    .groupBy(orders.scheduledFor);
+  const taken = new Map<string, number>();
+  for (const r of rows) if (r.at) taken.set(localDateKey(r.at, timezone), (taken.get(localDateKey(r.at, timezone)) ?? 0) + r.n);
+  return taken;
+}
+
 /** Franjas para programar un pedido. Vacío si la sucursal no acepta programados. */
 export async function listBranchSlots(db: Db, slug: string, branchId: string, now = new Date()): Promise<BranchSlotsDto> {
   const merchant = await findApprovedMerchantBySlug(db, slug, now);
@@ -1932,6 +2003,9 @@ export async function listBranchSlots(db: Db, slug: string, branchId: string, no
 
   const slots = scheduleSlots(branchRanges(branch), branch.timezone, now, { ...branch.scheduling, closures: branch.closures });
   const capacity = branch.scheduling.slotCapacity;
+  const dayCapacity = branch.scheduling.dayCapacity;
+  const byDay = dayCapacity !== null && slots.length > 0 ? await takenByDay(db, branch.id, branch.timezone, slots[0]!, slots.at(-1)!) : null;
+  const dayFull = (s: Date) => byDay !== null && (byDay.get(localDateKey(s, branch.timezone)) ?? 0) >= dayCapacity!;
   const taken = new Map<number, number>();
   if (capacity !== null && slots.length > 0) {
     const rows = await db
@@ -1952,7 +2026,7 @@ export async function listBranchSlots(db: Db, slug: string, branchId: string, no
     timezone: branch.timezone,
     slots: slots.map((s) => ({
       startsAt: s.toISOString(),
-      available: capacity === null || (taken.get(s.getTime()) ?? 0) < capacity,
+      available: !dayFull(s) && (capacity === null || (taken.get(s.getTime()) ?? 0) < capacity),
     })),
   };
 }
@@ -2055,12 +2129,13 @@ export async function markOrderPaid(tx: Tx, orderId: string, opts: { acceptTimeo
   const [row] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("update");
   if (!row || row.status !== OrderStatus.PENDING_PAYMENT) return false;
   const now = opts.now ?? new Date();
+  const acceptDeadlineAt = acceptDeadline(now, opts.acceptTimeoutMs ?? DEFAULT_ACCEPT_TIMEOUT_MS, row.scheduledFor);
   await tx
     .update(orders)
     .set({
       paymentStatus: PaymentStatus.APPROVED,
       paymentConfirmedAt: now,
-      acceptDeadlineAt: acceptDeadline(now, opts.acceptTimeoutMs ?? DEFAULT_ACCEPT_TIMEOUT_MS, row.scheduledFor),
+      acceptDeadlineAt,
     })
     .where(eq(orders.id, row.id));
   const [fresh] = await tx.select().from(orders).where(eq(orders.id, row.id));
@@ -2074,7 +2149,8 @@ export async function markOrderPaid(tx: Tx, orderId: string, opts: { acceptTimeo
     fulfillmentType: row.fulfillmentType,
     totalMinor: row.totalMinor,
     scheduledFor: row.scheduledFor,
-  });
+    acceptDeadlineAt,
+  }, now);
   return true;
 }
 

@@ -23,6 +23,7 @@ export const PAYMENT_STATUS_LABELS: Record<string, string> = {
   REFUNDED: "Devuelto",
   REFUND_BLOCKED: "No se pudo devolver",
   MANUAL_REVIEW: "Para revisar",
+  CHARGEBACK: "Contracargo",
 };
 
 /** WhatsApp con el número argentino completo: 54 9 + los últimos 10 dígitos. */

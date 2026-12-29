@@ -18,6 +18,9 @@ import { cn } from "@/lib/utils";
 type Image = { url: string; status: keyof typeof PROMO_IMAGE_STATUS_LABELS; rejectionReason: string | null } | null;
 
 const STATUS_VARIANT = { IN_REVIEW: "secondary", APPROVED: "default", REJECTED: "destructive" } as const;
+/** El mismo degradé que la app (offer-row.tsx). */
+const ZONE_FADE =
+  "linear-gradient(to bottom, rgb(10 20 22 / 0), rgb(10 20 22 / 0.12) 15%, rgb(10 20 22 / 0.45) 32%, rgb(10 20 22 / 0.78) 50%, rgb(10 20 22 / 0.92) 70%, rgb(10 20 22 / 0.97))";
 const ZONE_PCT = `${PROMO_IMAGE.textZone * 100}%`;
 
 /**
@@ -28,6 +31,7 @@ const ZONE_PCT = `${PROMO_IMAGE.textZone * 100}%`;
 export function PromotionImageCard({
   image,
   label,
+  conditions,
   merchantName,
   upload,
   remove,
@@ -35,6 +39,8 @@ export function PromotionImageCard({
   image: Image;
   /** El descuento como lo escribe la app: «20% off». */
   label: string;
+  /** Mínimo, tope y a qué aplica: también los pone la app (ADR 0128). */
+  conditions: string;
   merchantName: string;
   upload: (prev: FormState, formData: FormData) => Promise<FormState>;
   remove: () => Promise<FormState>;
@@ -109,8 +115,8 @@ export function PromotionImageCard({
           {image && !preview && <Badge variant={STATUS_VARIANT[image.status]}>{PROMO_IMAGE_STATUS_LABELS[image.status]}</Badge>}
         </CardTitle>
         <CardDescription className="max-w-[65ch] text-pretty">
-          Diseñala como quieras: con tu foto, en Canva o con un diseñador. La franja de abajo la ocupa Voyya con el descuento y el nombre de tu
-          comercio, así que no pongas nada importante ahí. La revisamos en segundos y aparece sola.
+          Diseñala como quieras: con tu foto, en Canva o con un diseñador. La franja de abajo la ocupa Voyya con el descuento, sus condiciones y el nombre de
+          tu comercio, así que no pongas nada importante ahí. La revisamos en segundos y aparece sola.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_auto]">
@@ -210,7 +216,7 @@ export function PromotionImageCard({
         </form>
 
         <aside className="grid justify-items-center gap-3 lg:sticky lg:top-20">
-          <OfferPreview imageUrl={shownUrl} focus={preview ? focus : null} label={label} merchantName={merchantName} guide={guide} />
+          <OfferPreview imageUrl={shownUrl} focus={preview ? focus : null} label={label} conditions={conditions} merchantName={merchantName} guide={guide} />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={guide} onChange={(e) => setGuide(e.target.checked)} className="size-4 accent-primary" />
             Marcar la franja de Voyya
@@ -230,12 +236,15 @@ function OfferPreview({
   imageUrl,
   focus,
   label,
+  conditions,
   merchantName,
   guide,
 }: {
   imageUrl: string | null;
   focus: { x: number; y: number } | null;
   label: string;
+  /** Mínimo, tope y a qué aplica: también los pone la app (ADR 0128). */
+  conditions: string;
   merchantName: string;
   guide: boolean;
 }) {
@@ -249,10 +258,11 @@ function OfferPreview({
           <div className="flex size-full items-start justify-center pt-8 text-xs text-muted-foreground">Tu imagen va acá</div>
         )}
         <div className="absolute inset-x-0 bottom-0 flex flex-col justify-end" style={{ height: `calc(${ZONE_PCT} + 1.5rem)` }}>
-          <div className="absolute inset-0 bg-gradient-to-b from-black/0 via-black/55 to-black/80" />
-          <div className="relative px-4 pb-3">
-            <p className="truncate font-heading text-2xl leading-tight font-extrabold tracking-tight text-white">{label}</p>
-            <p className="truncate text-[13px] font-semibold text-white/90">{merchantName}</p>
+          <div className="absolute inset-0" style={{ backgroundImage: ZONE_FADE }} />
+          <div className="relative px-4 pb-2">
+            <p className="truncate font-heading text-[22px] leading-tight font-extrabold tracking-tight text-white">{label}</p>
+            <p className="truncate text-[13px] leading-4 font-bold text-white">{conditions}</p>
+            <p className="truncate text-xs font-semibold text-white/90">{merchantName}</p>
           </div>
         </div>
         {guide && (

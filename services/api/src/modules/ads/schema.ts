@@ -79,7 +79,7 @@ export const adBannerEvents = pgTable(
     bannerId: uuid("banner_id")
       .notNull()
       .references(() => adBanners.id, { onDelete: "cascade" }),
-    action: text("action").$type<"CREATED" | "EDITED" | "SUBMITTED" | "APPROVED" | "REJECTED" | "PAID" | "PAUSED" | "RESUMED">().notNull(),
+    action: text("action").$type<"CREATED" | "EDITED" | "SUBMITTED" | "APPROVED" | "REJECTED" | "PAID" | "REFUNDED" | "PAUSED" | "RESUMED">().notNull(),
     reason: text("reason"),
     actorUserId: uuid("actor_user_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -102,6 +102,10 @@ export const adCheckouts = pgTable(
     createdBy: uuid("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     paidAt: timestamp("paid_at", { withTimezone: true }),
+    /** La parte del pago que sobró y fue a favor en la liquidación. */
+    creditedMinor: integer("credited_minor").notNull().default(0),
+    /** Mercado Pago devolvió la plata (ADR 0128): deja de contar como ingreso. */
+    refundedAt: timestamp("refunded_at", { withTimezone: true }),
   },
   (t) => [
     index("ad_checkouts_banner_idx").on(t.bannerId, t.createdAt),

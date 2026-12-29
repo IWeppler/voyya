@@ -169,8 +169,8 @@ async function Local({ params }: Pick<Props, "params">) {
 
           <Card id="programados" className="scroll-mt-20">
             <CardHeader>
-              <CardTitle>Pedidos programados</CardTitle>
-              <CardDescription>Que el cliente elija para cuándo quiere el pedido.</CardDescription>
+              <CardTitle>Pedidos en el momento o por encargo</CardTitle>
+              <CardDescription>Por encargo, el cliente elige día y horario dentro de tu horario de atención.</CardDescription>
             </CardHeader>
             <CardContent>
               <SchedulingForm

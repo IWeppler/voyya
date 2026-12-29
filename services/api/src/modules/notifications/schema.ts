@@ -62,7 +62,9 @@ export const NotificationKind = {
   DELIVERY_OFFERED: "DELIVERY_OFFERED",
   /** Control de fugas (ADR 0038): al cliente, un rato después de que el comercio canceló. */
   LEAK_CHECK: "LEAK_CHECK",
-  /** Pedido programado: al comercio, una hora antes del horario (se descarta si ya avanzó). */
+  /** Al comercio: tiene un programado sin responder (ADR 0122). */
+  ORDER_UNANSWERED: "ORDER_UNANSWERED",
+  /** Pedido programado: al comercio, el día anterior y una hora antes (se descarta si ya avanzó). */
   SCHEDULED_REMINDER: "SCHEDULED_REMINDER",
   /** Al cliente: su pedido cambió de estado o el repartidor está llegando (ADR 0054). */
   ORDER_STATUS: "ORDER_STATUS",
@@ -84,6 +86,8 @@ export const NotificationKind = {
   AD_UPDATE: "AD_UPDATE",
   /** Al admin: Mercado Pago no completó una devolución (ADR 0114). */
   REFUND_BLOCKED: "REFUND_BLOCKED",
+  /** Al admin: un contracargo o una devolución hecha por fuera de Voyya (ADR 0124). */
+  PAYMENT_REVERSED: "PAYMENT_REVERSED",
   /** Al admin: Android o Apple rechazan los avisos a los celulares (ADR 0114). */
   PUSH_FAILING: "PUSH_FAILING",
   /** Al admin: un comercio espera revisión (ADR 0121). */

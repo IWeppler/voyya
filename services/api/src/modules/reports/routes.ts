@@ -506,6 +506,7 @@ export const reportRoutes: FastifyPluginAsyncZod<{ db: Db; timeZone: string }> =
             webhookErrors: z.number().int(),
             claims: z.number().int(),
             ads: z.number().int(),
+            platformCredits: z.number().int().describe("Créditos por promos de Voyya en revisión (ADR 0129)"),
             merchants: z.number().int(),
             couriers: z.number().int(),
             total: z.number().int(),

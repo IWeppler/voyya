@@ -1,10 +1,10 @@
-import type { DiscountType, PlatformBenefit, PlatformPromotionKind, PromotionKind } from "@pedilo/domain";
+import type { DiscountType, PlatformBenefit, PlatformCreditReason, PlatformPromotionKind, PromotionKind } from "@pedilo/domain";
 
 /** Revisión de la imagen propia de una promo (ADR 0103). */
 export const PromotionImageStatus = { IN_REVIEW: "IN_REVIEW", APPROVED: "APPROVED", REJECTED: "REJECTED" } as const;
 export type PromotionImageStatus = (typeof PromotionImageStatus)[keyof typeof PromotionImageStatus];
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../../lib/timestamps";
 // Solo para FKs (excepción documentada en ARCHITECTURE §4).
@@ -227,8 +227,21 @@ export const platformPromotionRedemptions = pgTable(
     status: text("status").$type<"APPLIED" | "REVERSED">().notNull().default("APPLIED"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     reversedAt: timestamp("reversed_at", { withTimezone: true }),
+    /**
+     * El crédito al comercio (ADR 0129): null hasta que el pedido se completa. HELD = espera la
+     * decisión del admin por `creditReasons`; REJECTED = no se acredita, con un motivo.
+     */
+    creditStatus: text("credit_status").$type<"CREDITED" | "HELD" | "REJECTED">(),
+    creditReasons: jsonb("credit_reasons").$type<PlatformCreditReason[]>(),
+    /** Cuándo se completó el pedido. */
+    creditAt: timestamp("credit_at", { withTimezone: true }),
+    creditNote: text("credit_note"),
+    creditReviewedAt: timestamp("credit_reviewed_at", { withTimezone: true }),
+    creditReviewedBy: uuid("credit_reviewed_by"),
   },
   (t) => [
+    index("platform_promotion_redemptions_held_idx").on(t.creditAt).where(sql`${t.creditStatus} = 'HELD'`),
+    check("platform_promotion_redemptions_credit_check", sql`${t.creditStatus} IN ('CREDITED', 'HELD', 'REJECTED')`),
     uniqueIndex("platform_promotion_redemptions_order_unique").on(t.orderId),
     index("platform_promotion_redemptions_customer_idx").on(t.promotionId, t.customerUserId),
     check("platform_promotion_redemptions_status_check", sql`${t.status} IN ('APPLIED', 'REVERSED')`),

@@ -122,6 +122,47 @@ export function validateSchedule(ranges: readonly OpeningRange[]): ScheduleProbl
 /** Duración de cada franja horaria para programar pedidos. */
 export const SLOT_MINUTES = 30;
 
+/** Límites de la configuración (ADR 0122). La anticipación va de 15 minutos a 7 días. */
+export const SCHEDULE_LIMITS = { minLeadMinutes: 15, maxLeadMinutes: 7 * MINUTES_PER_DAY, maxDays: 14 } as const;
+
+/** Desde esta anticipación es un encargo: el comercio lo prepara de un día para otro. */
+export const MADE_TO_ORDER_MINUTES = MINUTES_PER_DAY;
+
+/** «90 min», «2 h», «72 h», «5 días». */
+export function leadLabel(minutes: number): string {
+  if (minutes < 60 || minutes % 60 !== 0) return `${minutes} min`;
+  if (minutes > 3 * MINUTES_PER_DAY && minutes % MINUTES_PER_DAY === 0) return `${minutes / MINUTES_PER_DAY} días`;
+  return `${minutes / 60} h`;
+}
+
+/** El máximo de días tiene que dejar al menos un día para elegir después de la anticipación. */
+export function scheduleLeavesRoom(leadMinutes: number, maxDays: number): boolean {
+  return maxDays * MINUTES_PER_DAY > leadMinutes && (leadMinutes < MINUTES_PER_DAY || maxDays * MINUTES_PER_DAY >= leadMinutes + MINUTES_PER_DAY);
+}
+
+/** Cuánto tiene el comercio, como mucho, para responder un programado (ADR 0122). */
+export const SCHEDULED_ACCEPT_MAX_MINUTES = 12 * 60;
+
+const REMINDER_OFFSETS = [30, 120, 360];
+const QUIET_FROM = 22 * 60;
+const QUIET_TO = 8 * 60;
+
+/**
+ * Cuándo insistirle al comercio con un programado sin responder: a los 30 minutos, a las 2 y a las 6
+ * horas. Los que caen de noche (22 a 8, hora local) pasan a las 8. Nunca después del plazo.
+ */
+export function unansweredReminders(now: Date, deadline: Date, timeZone: string): Date[] {
+  const times = REMINDER_OFFSETS.map((offset) => {
+    const at = new Date(now.getTime() + offset * 60_000);
+    const { minute } = localWeekdayMinute(at, timeZone);
+    const quiet = minute >= QUIET_FROM || minute < QUIET_TO;
+    return at.getTime() + (quiet ? (QUIET_TO - minute + MINUTES_PER_DAY) % MINUTES_PER_DAY : 0) * 60_000;
+  });
+  // Dos que pasan a las 8 quedan a menos de un minuto: es un solo aviso.
+  const unique = times.filter((t, i) => times.findIndex((u) => Math.abs(u - t) < 60_000) === i);
+  return unique.filter((t) => t <= deadline.getTime() - 10 * 60_000).map((t) => new Date(t));
+}
+
 export interface SchedulingRules {
   /** Anticipación mínima: no se puede programar para antes de ahora + esto (fecha de corte). */
   leadMinutes: number;

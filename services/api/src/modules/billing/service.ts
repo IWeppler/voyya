@@ -320,6 +320,12 @@ export async function chargeAdFee(tx: DbOrTx, merchantId: string, amountMinor: n
   await tx.insert(commissionEntries).values({ merchantId, kind: "AD_FEE", amountMinor, description, createdBy: actorUserId });
 }
 
+/** Publicidad: plata a favor del comercio (negativo) o que vuelve a deber (positivo), en su liquidación (ADR 0128). */
+export async function adjustForAd(tx: DbOrTx, merchantId: string, amountMinor: number, description: string, actorUserId: string | null): Promise<void> {
+  if (amountMinor === 0) return;
+  await tx.insert(commissionEntries).values({ merchantId, kind: "ADJUSTMENT", amountMinor, description, createdBy: actorUserId });
+}
+
 // ---------------------------------------------------------------------------
 // Ajustes y estado de cuenta
 // ---------------------------------------------------------------------------

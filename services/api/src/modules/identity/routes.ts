@@ -200,14 +200,23 @@ export const identityRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: Ac
         tags: ["customers"],
         summary: "Eliminar mi cuenta",
         description:
-          "Borra el usuario, el perfil y las direcciones, y el acceso en Supabase Auth. Los pedidos quedan para el comercio sin datos personales. 409 con `reason` ACTIVE_ORDERS (pedido en curso) o ACCOUNT_HAS_ROLES (cuenta de comercio, repartidor o admin). 503 con AUTH_DELETE_FAILED si la base quedó limpia pero falló Supabase: se puede reintentar.",
+          "Borra el usuario, el perfil y las direcciones, y el acceso en Supabase Auth. Los pedidos quedan para el comercio sin datos personales. 409 con `reason` ACTIVE_ORDERS (pedido en curso) o ACCOUNT_HAS_ROLES (cuenta de comercio, repartidor o admin). 503 con AUTH_DELETE_FAILED si la base quedó limpia pero falló Supabase: se puede reintentar. Quien entró con Apple manda en `x-apple-authorization-code` el código que devuelve Apple al confirmar: con él se revoca el acceso.",
         security,
+        headers: z.object({ "x-apple-authorization-code": z.string().min(1).max(2000).optional() }),
         response: { 204: z.null(), ...errorResponses, 503: errorResponseSchema },
       },
     },
     async (request, reply) => {
       const auth = authOf(request);
-      await deleteAccount(db, auth, { userId: auth.userId, requestId: request.id }, accountDeletion, "customer");
+      const { appleError } = await deleteAccount(
+        db,
+        auth,
+        { userId: auth.userId, requestId: request.id },
+        accountDeletion,
+        "customer",
+        request.headers["x-apple-authorization-code"],
+      );
+      if (appleError) request.log.error({ err: appleError }, "No se pudo revocar el ingreso con Apple");
       return reply.code(204).send(null);
     },
   );

@@ -24,7 +24,7 @@ import { Icon } from "@/components/icon";
 import { Text } from "@/components/text";
 import type { AccountReason } from "@/lib/account";
 import { authConfigured, type PhoneChannel, type SignInProvider, useAuth } from "@/lib/auth";
-import { appleSignInEnabled, phoneSignInEnabled, privacyPolicyUrl } from "@/lib/config";
+import { appleSignInEnabled, phoneSignInEnabled, privacyPolicyUrl, termsUrl } from "@/lib/config";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 /** Qué muestra la pantalla. */
@@ -439,7 +439,21 @@ export default function LoginScreen() {
           </View>
         </>
       )}
-      {privacyPolicyUrl && <TextLink label="Política de privacidad" onPress={() => void WebBrowser.openBrowserAsync(privacyPolicyUrl!)} />}
+      <Text style={[styles.legal, { color: t.muted }]}>
+        Al continuar aceptás los{" "}
+        <Text accessibilityRole="link" style={[styles.legalLink, { color: t.text }]} onPress={() => void WebBrowser.openBrowserAsync(termsUrl)}>
+          Términos de uso
+        </Text>
+        {privacyPolicyUrl && (
+          <>
+            {" "}y la{" "}
+            <Text accessibilityRole="link" style={[styles.legalLink, { color: t.text }]} onPress={() => void WebBrowser.openBrowserAsync(privacyPolicyUrl!)}>
+              Política de privacidad
+            </Text>
+          </>
+        )}
+        .
+      </Text>
     </AuthScreen>
   );
 }
@@ -502,4 +516,6 @@ const styles = StyleSheet.create({
   divider: { flexDirection: "row", alignItems: "center", gap: space.md },
   rule: { flex: 1, height: StyleSheet.hairlineWidth },
   dividerText: { fontSize: 14 },
+  legal: { fontSize: 13, lineHeight: 20, textAlign: "center" },
+  legalLink: { fontWeight: "700", textDecorationLine: "underline" },
 });

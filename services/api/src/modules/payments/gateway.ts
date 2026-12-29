@@ -44,6 +44,8 @@ export interface CreateWalletPreferenceInput {
   description: string;
   notificationUrl: string | null;
   returnUrl: string | null;
+  /** Después de esta hora ya no se puede pagar. */
+  expiresAt: Date;
 }
 
 /** Link de pago con la cuenta de Voyya: el comercio paga su cuota y sus cargos (ADR 0068). */
@@ -206,6 +208,8 @@ export function createMercadoPagoGateway(settings: MercadoPagoSettings): Payment
               back_urls: { success: input.returnUrl, pending: input.returnUrl, failure: input.returnUrl },
               auto_return: "approved",
             }),
+            expires: true,
+            expiration_date_to: input.expiresAt.toISOString(),
             payment_methods: { installments: 1 },
           },
           requestOptions: { idempotencyKey },

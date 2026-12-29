@@ -1352,7 +1352,19 @@
         "tags": [
           "customers"
         ],
-        "description": "Borra el usuario, el perfil y las direcciones, y el acceso en Supabase Auth. Los pedidos quedan para el comercio sin datos personales. 409 con `reason` ACTIVE_ORDERS (pedido en curso) o ACCOUNT_HAS_ROLES (cuenta de comercio, repartidor o admin). 503 con AUTH_DELETE_FAILED si la base quedó limpia pero falló Supabase: se puede reintentar.",
+        "description": "Borra el usuario, el perfil y las direcciones, y el acceso en Supabase Auth. Los pedidos quedan para el comercio sin datos personales. 409 con `reason` ACTIVE_ORDERS (pedido en curso) o ACCOUNT_HAS_ROLES (cuenta de comercio, repartidor o admin). 503 con AUTH_DELETE_FAILED si la base quedó limpia pero falló Supabase: se puede reintentar. Quien entró con Apple manda en `x-apple-authorization-code` el código que devuelve Apple al confirmar: con él se revoca el acceso.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "in": "header",
+            "name": "x-apple-authorization-code",
+            "required": false
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -8496,7 +8508,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -8517,6 +8529,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -8524,7 +8549,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -9610,7 +9636,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -9631,6 +9657,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -9638,7 +9677,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -10477,7 +10517,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -10498,6 +10538,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -10505,7 +10558,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -11705,7 +11759,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -11726,6 +11780,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -11733,7 +11800,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -12527,7 +12595,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -12548,6 +12616,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -12555,7 +12636,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -13338,7 +13420,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -13359,6 +13441,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -13366,7 +13461,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -14146,7 +14242,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -14167,6 +14263,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -14174,7 +14283,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -14945,7 +15055,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -14966,6 +15076,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -14973,7 +15096,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -15520,7 +15644,7 @@
                       "leadMinutes": {
                         "type": "integer",
                         "minimum": 15,
-                        "maximum": 2880,
+                        "maximum": 10080,
                         "description": "Anticipación mínima en minutos"
                       },
                       "maxDays": {
@@ -15541,6 +15665,19 @@
                           }
                         ],
                         "description": "Pedidos por franja de 30 min; null = sin límite"
+                      },
+                      "dayCapacity": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Pedidos programados por día; null = sin límite"
                       }
                     }
                   }
@@ -15645,7 +15782,7 @@
                         "leadMinutes": {
                           "type": "integer",
                           "minimum": 15,
-                          "maximum": 2880,
+                          "maximum": 10080,
                           "description": "Anticipación mínima en minutos"
                         },
                         "maxDays": {
@@ -15666,6 +15803,19 @@
                             }
                           ],
                           "description": "Pedidos por franja de 30 min; null = sin límite"
+                        },
+                        "dayCapacity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pedidos programados por día; null = sin límite"
                         }
                       },
                       "required": [
@@ -15673,7 +15823,8 @@
                         "scheduledOnly",
                         "leadMinutes",
                         "maxDays",
-                        "slotCapacity"
+                        "slotCapacity",
+                        "dayCapacity"
                       ],
                       "additionalProperties": false
                     },
@@ -16125,7 +16276,7 @@
                       "leadMinutes": {
                         "type": "integer",
                         "minimum": 15,
-                        "maximum": 2880,
+                        "maximum": 10080,
                         "description": "Anticipación mínima en minutos"
                       },
                       "maxDays": {
@@ -16146,6 +16297,19 @@
                           }
                         ],
                         "description": "Pedidos por franja de 30 min; null = sin límite"
+                      },
+                      "dayCapacity": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Pedidos programados por día; null = sin límite"
                       }
                     }
                   }
@@ -16255,7 +16419,7 @@
                         "leadMinutes": {
                           "type": "integer",
                           "minimum": 15,
-                          "maximum": 2880,
+                          "maximum": 10080,
                           "description": "Anticipación mínima en minutos"
                         },
                         "maxDays": {
@@ -16276,6 +16440,19 @@
                             }
                           ],
                           "description": "Pedidos por franja de 30 min; null = sin límite"
+                        },
+                        "dayCapacity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pedidos programados por día; null = sin límite"
                         }
                       },
                       "required": [
@@ -16283,7 +16460,8 @@
                         "scheduledOnly",
                         "leadMinutes",
                         "maxDays",
-                        "slotCapacity"
+                        "slotCapacity",
+                        "dayCapacity"
                       ],
                       "additionalProperties": false
                     },
@@ -16780,7 +16958,7 @@
                         "leadMinutes": {
                           "type": "integer",
                           "minimum": 15,
-                          "maximum": 2880,
+                          "maximum": 10080,
                           "description": "Anticipación mínima en minutos"
                         },
                         "maxDays": {
@@ -16801,6 +16979,19 @@
                             }
                           ],
                           "description": "Pedidos por franja de 30 min; null = sin límite"
+                        },
+                        "dayCapacity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pedidos programados por día; null = sin límite"
                         }
                       },
                       "required": [
@@ -16808,7 +16999,8 @@
                         "scheduledOnly",
                         "leadMinutes",
                         "maxDays",
-                        "slotCapacity"
+                        "slotCapacity",
+                        "dayCapacity"
                       ],
                       "additionalProperties": false
                     },
@@ -17279,7 +17471,7 @@
                         "leadMinutes": {
                           "type": "integer",
                           "minimum": 15,
-                          "maximum": 2880,
+                          "maximum": 10080,
                           "description": "Anticipación mínima en minutos"
                         },
                         "maxDays": {
@@ -17300,6 +17492,19 @@
                             }
                           ],
                           "description": "Pedidos por franja de 30 min; null = sin límite"
+                        },
+                        "dayCapacity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pedidos programados por día; null = sin límite"
                         }
                       },
                       "required": [
@@ -17307,7 +17512,8 @@
                         "scheduledOnly",
                         "leadMinutes",
                         "maxDays",
-                        "slotCapacity"
+                        "slotCapacity",
+                        "dayCapacity"
                       ],
                       "additionalProperties": false
                     },
@@ -17812,7 +18018,7 @@
                         "leadMinutes": {
                           "type": "integer",
                           "minimum": 15,
-                          "maximum": 2880,
+                          "maximum": 10080,
                           "description": "Anticipación mínima en minutos"
                         },
                         "maxDays": {
@@ -17833,6 +18039,19 @@
                             }
                           ],
                           "description": "Pedidos por franja de 30 min; null = sin límite"
+                        },
+                        "dayCapacity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pedidos programados por día; null = sin límite"
                         }
                       },
                       "required": [
@@ -17840,7 +18059,8 @@
                         "scheduledOnly",
                         "leadMinutes",
                         "maxDays",
-                        "slotCapacity"
+                        "slotCapacity",
+                        "dayCapacity"
                       ],
                       "additionalProperties": false
                     },
@@ -19113,6 +19333,19 @@
                         "type": "boolean",
                         "description": "Todas las sucursales activas de esta ciudad requieren pedidos programados"
                       },
+                      "scheduleLeadMinutes": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Solo por encargo: con cuántos minutos de anticipación; null si también recibe en el momento"
+                      },
                       "isNew": {
                         "type": "boolean",
                         "description": "Aprobado en los últimos 5 días: «Nuevo en Voyya»"
@@ -19141,6 +19374,15 @@
                           }
                         ],
                         "description": "Destacado pago ahora (ADR 0073): va primero en la lista con «Publicidad», en este orden. Null si no. Solo abiertos"
+                      },
+                      "productCategoryIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "description": "Tipos de producto que tiene disponibles, para las subcategorías del inicio (ADR 0130)"
                       },
                       "offer": {
                         "anyOf": [
@@ -19342,11 +19584,13 @@
                       "opensNext",
                       "schedulingEnabled",
                       "scheduledOnly",
+                      "scheduleLeadMinutes",
                       "isNew",
                       "food",
                       "homemade",
                       "freeDelivery",
                       "featuredRank",
+                      "productCategoryIds",
                       "offer",
                       "rating",
                       "priceLevel"
@@ -20812,7 +21056,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -20833,6 +21077,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -20840,7 +21097,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -22169,7 +22427,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -22190,6 +22448,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -22197,7 +22468,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -23021,7 +23293,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -23042,6 +23314,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -23049,7 +23334,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -23855,7 +24141,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -23876,6 +24162,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -23883,7 +24182,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -24987,7 +25287,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -25008,6 +25308,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -25015,7 +25328,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -25821,7 +26135,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -25842,6 +26156,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -25849,7 +26176,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -26675,7 +27003,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -26696,6 +27024,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -26703,7 +27044,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -27454,6 +27796,18 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "dayCapacity": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -27461,7 +27815,8 @@
                                   "scheduledOnly",
                                   "leadMinutes",
                                   "maxDays",
-                                  "slotCapacity"
+                                  "slotCapacity",
+                                  "dayCapacity"
                                 ],
                                 "additionalProperties": false,
                                 "description": "Pedidos programados; las franjas libres salen de GET /public/merchants/{slug}/branches/{branchId}/slots"
@@ -58268,7 +58623,7 @@
         "tags": [
           "orders"
         ],
-        "description": "Requiere sesión y perfil completo: 401 sin sesión, 403 PROFILE_REQUIRED sin nombre y teléfono (ADR 0026). El nombre y el teléfono del cliente son los del perfil. recipient permite indicar otra persona que recibe el envío. Reusar la Idempotency-Key de otro cliente: 409 IDEMPOTENCY_KEY_REUSED. La API recalcula precios, disponibilidad, horario, zona y mínimo. Errores de negocio: 409 con `details.reason` (BRANCH_CLOSED, PRODUCT_UNAVAILABLE, ITEM_INVALID, MIN_ORDER_NOT_MET, PICKUP_NOT_AVAILABLE, DELIVERY_NOT_AVAILABLE, PAYMENT_METHOD_NOT_AVAILABLE, SCHEDULING_DISABLED, SLOT_UNAVAILABLE, SLOT_FULL). Anti-abuso: 429 RATE_LIMITED con `details.reason` IP_RATE_LIMIT, TOO_MANY_ACTIVE_ORDERS o DAILY_LIMIT (ADR 0010).",
+        "description": "Requiere sesión y perfil completo: 401 sin sesión, 403 PROFILE_REQUIRED sin nombre y teléfono (ADR 0026). El nombre y el teléfono del cliente son los del perfil. recipient permite indicar otra persona que recibe el envío. Reusar la Idempotency-Key de otro cliente: 409 IDEMPOTENCY_KEY_REUSED. La API recalcula precios, disponibilidad, horario, zona y mínimo. Errores de negocio: 409 con `details.reason` (BRANCH_CLOSED, PRODUCT_UNAVAILABLE, ITEM_INVALID, MIN_ORDER_NOT_MET, PICKUP_NOT_AVAILABLE, DELIVERY_NOT_AVAILABLE, PAYMENT_METHOD_NOT_AVAILABLE, SCHEDULING_DISABLED, SLOT_UNAVAILABLE, SLOT_FULL, TOTAL_CHANGED). Anti-abuso: 429 RATE_LIMITED con `details.reason` IP_RATE_LIMIT, TOO_MANY_ACTIVE_ORDERS o DAILY_LIMIT (ADR 0010).",
         "requestBody": {
           "required": true,
           "content": {
@@ -58392,6 +58747,19 @@
                       {
                         "type": "string",
                         "maxLength": 20
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "expectedTotalMinor": {
+                    "description": "El total que se le mostró al cliente. Si ahora es más: 409 TOTAL_CHANGED con `totalMinor` (ADR 0128)",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
                       },
                       {
                         "type": "null"
@@ -60785,6 +61153,19 @@
                       {
                         "type": "string",
                         "maxLength": 20
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "expectedTotalMinor": {
+                    "description": "El total que se le mostró al cliente. Si ahora es más: 409 TOTAL_CHANGED con `totalMinor` (ADR 0128)",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
                       },
                       {
                         "type": "null"
@@ -78971,6 +79352,10 @@
                         "type": "string",
                         "description": "El descuento que la app pone encima"
                       },
+                      "conditions": {
+                        "type": "string",
+                        "description": "Las condiciones, que la app pone debajo del descuento (ADR 0128)"
+                      },
                       "review": {
                         "anyOf": [
                           {
@@ -79029,6 +79414,7 @@
                       "rejectionReason",
                       "submittedAt",
                       "label",
+                      "conditions",
                       "review"
                     ],
                     "additionalProperties": false
@@ -81689,6 +82075,930 @@
         }
       }
     },
+    "/v1/admin/platform-credits": {
+      "get": {
+        "summary": "Créditos por promos de Voyya que esperan una decisión (ADR 0129)",
+        "tags": [
+          "promotions"
+        ],
+        "description": "Pedidos completados con una señal de pedido falso. Juntos por comercio, los más viejos primero.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "orderId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "merchant": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "customer": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "phone": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "phone"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "address": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "promotion": {
+                        "type": "string"
+                      },
+                      "discountMinor": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "totalMinor": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "paymentMethod": {
+                        "type": "string",
+                        "enum": [
+                          "CASH",
+                          "TRANSFER",
+                          "MERCADO_PAGO"
+                        ]
+                      },
+                      "minutes": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Entre que se pidió y se completó"
+                      },
+                      "reasons": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "OWN_SHOP",
+                            "TOO_FAST",
+                            "SHARED_ACCOUNTS",
+                            "WEEKLY_LIMIT"
+                          ]
+                        }
+                      },
+                      "completedAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "orderId",
+                      "code",
+                      "merchant",
+                      "customer",
+                      "address",
+                      "promotion",
+                      "discountMinor",
+                      "totalMinor",
+                      "paymentMethod",
+                      "minutes",
+                      "reasons",
+                      "completedAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/platform-credits/decide": {
+      "post": {
+        "summary": "Acreditar o rechazar créditos en revisión",
+        "tags": [
+          "promotions"
+        ],
+        "description": "Todos o ninguno: 409 NOT_HELD si alguno ya se decidió. Al rechazar, `note` es obligatoria y la ve el comercio.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orderIds": {
+                    "minItems": 1,
+                    "maxItems": 300,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "approve": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "orderIds",
+                  "approve"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "decided": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "decided"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/merchants/{merchantId}/platform-credits": {
+      "get": {
+        "summary": "Descuentos de Voyya en revisión, y los que no se acreditaron en los últimos 30 días",
+        "tags": [
+          "promotions"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "merchantId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "held": {
+                      "type": "object",
+                      "properties": {
+                        "orders": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "amountMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "orders",
+                        "amountMinor"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "rejected": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orderId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "amountMinor": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "orderId",
+                          "code",
+                          "amountMinor",
+                          "note",
+                          "at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "held",
+                    "rejected"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/public/offers/{promotionId}/events": {
       "post": {
         "summary": "Registrar una impresión o un clic de una oferta de la home",
@@ -81839,6 +83149,13 @@
                       },
                       "description": "Del más corto al más largo; un lugar sin paquetes no está a la venta"
                     },
+                    "blockedReason": {
+                      "description": "Por qué no puede hacer publicidad ahora: la app no muestra su comercio (ADR 0128)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "payOnline": {
                       "type": "boolean",
                       "description": "true: se paga con Mercado Pago antes de publicarse; false: va a la liquidación semanal"
@@ -81851,6 +83168,7 @@
                     "recommendedHeight",
                     "maxBytes",
                     "packages",
+                    "blockedReason",
                     "payOnline"
                   ],
                   "additionalProperties": false
@@ -82537,6 +83855,10 @@
                     "paused": {
                       "type": "boolean"
                     },
+                    "offerOff": {
+                      "type": "boolean",
+                      "description": "En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128)"
+                    },
                     "impressions": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -82623,6 +83945,7 @@
                     "priceMinor",
                     "dueMinor",
                     "paused",
+                    "offerOff",
                     "impressions",
                     "webImpressions",
                     "webClicks",
@@ -83045,6 +84368,10 @@
                     "paused": {
                       "type": "boolean"
                     },
+                    "offerOff": {
+                      "type": "boolean",
+                      "description": "En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128)"
+                    },
                     "impressions": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -83131,6 +84458,7 @@
                     "priceMinor",
                     "dueMinor",
                     "paused",
+                    "offerOff",
                     "impressions",
                     "webImpressions",
                     "webClicks",
@@ -83791,6 +85119,10 @@
                       "paused": {
                         "type": "boolean"
                       },
+                      "offerOff": {
+                        "type": "boolean",
+                        "description": "En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128)"
+                      },
                       "impressions": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -83877,6 +85209,7 @@
                       "priceMinor",
                       "dueMinor",
                       "paused",
+                      "offerOff",
                       "impressions",
                       "webImpressions",
                       "webClicks",
@@ -84290,6 +85623,10 @@
                     "paused": {
                       "type": "boolean"
                     },
+                    "offerOff": {
+                      "type": "boolean",
+                      "description": "En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128)"
+                    },
                     "impressions": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -84376,6 +85713,7 @@
                     "priceMinor",
                     "dueMinor",
                     "paused",
+                    "offerOff",
                     "impressions",
                     "webImpressions",
                     "webClicks",
@@ -84766,6 +86104,10 @@
                     "paused": {
                       "type": "boolean"
                     },
+                    "offerOff": {
+                      "type": "boolean",
+                      "description": "En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128)"
+                    },
                     "impressions": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -84852,6 +86194,7 @@
                     "priceMinor",
                     "dueMinor",
                     "paused",
+                    "offerOff",
                     "impressions",
                     "webImpressions",
                     "webClicks",
@@ -85244,6 +86587,10 @@
                     "paused": {
                       "type": "boolean"
                     },
+                    "offerOff": {
+                      "type": "boolean",
+                      "description": "En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128)"
+                    },
                     "impressions": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -85330,6 +86677,7 @@
                     "priceMinor",
                     "dueMinor",
                     "paused",
+                    "offerOff",
                     "impressions",
                     "webImpressions",
                     "webClicks",
@@ -85697,6 +87045,10 @@
                     "paused": {
                       "type": "boolean"
                     },
+                    "offerOff": {
+                      "type": "boolean",
+                      "description": "En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128)"
+                    },
                     "impressions": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -85783,6 +87135,7 @@
                     "priceMinor",
                     "dueMinor",
                     "paused",
+                    "offerOff",
                     "impressions",
                     "webImpressions",
                     "webClicks",
@@ -86169,6 +87522,10 @@
                     "paused": {
                       "type": "boolean"
                     },
+                    "offerOff": {
+                      "type": "boolean",
+                      "description": "En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128)"
+                    },
                     "impressions": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -86255,6 +87612,7 @@
                     "priceMinor",
                     "dueMinor",
                     "paused",
+                    "offerOff",
                     "impressions",
                     "webImpressions",
                     "webClicks",
@@ -89645,6 +91003,10 @@
                       "paused": {
                         "type": "boolean"
                       },
+                      "offerOff": {
+                        "type": "boolean",
+                        "description": "En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128)"
+                      },
                       "impressions": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -89779,6 +91141,7 @@
                       "priceMinor",
                       "dueMinor",
                       "paused",
+                      "offerOff",
                       "impressions",
                       "webImpressions",
                       "webClicks",
@@ -90139,6 +91502,10 @@
                     "paused": {
                       "type": "boolean"
                     },
+                    "offerOff": {
+                      "type": "boolean",
+                      "description": "En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128)"
+                    },
                     "impressions": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -90225,6 +91592,7 @@
                     "priceMinor",
                     "dueMinor",
                     "paused",
+                    "offerOff",
                     "impressions",
                     "webImpressions",
                     "webClicks",
@@ -90603,6 +91971,10 @@
                     "paused": {
                       "type": "boolean"
                     },
+                    "offerOff": {
+                      "type": "boolean",
+                      "description": "En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128)"
+                    },
                     "impressions": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -90689,6 +92061,7 @@
                     "priceMinor",
                     "dueMinor",
                     "paused",
+                    "offerOff",
                     "impressions",
                     "webImpressions",
                     "webClicks",
@@ -125503,6 +126876,12 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "platformCredits": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Créditos por promos de Voyya en revisión (ADR 0129)"
+                    },
                     "merchants": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -125525,6 +126904,7 @@
                     "webhookErrors",
                     "claims",
                     "ads",
+                    "platformCredits",
                     "merchants",
                     "couriers",
                     "total"
@@ -132768,7 +134148,7 @@
         "tags": [
           "payments"
         ],
-        "description": "Solo el dueño. Deja de ofrecer tarjeta; los pagos ya hechos no cambian.",
+        "description": "Solo el dueño. Deja de ofrecer tarjeta; los pagos ya hechos no cambian. 409 OPEN_PAYMENTS con pedidos en curso o devoluciones pendientes.",
         "parameters": [
           {
             "schema": {

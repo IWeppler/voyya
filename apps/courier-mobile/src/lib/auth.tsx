@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 
-import { REQUEST_TIMEOUT_MS, setTokenSource } from "./api";
+import { api, REQUEST_TIMEOUT_MS, setTokenSource } from "./api";
 import { unregisterForOffers } from "./push";
 import { clearSavedData } from "./saved-data";
 import { kv } from "./storage";
@@ -166,7 +166,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async (opts?: { accountDeleted?: boolean }) => {
     stopAnalytics();
     // Antes de perder la sesión: este celular deja de recibir ofertas de esta cuenta.
-    await unregisterForOffers(opts?.accountDeleted);
+    // Y deja de figurar disponible: si no, los comercios lo esperarían (ADR 0126).
+    await Promise.all([
+      unregisterForOffers(opts?.accountDeleted),
+      opts?.accountDeleted ? null : api.PATCH("/v1/courier/me", { body: { available: false } }).catch(() => undefined),
+    ]);
     await supabase?.auth.signOut();
     await forgetUser();
     setStatus("signedOut");

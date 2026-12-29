@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { fromPriceMinor, MenuLimits, MerchantStatus, validateMenuProduct } from "@pedilo/domain";
+import { fromPriceMinor, isProhibitedProduct, MenuLimits, MerchantStatus, PROHIBITED_PRODUCT_MESSAGE, validateMenuProduct } from "@pedilo/domain";
 import { and, asc, eq, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
@@ -326,6 +326,7 @@ export interface SectionInput {
 }
 
 export async function createSection(db: Db, merchantId: string, input: SectionInput, actor: Actor): Promise<SectionDto> {
+  assertAllowed(input.name);
   return db.transaction(async (tx) => {
     await lockMenuForEdit(tx, merchantId, actor.userId);
     const [row] = await tx
@@ -351,6 +352,7 @@ export async function updateSection(
   input: Partial<SectionInput>,
   actor: Actor,
 ): Promise<SectionDto> {
+  if (input.name !== undefined) assertAllowed(input.name);
   return db.transaction(async (tx) => {
     await lockMenuForEdit(tx, merchantId, actor.userId);
     const [current] = await tx
@@ -477,6 +479,15 @@ function validateProductInput(input: ProductInput) {
     })),
   });
   if (problems.length > 0) throw badRequest("El producto tiene errores", { problems });
+  // Uno que ya estaba cargado se puede eliminar, pero no dejar a la venta.
+  if (input.active !== false) {
+    assertAllowed(input.name, ...input.variants.map((v) => v.name), ...input.modifierGroups.flatMap((g) => [g.name, ...g.modifiers.map((m) => m.name)]));
+  }
+}
+
+/** Tabaco y vapeadores no se venden (ADR 0123). */
+function assertAllowed(...texts: string[]) {
+  if (isProhibitedProduct(...texts)) throw badRequest(PROHIBITED_PRODUCT_MESSAGE, { reason: "PROHIBITED_PRODUCT" });
 }
 
 async function assertReferences(tx: Tx, merchantId: string, input: Pick<ProductInput, "sectionId" | "categoryId">) {
@@ -728,6 +739,19 @@ export async function merchantIdsSellingCategory(db: DbOrTx, ...categoryIds: str
   return rows.map((r) => r.merchantId);
 }
 
+/** Tipos de producto que vende hoy cada comercio, para las subcategorías del inicio (ADR 0130). */
+export async function productCategoriesByMerchant(db: DbOrTx, merchantIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (merchantIds.length === 0) return out;
+  const rows = await db
+    .selectDistinct({ merchantId: products.merchantId, categoryId: products.categoryId })
+    .from(products)
+    .where(and(inArray(products.merchantId, merchantIds), isNotNull(products.categoryId), eq(products.active, true), eq(products.available, true)))
+    .orderBy(asc(products.merchantId), asc(products.categoryId));
+  for (const { merchantId, categoryId } of rows) out.set(merchantId, [...(out.get(merchantId) ?? []), categoryId!]);
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Inicio de la app: platos y nivel de precio (ADR 0028)
 // ---------------------------------------------------------------------------
@@ -939,6 +963,10 @@ export async function bulkUpdateProducts(
     await lockMenuForEdit(tx, merchantId, actor.userId);
     const owned = await productIdsOfMerchant(tx, merchantId, ids);
     if (owned.size !== ids.length) throw notFound("Producto");
+    if (input.action === "restore" || input.action === "resume") {
+      const names = await tx.select({ name: products.name }).from(products).where(inArray(products.id, ids));
+      assertAllowed(...names.map((p) => p.name));
+    }
     if (input.action === "move" && input.sectionId) await assertSectionOfMerchant(tx, merchantId, input.sectionId);
 
     const set =
@@ -996,6 +1024,7 @@ export async function duplicateProduct(db: Db, merchantId: string, productId: st
   return db.transaction(async (tx) => {
     await lockMenuForEdit(tx, merchantId, actor.userId);
     const source = await loadProduct(tx, merchantId, productId);
+    assertAllowed(source.name, ...source.variants.map((v) => v.name));
     const name = `${source.name} (copia)`.slice(0, 80);
     const [row] = await tx
       .insert(products)
@@ -1149,6 +1178,7 @@ export async function importProducts(
       const description = clean(raw.description);
       if (name.length < 2) problems.push("Falta el nombre");
       else if (name.length > 80) problems.push("El nombre supera los 80 caracteres");
+      if (isProhibitedProduct(name, section)) problems.push(PROHIBITED_PRODUCT_MESSAGE);
       if (raw.priceMinor === null || !Number.isInteger(raw.priceMinor)) problems.push("Precio inválido");
       else if (raw.priceMinor < 0 || raw.priceMinor > MenuLimits.MAX_PRICE_MINOR) problems.push("Precio fuera de rango");
       if (barcode && !BARCODE_RE.test(barcode)) problems.push("Código inválido (solo letras, números y guiones)");

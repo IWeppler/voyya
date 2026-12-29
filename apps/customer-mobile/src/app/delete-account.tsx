@@ -9,7 +9,7 @@ import { Icon, type IconName } from "@/components/icon";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { appleRevocationCode, useAuth } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
 import { useMyOrders } from "@/lib/my-orders";
 import { font, radius, space, useTheme } from "@/lib/theme";
@@ -22,7 +22,7 @@ import { font, radius, space, useTheme } from "@/lib/theme";
 export default function DeleteAccountScreen() {
   const t = useTheme();
   const router = useRouter();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
   const { clear: clearCart } = useCart();
   const { forgetAll } = useMyOrders();
   const [confirming, setConfirming] = useState(false);
@@ -30,8 +30,18 @@ export default function DeleteAccountScreen() {
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   const deleteAccount = useMutation({
-    mutationFn: () => unwrap(api.DELETE("/v1/customer/me", {})),
-    onSuccess: async () => {
+    mutationFn: async () => {
+      const apple = await appleRevocationCode(user);
+      if (apple === "cancelled") return false;
+      await unwrap(api.DELETE("/v1/customer/me", { params: { header: apple ? { "x-apple-authorization-code": apple } : {} } }));
+      return true;
+    },
+    onSuccess: async (done) => {
+      if (!done) {
+        setConfirming(false);
+        setError("No eliminamos tu cuenta: falta que confirmes con Apple.");
+        return;
+      }
       clearCart();
       forgetAll();
       await signOut();

@@ -97,6 +97,8 @@ export const deliveries = pgTable(
     pinRequired: boolean("pin_required").notNull().default(false),
     dropoffPin: text("dropoff_pin"),
     pinAttempts: smallint("pin_attempts").notNull().default(0),
+    /** El último PIN equivocado: si llega repetido (reintento sin señal) no gasta otro intento (ADR 0126). */
+    lastWrongPin: text("last_wrong_pin"),
     offerExpiresAt: timestamp("offer_expires_at", { withTimezone: true }),
     /**
      * Hasta acá la oferta es solo para los repartidores del comercio (ADR 0052). Null = abierta a

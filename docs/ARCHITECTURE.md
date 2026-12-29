@@ -238,7 +238,7 @@ Pantallas (Expo Router, `src/app/`):
 Misma arquitectura que el admin (Server Components + Server Actions finas, token en cookie `httpOnly` `pedilo_merchant_token`, `proxy.ts`, Cache Components). Flujo de alta (SPEC US-101/102/401):
 
 1. `/onboarding`: datos del comercio (nombre, rubro, titular, CUIT con dígito verificador o DNI, contacto) → queda en **borrador**.
-2. `/alta/[id]/[paso]`: alta guiada, una cosa por pantalla (ADR 0121): fotos, dirección, entregas, horario, productos, cobros y **Enviar a revisión**. `/alta/[id]` retoma donde quedó. Los pasos hechos salen de los datos (`setupSteps`, `@pedilo/web-utils`); lo obligatorio lo decide la API (`onboarding.problems`).
+2. `/alta/[id]/[paso]`: alta guiada, una cosa por pantalla (ADR 0121): fotos, dirección, pedidos y entregas (en el momento, por encargo o las dos cosas, ADR 0122), horario, productos, cobros y **Enviar a revisión**. `/alta/[id]` retoma donde quedó. Los pasos hechos salen de los datos (`setupSteps`, `@pedilo/web-utils`); lo obligatorio lo decide la API (`onboarding.problems`).
 3. `/m/[id]/local`: horario semanal (horario cortado, cierre después de medianoche, "copiar lunes a…"), zonas de envío con tarifa y mínimo en pesos, y datos del local.
 4. Revisión en el admin → **aprobado**, o **rechazado** con motivo visible para el comercio, que corrige y reenvía.
 

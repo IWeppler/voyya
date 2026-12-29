@@ -3,6 +3,8 @@ import { randomInt } from "node:crypto";
 import {
   MIN_RATINGS_PUBLIC,
   ACTIVE_COURIER_STATUSES,
+  COURIER_IDLE_HOURS,
+  MAX_ACTIVE_DELIVERIES,
   argentinePhoneKeys,
   canRevealDropoffAddress,
   COURIER_LOCATION_MAX_AGE_MS,
@@ -16,7 +18,7 @@ import {
   settlesAccount,
   type Vehicle,
 } from "@pedilo/domain";
-import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, lte, max, notExists, notInArray, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, lt, lte, max, notExists, notInArray, or, type SQL, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { AppError, badRequest, conflict, ErrorCode, forbidden, isUniqueViolation, notFound } from "../../lib/errors";
@@ -735,7 +737,7 @@ export async function releaseCourier(db: Db, merchantId: string, deliveryId: str
       row,
       DeliveryStatus.OFFERED,
       { type: "MERCHANT", userId },
-      { courierId: null, assignedAt: null, pinAttempts: 0, offerExpiresAt: new Date(now.getTime() + DEFAULT_OFFER_MINUTES * 60_000) },
+      { courierId: null, assignedAt: null, pinAttempts: 0, lastWrongPin: null, offerExpiresAt: new Date(now.getTime() + DEFAULT_OFFER_MINUTES * 60_000) },
     );
     await tx.insert(deliveryDeclines).values({ deliveryId, courierId }).onConflictDoNothing();
     await notifyCourier(tx, row, courierId, {
@@ -881,6 +883,37 @@ async function touchLastSeen(db: Db, courier: CourierProfileRow, now: Date): Pro
 }
 
 /**
+ * Quien se olvidó «Disponible» prendido deja de figurar (ADR 0126): 12 h sin abrir la app y sin envíos
+ * en curso. Sus comercios lo ven al momento.
+ */
+export async function turnOffIdleCouriers(db: Db, now = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - COURIER_IDLE_HOURS * 60 * 60 * 1000);
+  const rows = await db
+    .update(courierProfiles)
+    .set({ available: false })
+    .where(
+      and(
+        eq(courierProfiles.available, true),
+        or(isNull(courierProfiles.lastSeenAt), lt(courierProfiles.lastSeenAt, cutoff)),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(deliveries)
+            .where(and(eq(deliveries.courierId, courierProfiles.id), inArray(deliveries.status, [...ACTIVE_COURIER_STATUSES]))),
+        ),
+      ),
+    )
+    .returning({ id: courierProfiles.id });
+  if (rows.length === 0) return 0;
+  const teams = await db
+    .selectDistinct({ id: merchantCouriers.merchantId })
+    .from(merchantCouriers)
+    .where(inArray(merchantCouriers.courierId, rows.map((r) => r.id)));
+  await publishLive(db, ...teams.map((t) => ({ topic: `merchant:${t.id}` as const, event: { type: "orders" as const } })));
+  return rows.length;
+}
+
+/**
  * Ofertas abiertas para el repartidor: su ciudad, que no vencieron, que pagan al menos su mínimo
  * y que no rechazó. Hora del servidor: el reloj del teléfono no cuenta (SPEC §9.3).
  */
@@ -919,9 +952,16 @@ export async function acceptOffer(db: Db, userId: string, deliveryId: string, no
   const courier = await myCourier(db, userId);
   assertApproved(courier);
   await db.transaction(async (tx) => {
-    // Frena una aceptación que llega justo cuando elimina la cuenta o lo suspenden.
-    const [current] = await tx.select().from(courierProfiles).where(eq(courierProfiles.id, courier.id)).for("share");
+    // Frena una aceptación que llega justo cuando elimina la cuenta o lo suspenden, y dos suyas a la vez.
+    const [current] = await tx.select().from(courierProfiles).where(eq(courierProfiles.id, courier.id)).for("update");
     assertApproved(current!);
+    const carrying = await tx
+      .select({ id: deliveries.id })
+      .from(deliveries)
+      .where(and(eq(deliveries.courierId, courier.id), inArray(deliveries.status, [...ACTIVE_COURIER_STATUSES])));
+    if (carrying.length >= MAX_ACTIVE_DELIVERIES) {
+      throw conflict(`Ya tenés ${carrying.length} envíos en curso. Terminá uno para tomar otro.`, { reason: "TOO_MANY_ACTIVE" });
+    }
     const [won] = await tx
       .update(deliveries)
       .set({
@@ -1067,27 +1107,30 @@ export async function courierUpdateStatus(
  * llegar al máximo se bloquea hasta que el comercio lo desbloquee.
  */
 async function checkPin(db: Db, courierId: string, deliveryId: string, pin: string | null | undefined): Promise<void> {
-  const [row] = await db
-    .select({ pinRequired: deliveries.pinRequired, dropoffPin: deliveries.dropoffPin, attempts: deliveries.pinAttempts })
-    .from(deliveries)
-    .where(and(eq(deliveries.id, deliveryId), eq(deliveries.courierId, courierId)));
-  if (!row?.pinRequired) return;
-  if (row.attempts >= MAX_PIN_ATTEMPTS) {
-    throw conflict("Se bloqueó el PIN por demasiados intentos. Llamá al comercio para que lo desbloquee.", { reason: "PIN_LOCKED" });
-  }
-  if (!pin) throw badRequest("Pedile el PIN de entrega al cliente", { field: "pin" });
-  if (pin.trim() !== row.dropoffPin) {
-    const [updated] = await db
-      .update(deliveries)
-      .set({ pinAttempts: sql`${deliveries.pinAttempts} + 1` })
-      .where(eq(deliveries.id, deliveryId))
-      .returning({ attempts: deliveries.pinAttempts });
-    const left = Math.max(0, MAX_PIN_ATTEMPTS - (updated?.attempts ?? MAX_PIN_ATTEMPTS));
-    throw conflict(left > 0 ? `El PIN no es correcto. Te quedan ${left} intentos.` : "El PIN no es correcto y se bloqueó.", {
+  // Con el envío bloqueado: muchos intentos a la vez se cuentan de a uno (ADR 0125). El error se
+  // devuelve en vez de lanzarse para que el intento quede guardado.
+  const error = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ pinRequired: deliveries.pinRequired, dropoffPin: deliveries.dropoffPin, attempts: deliveries.pinAttempts, lastWrong: deliveries.lastWrongPin })
+      .from(deliveries)
+      .where(and(eq(deliveries.id, deliveryId), eq(deliveries.courierId, courierId)))
+      .for("update");
+    if (!row?.pinRequired) return null;
+    if (row.attempts >= MAX_PIN_ATTEMPTS) {
+      return conflict("Se bloqueó el PIN por demasiados intentos. Llamá al comercio para que lo desbloquee.", { reason: "PIN_LOCKED" });
+    }
+    if (!pin) return badRequest("Pedile el PIN de entrega al cliente", { field: "pin" });
+    if (pin.trim() === row.dropoffPin) return null;
+    // El mismo PIN equivocado otra vez suele ser un reintento sin señal: no gasta otro intento.
+    const attempts = pin.trim() === row.lastWrong ? row.attempts : row.attempts + 1;
+    await tx.update(deliveries).set({ pinAttempts: attempts, lastWrongPin: pin.trim() }).where(eq(deliveries.id, deliveryId));
+    const left = MAX_PIN_ATTEMPTS - attempts;
+    return conflict(left > 0 ? `El PIN no es correcto. Te quedan ${left} intentos.` : "El PIN no es correcto y se bloqueó.", {
       reason: left > 0 ? "PIN_INVALID" : "PIN_LOCKED",
       attemptsLeft: left,
     });
-  }
+  });
+  if (error) throw error;
 }
 
 /** El comercio desbloquea el PIN (p. ej. después de confirmar por teléfono con el cliente). */
@@ -1095,7 +1138,7 @@ export async function resetPinAttempts(db: Db, merchantId: string, deliveryId: s
   await getMerchantAccess(db, merchantId, userId);
   const [row] = await db
     .update(deliveries)
-    .set({ pinAttempts: 0 })
+    .set({ pinAttempts: 0, lastWrongPin: null })
     .where(and(eq(deliveries.id, deliveryId), eq(deliveries.merchantId, merchantId)))
     .returning({ id: deliveries.id });
   if (!row) throw notFound("Reparto");

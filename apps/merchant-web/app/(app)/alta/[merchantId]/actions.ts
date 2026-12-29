@@ -17,6 +17,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { getMyMerchant, getProductTypes, merchantCall, merchantUpload } from "@/lib/api";
+import { schedulingBody } from "@/lib/order-mode";
 import { mainLocation } from "@/lib/location";
 import { setupPath } from "@/lib/setup";
 
@@ -80,6 +81,7 @@ export async function saveAddressStep(merchantId: string, _prev: FormState, form
 
 export async function saveDeliveryStep(merchantId: string, branchId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const acceptsPickup = checkbox(formData, "acceptsPickup");
+  if (!text(formData, "orderMode")) return { message: "Elegí cómo recibís pedidos." };
 
   const path = { merchantId, branchId };
   try {
@@ -98,7 +100,7 @@ export async function saveDeliveryStep(merchantId: string, branchId: string, _pr
       );
     }
     await merchantCall((api) =>
-      api.PATCH("/v1/merchants/{merchantId}/branches/{branchId}", { params: { path }, body: { acceptsPickup, acceptsDelivery: true } }),
+      api.PATCH("/v1/merchants/{merchantId}/branches/{branchId}", { params: { path }, body: { acceptsPickup, acceptsDelivery: true, scheduling: schedulingBody(formData) } }),
     );
   } catch (err) {
     const state = errorToFormState(err, formValues(formData));

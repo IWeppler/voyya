@@ -3,7 +3,6 @@
 import type { Promotion } from "@pedilo/api-client";
 import { checkbox, errorToFormState, type FormState, formValues, optionalInt, optionalMoney, optionalText, text } from "@pedilo/web-utils";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 import { merchantCall, merchantUpload } from "@/lib/api";
 import { localInputToIso } from "@/lib/datetime";
@@ -12,7 +11,8 @@ const list = (merchantId: string) => `/m/${merchantId}/promotions`;
 
 /**
  * Crea o edita una promoción (ADR 0030). Los montos se tipean en pesos; las fechas, en hora de
- * Argentina. Vacío en «hasta», cupo o mínimo = sin límite.
+ * Argentina. Vacío en «hasta», cupo o mínimo = sin límite. Al guardar vuelve a la lista el formulario,
+ * que antes cuenta el guardado en las estadísticas.
  */
 export async function savePromotion(merchantId: string, promotionId: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
   const values = formValues(formData);
@@ -71,7 +71,7 @@ export async function savePromotion(merchantId: string, promotionId: string | nu
     return errorToFormState(err, values);
   }
   revalidatePath(list(merchantId));
-  redirect(list(merchantId));
+  return { saved: true, values };
 }
 
 /**
@@ -81,8 +81,9 @@ export async function savePromotion(merchantId: string, promotionId: string | nu
 export async function savePromotionImage(merchantId: string, promotionId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { message: "Elegí una imagen.", fieldErrors: { file: "Elegí una imagen." } };
-  const focusX = Number(text(formData, "focusX")) || 50;
-  const focusY = Number(text(formData, "focusY")) || 50;
+  // 0 es un encuadre válido (el borde).
+  const focusX = Number(optionalText(formData, "focusX") ?? 50);
+  const focusY = Number(optionalText(formData, "focusY") ?? 50);
   try {
     await merchantUpload<Promotion>(`/v1/merchants/${merchantId}/promotions/${promotionId}/image?focusX=${focusX}&focusY=${focusY}`, file);
   } catch (err) {

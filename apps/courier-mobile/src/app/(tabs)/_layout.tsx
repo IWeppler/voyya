@@ -93,7 +93,7 @@ export default function TabsLayout() {
 
   const activeCount = active.data?.length ?? 0;
   return (
-    <LocationSharingProvider active={activeCount > 0}>
+    <LocationSharingProvider deliveries={(active.data ?? []).map((d) => d.id).join()}>
     <OfferPushProvider>
     <LiveUpdates />
     <OpenOnActive count={active.data?.length} />

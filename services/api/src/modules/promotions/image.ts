@@ -1,10 +1,11 @@
-import { AdReviewKind, PromotionKind } from "@pedilo/domain";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { AdReviewKind, offerConditions, PromotionKind } from "@pedilo/domain";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
 import { badRequest, conflict, notFound } from "../../lib/errors";
 import { media, mediaPath, mediaUrl, processBanner } from "../../lib/media";
 import { currentReviews, enqueueImageReview, type ImageReviewDto } from "../ad-review/queue";
+import { products } from "../menu/schema";
 import { type Actor, type MaybeActor, recordAudit } from "../audit/service";
 import { merchants } from "../merchants/schema";
 import { getMerchantAccess, getMerchantNames } from "../merchants/service";
@@ -100,6 +101,8 @@ export interface PromotionImageReviewDto {
   submittedAt: string;
   /** El descuento, tal como lo va a poner la app encima. */
   label: string;
+  /** Mínimo, tope y a qué aplica, como los pone la app. */
+  conditions: string;
   /** Qué observó la IA (ADR 0105). */
   review: ImageReviewDto | null;
 }
@@ -113,7 +116,11 @@ export async function listPromotionImages(db: Db, status: PromotionImageStatus |
     .where(status ? eq(promotions.imageStatus, status) : sql`${promotions.imageStatus} IS NOT NULL`)
     .orderBy(status === PromotionImageStatus.IN_REVIEW ? asc(promotions.imageSubmittedAt) : desc(promotions.imageSubmittedAt))
     .limit(100);
-  const reviews = await currentReviews(db, rows.map(({ p }) => p));
+  const [reviews, productIds] = await Promise.all([currentReviews(db, rows.map(({ p }) => p)), productsOf(db, rows.map(({ p }) => p.id))]);
+  const ids = [...new Set([...productIds.values()].flat())];
+  const names = new Map(
+    ids.length ? (await db.select({ id: products.id, name: products.name }).from(products).where(inArray(products.id, ids))).map((x) => [x.id, x.name]) : [],
+  );
   return Promise.all(
     rows.map(async ({ p, merchantName }) => ({
       promotionId: p.id,
@@ -124,6 +131,7 @@ export async function listPromotionImages(db: Db, status: PromotionImageStatus |
       rejectionReason: p.imageRejectionReason,
       submittedAt: p.imageSubmittedAt!.toISOString(),
       label: (await dto(db, p)).label,
+      conditions: offerConditions({ ...p, productNames: p.allProducts ? null : (productIds.get(p.id) ?? []).flatMap((id) => names.get(id) ?? []) }),
       review: reviews.get(p.id) ?? null,
     })),
   );

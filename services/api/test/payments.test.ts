@@ -704,6 +704,90 @@ describe("cobros dobles y pagos tardíos", () => {
     expect((await orderRow(order.id)).paymentStatus).toBe("REFUNDED");
   });
 
+  it("el aviso del saldo llega mientras se cobra la tarjeta: quedan los dos y se devuelve uno", async () => {
+    const { order, trackingToken } = await newOrder();
+    await wallet(order.id, trackingToken);
+    fake.state.nextStatus = "approved";
+    const original = fake.gateway.createPayment;
+    let first = "";
+    fake.gateway.createPayment = async (...args) => {
+      const charged = await original(...args);
+      first = walletPaid(order);
+      await hook(first);
+      return charged;
+    };
+    const res = await pay(order.id, trackingToken).finally(() => (fake.gateway.createPayment = original));
+    expect(res.json()).toMatchObject({ status: "APPROVED", orderStatus: "PLACED" });
+    const charged = (await paymentRows(order.id)).filter((p) => p.providerPaymentId);
+    expect(charged).toHaveLength(2);
+    const second = charged.find((p) => p.providerPaymentId !== first)!.providerPaymentId!;
+    await processRefunds(ctx.db, paymentsCtx);
+    expect(fake.calls.refund.filter((r) => r.id === first || r.id === second).map((r) => r.id)).toEqual([second]);
+    expect(await orderRow(order.id)).toMatchObject({ status: "PLACED", paymentStatus: "APPROVED" });
+  });
+
+  it("un saldo rechazado que llega mientras se cobra la tarjeta no tapa el pago aprobado", async () => {
+    const { order, trackingToken } = await newOrder();
+    await wallet(order.id, trackingToken);
+    fake.state.nextStatus = "approved";
+    const original = fake.gateway.createPayment;
+    fake.gateway.createPayment = async (...args) => {
+      const charged = await original(...args);
+      await hook(walletPaid(order, "rejected"));
+      return charged;
+    };
+    const res = await pay(order.id, trackingToken).finally(() => (fake.gateway.createPayment = original));
+    expect(res.json()).toMatchObject({ status: "APPROVED", orderStatus: "PLACED" });
+    expect(await refundRows(order.id)).toHaveLength(0);
+  });
+
+  it.each([
+    ["charged_back", "CHARGEBACK"],
+    ["refunded", "REFUNDED"],
+  ])("la plata vuelve por fuera de Voyya (%s): se ve en el pedido y avisa una vez al admin", async (provider, expected) => {
+    const o = await paidOrder();
+    const id = (await paymentRows(o.orderId))[0]!.providerPaymentId!;
+    fake.state.payments.get(id)!.status = provider;
+    await hook(id);
+    await hook(id);
+    expect((await orderRow(o.orderId)).paymentStatus).toBe(expected);
+    const alerts = (await ctx.db.select().from(notificationOutbox).where(eq(notificationOutbox.orderId, o.orderId))).filter((n) => n.kind === "PAYMENT_REVERSED");
+    expect(alerts).toHaveLength(1);
+    // Ya volvió: cancelar el pedido no la devuelve otra vez.
+    await transition(o.orderId, "REJECTED", { reason: "Sin stock" });
+    expect(await refundRows(o.orderId)).toHaveLength(0);
+  });
+
+  it("el aviso de una devolución que pidió Voyya no cuenta como hecha por fuera", async () => {
+    const o = await paidOrder();
+    const id = (await paymentRows(o.orderId))[0]!.providerPaymentId!;
+    await transition(o.orderId, "REJECTED", { reason: "Sin stock" });
+    fake.state.payments.get(id)!.status = "refunded";
+    await hook(id);
+    await processRefunds(ctx.db, paymentsCtx);
+    await hook(id);
+    expect((await orderRow(o.orderId)).paymentStatus).toBe("REFUNDED");
+    expect((await paymentRows(o.orderId))[0]).toMatchObject({ status: "REFUNDED", refundedMinor: o.totalMinor });
+    const kinds = (await ctx.db.select().from(notificationOutbox).where(eq(notificationOutbox.orderId, o.orderId))).map((n) => n.kind);
+    expect(kinds).not.toContain("PAYMENT_REVERSED");
+  });
+
+  it("si el cupón cubre todo, el pedido entra sin pasar por Mercado Pago y no hay nada que devolver", async () => {
+    const coupon = { kind: "COUPON", code: "GRATIS", title: "Regalo", discountType: "FIXED", value: 1_000_000, minSubtotalMinor: 0 };
+    expect((await req("POST", `/v1/merchants/${merchantId}/promotions`, { token: owner, payload: coupon })).statusCode).toBe(201);
+    const res = await req("POST", "/v1/public/orders", {
+      token: buyer,
+      headers: { "idempotency-key": `gratis-${++seq}-${Date.now()}` },
+      payload: { merchantSlug: "kiosco-tarjeta", branchId, fulfillmentType: "PICKUP", paymentMethod: "MERCADO_PAGO", couponCode: "GRATIS", items: [{ productId, modifiers: [], quantity: 1 }] },
+    });
+    expect(res.statusCode).toBe(201);
+    const { order } = res.json() as { order: { id: string; totalMinor: number; status: string } };
+    expect(order).toMatchObject({ totalMinor: 0, status: "PLACED" });
+    await transition(order.id, "REJECTED", { reason: "Sin stock" });
+    expect(await orderRow(order.id)).toMatchObject({ status: "REJECTED", paymentStatus: "APPROVED" });
+    expect(await refundRows(order.id)).toHaveLength(0);
+  });
+
   it("se aprueba con el pedido ya vencido: se devuelve", async () => {
     const { order, trackingToken } = await newOrder();
     fake.state.nextStatus = "in_process";
@@ -930,6 +1014,26 @@ describe("token del comercio", () => {
     expect(await offersCard()).toBe(false);
     await connect();
     expect(await offersCard()).toBe(true);
+  });
+
+  it("con pedidos en curso o devoluciones pendientes no se desconecta ni se cambia de cuenta (ADR 0124)", async () => {
+    const disconnect = () => req("DELETE", `/v1/merchants/${merchantId}/mercadopago`, { token: owner });
+    const closeAll = async () => {
+      await ctx.db.update(orders).set({ status: "DELIVERED" });
+      await ctx.db.update(refunds).set({ status: "APPROVED" });
+    };
+    await closeAll();
+    const { orderId } = await paidOrder();
+    expect((await disconnect()).json().error.details.reason).toBe("OPEN_PAYMENTS");
+    // La misma cuenta se puede volver a conectar; otra, no.
+    expect((await connect()).res.headers.location).toContain("mp=connected");
+    await ctx.db.update(merchantMpAccounts).set({ mpUserId: "otra" });
+    expect((await connect()).res.headers.location).toContain("mp=busy");
+    await ctx.db.update(merchantMpAccounts).set({ mpUserId: "777" });
+    await transition(orderId, "REJECTED", { reason: "Sin stock" });
+    expect((await disconnect()).statusCode).toBe(409); // falta la devolución
+    await processRefunds(ctx.db, paymentsCtx);
+    await closeAll();
   });
 
   it("desconectar deja de ofrecer tarjeta", async () => {

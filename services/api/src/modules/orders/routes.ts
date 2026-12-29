@@ -282,6 +282,13 @@ const createOrderBody = z.object({
     .nullable()
     .optional()
     .describe("Cupón del comercio. Sin cupón se aplica sola la mejor oferta vigente (ADR 0030). 409 con reason COUPON_* si no sirve"),
+  expectedTotalMinor: z
+    .number()
+    .int()
+    .min(0)
+    .nullable()
+    .optional()
+    .describe("El total que se le mostró al cliente. Si ahora es más: 409 TOTAL_CHANGED con `totalMinor` (ADR 0128)"),
   paymentMethod: z
     .enum(["CASH", "TRANSFER", "MERCADO_PAGO"])
     .optional()
@@ -360,7 +367,7 @@ export const orderRoutes: FastifyPluginAsyncZod<{
           "Reusar la Idempotency-Key de otro cliente: 409 IDEMPOTENCY_KEY_REUSED. " +
           "La API recalcula precios, disponibilidad, horario, zona y mínimo. Errores de negocio: 409 con `details.reason` " +
           "(BRANCH_CLOSED, PRODUCT_UNAVAILABLE, ITEM_INVALID, MIN_ORDER_NOT_MET, PICKUP_NOT_AVAILABLE, DELIVERY_NOT_AVAILABLE, " +
-          "PAYMENT_METHOD_NOT_AVAILABLE, SCHEDULING_DISABLED, SLOT_UNAVAILABLE, SLOT_FULL). " +
+          "PAYMENT_METHOD_NOT_AVAILABLE, SCHEDULING_DISABLED, SLOT_UNAVAILABLE, SLOT_FULL, TOTAL_CHANGED). " +
           "Anti-abuso: 429 RATE_LIMITED con `details.reason` IP_RATE_LIMIT, TOO_MANY_ACTIVE_ORDERS o DAILY_LIMIT (ADR 0010).",
         security,
         headers: idempotencyHeaders,

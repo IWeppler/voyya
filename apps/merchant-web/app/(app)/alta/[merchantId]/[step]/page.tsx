@@ -110,7 +110,7 @@ async function StepContent({ step, merchant, mpResult }: { step: SetupSlug; merc
     case "entregas":
       if (!branch) redirect(setupPath(id, "local"));
       return (
-        <SetupScreen title="¿Cómo entregás los pedidos?" description="Todos los comercios hacen envíos. Podés sumar el retiro en tu local.">
+        <SetupScreen title="Pedidos y entregas" description="Cómo te piden y cómo le llega al cliente.">
           <DeliveryForm action={saveDeliveryStep.bind(null, id, branch.id)} branch={branch} backHref={backHref} />
         </SetupScreen>
       );

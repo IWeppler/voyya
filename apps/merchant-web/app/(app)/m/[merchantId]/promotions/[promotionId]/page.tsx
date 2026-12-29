@@ -1,3 +1,4 @@
+import { offerConditions } from "@pedilo/domain";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -50,6 +51,7 @@ async function EditPromotion({ params }: { params: Props["params"] }) {
         <PromotionImageCard
           image={promotion.image}
           label={promotion.label}
+          conditions={offerConditions({ ...promotion, productNames: promotion.productIds && products.filter((p) => promotion.productIds!.includes(p.id)).map((p) => p.name) })}
           merchantName={merchant.displayName}
           upload={savePromotionImage.bind(null, merchantId, promotion.id)}
           remove={removePromotionImage.bind(null, merchantId, promotion.id)}

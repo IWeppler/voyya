@@ -223,7 +223,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Voyya usa tus fotos solo para adjuntarlas a un reclamo.",
+          "photosPermission": "Voyya usa solo las fotos que elijas, para adjuntarlas a un reclamo o como comprobante de una transferencia.",
           "cameraPermission": false,
           "microphonePermission": false
         }

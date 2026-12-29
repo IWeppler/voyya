@@ -99,6 +99,20 @@ async function LoginContent({ searchParams }: { searchParams: SearchParams }) {
 
       {supabase ? <SupabaseLoginForm key={mode} mode={mode} /> : <DevTokenForm />}
 
+      {supabase && mode !== "recuperar" && (
+        <p className="text-center text-xs text-muted-foreground">
+          Al continuar aceptás los{" "}
+          <Link href="/terminos" className="underline underline-offset-4">
+            Términos de uso
+          </Link>{" "}
+          y la{" "}
+          <Link href="/privacidad" className="underline underline-offset-4">
+            Política de privacidad
+          </Link>
+          .
+        </p>
+      )}
+
       {supabase && copy.footer ? (
         <p className="text-center text-sm text-muted-foreground">
           {copy.footer.text}

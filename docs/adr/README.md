@@ -108,6 +108,15 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0119](0119-encuestas-sin-terminar.md) | Las encuestas se guardan a medida que se contestan | Aceptada |
 | [0120](0120-titulos-con-motivo-tiempo-y-recomendados.md) | Títulos con motivo, tiempo por defecto y recomendados por calificación | Aceptada |
 | [0121](0121-alta-guiada-del-comercio.md) | Alta guiada del comercio, una cosa por pantalla | Aceptada |
+| [0122](0122-pedidos-por-encargo.md) | Pedidos por encargo | Aceptada |
+| [0123](0123-requisitos-de-las-tiendas.md) | Requisitos de las tiendas | Aceptada |
+| [0124](0124-pagos-que-no-se-pierden.md) | Ningún cobro queda suelto | Aceptada |
+| [0125](0125-refuerzos-de-seguridad.md) | Refuerzos de seguridad | Aceptada |
+| [0126](0126-refuerzos-de-la-app-de-repartidores.md) | Refuerzos de la app de repartidores | Aceptada |
+| [0127](0127-app-de-clientes-sin-senal-y-sin-permisos.md) | App de clientes sin señal y sin permisos | Aceptada |
+| [0128](0128-publicidad-que-se-ve-y-ofertas-claras.md) | Publicidad que se ve y ofertas claras | Aceptada |
+| [0129](0129-pedidos-falsos-con-promos-de-voyya.md) | Pedidos falsos con promos que paga Voyya | Aceptada |
+| [0130](0130-subcategorias-del-inicio.md) | Subcategorías dentro de cada categoría del inicio | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

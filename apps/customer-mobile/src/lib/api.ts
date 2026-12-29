@@ -2,10 +2,11 @@ import { ApiError, createApiClient, fetchWithTimeout, type paths, unwrap } from 
 import { isOrderFinal } from "@pedilo/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { currentAccessToken } from "./auth";
+import { currentAccessToken, signedInUserId } from "./auth";
 import { API_URL } from "./config";
 import { kv } from "./storage";
 import { setOfflineStatus } from "./network-status";
+import { forgetOrderCopies, forgetProfileCopy, loadOrderCopy, loadProfileCopy, saveOrderCopy, saveProfileCopy } from "./saved-copies";
 
 /**
  * Con mala señal es mejor cortar y reintentar que esperar sin fin (ADR 0082 y 0113). Vale para lo que
@@ -16,6 +17,9 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const limitedFetch = fetchWithTimeout(REQUEST_TIMEOUT_MS);
 const canRepeat = (request: Request) => request.method === "GET" || request.url.includes("/chat/") || request.url.endsWith("/v1/public/orders");
 
+/** Rutas que la API atiende solo con sesión. */
+const needsAccount = (request: Request) => request.url.includes("/v1/customer/") || (request.method === "POST" && request.url.endsWith("/v1/public/orders"));
+
 /**
  * Cliente de la API. Con sesión (Google o Apple, ADR 0026) manda el token: así el pedido queda en
  * la cuenta. Sin sesión, todo sigue como invitado.
@@ -24,6 +28,9 @@ export const api = createApiClient({
   baseUrl: API_URL,
   getToken: currentAccessToken,
   fetch: async (request) => {
+    // Hay cuenta, pero la sesión no se pudo renovar por falta de señal: mandarlo sin token daría «tu
+    // sesión venció», que no es cierto (ADR 0127). Se trata como un corte.
+    if (needsAccount(request) && signedInUserId() && !request.headers.has("Authorization")) throw new TypeError("Sesión sin renovar");
     try {
       const response = await (canRepeat(request) ? limitedFetch(request) : fetch(request));
       setOfflineStatus(false);
@@ -37,16 +44,37 @@ export const api = createApiClient({
 
 /** Perfil del cliente con cuenta. `null` = entró pero todavía no completó nombre y teléfono. */
 export function useCustomerProfile(enabled: boolean) {
+  const queryClient = useQueryClient();
+  const queryKey = ["customer", "me"] as const;
   return useQuery({
-    queryKey: ["customer", "me"],
+    queryKey,
     enabled,
     queryFn: async () => {
-      try {
-        return await unwrap(api.GET("/v1/customer/me"));
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 404) return null;
-        throw err;
-      }
+      const userId = signedInUserId();
+      const refresh = async () => {
+        try {
+          const profile = await unwrap(api.GET("/v1/customer/me"));
+          if (userId && signedInUserId() === userId) void saveProfileCopy(userId, profile);
+          return profile;
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 404) return null;
+          throw err;
+        }
+      };
+      // Al abrir la app: lo último guardado, y se actualiza por detrás (ADR 0127).
+      const copy = userId && queryClient.getQueryData(queryKey) === undefined ? await loadProfileCopy(userId) : null;
+      if (!copy) return refresh();
+      void refresh()
+        .then((fresh) => {
+          if (signedInUserId() === userId) queryClient.setQueryData(queryKey, fresh);
+        })
+        .catch(async (err: unknown) => {
+          // La API ya no acepta la sesión: sin la copia, la app lo dice y pide entrar de nuevo.
+          if (!(err instanceof ApiError) || err.status !== 401 || signedInUserId() !== userId) return;
+          await forgetProfileCopy();
+          await queryClient.resetQueries({ queryKey });
+        });
+      return copy;
     },
     staleTime: 5 * 60 * 1000,
   });
@@ -57,7 +85,11 @@ export function useAccountOrders(enabled: boolean) {
   return useQuery({
     queryKey: ["customer", "orders"],
     enabled,
-    queryFn: () => unwrap(api.GET("/v1/customer/orders")),
+    queryFn: async () => {
+      const orders = await unwrap(api.GET("/v1/customer/orders"));
+      void forgetOrderCopies(orders.filter((o) => isOrderFinal(o.status)).map((o) => o.id));
+      return orders;
+    },
   });
 }
 
@@ -108,6 +140,16 @@ export function useMerchantCategories() {
     queryKey: ["categories", "MERCHANT"],
     queryFn: () => unwrap(api.GET("/v1/categories", { params: { query: { kind: "MERCHANT" } } })),
     staleTime: 60 * 60 * 1000,
+  });
+}
+
+/** Tipos de producto (grupo → categoría), para las subcategorías del inicio (ADR 0130). */
+export function useProductCategories(enabled: boolean) {
+  return useQuery({
+    queryKey: ["categories", "PRODUCT"],
+    queryFn: () => unwrap(api.GET("/v1/categories", { params: { query: { kind: "PRODUCT" } } })),
+    staleTime: 60 * 60 * 1000,
+    enabled,
   });
 }
 
@@ -260,10 +302,24 @@ export function useCityPopularProducts(citySlug: string | null) {
  * canal en vivo abierto (ADR 0059) los cambios llegan solos y la consulta queda de respaldo.
  */
 export function useOrder(orderId: string, token: string | undefined, live = false) {
+  const queryClient = useQueryClient();
+  const queryKey = ["order", orderId] as const;
   return useQuery({
-    queryKey: ["order", orderId],
-    queryFn: () =>
-      unwrap(api.GET("/v1/public/orders/{orderId}", { params: { path: { orderId }, header: { "x-order-token": token! } } })),
+    queryKey,
+    queryFn: async () => {
+      const refresh = async () => {
+        const order = await unwrap(api.GET("/v1/public/orders/{orderId}", { params: { path: { orderId }, header: { "x-order-token": token! } } }));
+        void saveOrderCopy(order);
+        return order;
+      };
+      // Pedido en curso: se ve ya lo último guardado (con el PIN), aunque no haya señal (ADR 0127).
+      const copy = queryClient.getQueryData(queryKey) === undefined ? await loadOrderCopy(orderId) : null;
+      if (!copy) return refresh();
+      void refresh()
+        .then((fresh) => queryClient.setQueryData(queryKey, fresh))
+        .catch(() => undefined);
+      return copy;
+    },
     enabled: Boolean(token),
     // Con el repartidor en camino se refresca más seguido para mover el mapa (ADR 0022).
     refetchInterval: (query) => {

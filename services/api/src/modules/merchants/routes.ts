@@ -1,4 +1,4 @@
-import { DELIVERY_COURIERS, isValidTaxId, MerchantStatus, OnboardingIssue } from "@pedilo/domain";
+import { DELIVERY_COURIERS, isValidTaxId, MerchantStatus, OnboardingIssue, SCHEDULE_LIMITS } from "@pedilo/domain";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
@@ -8,7 +8,7 @@ import { readUpload, uploadDescription } from "../../lib/uploads";
 import { idParamsSchema, nameSchema, nonEmptyPatch } from "../../lib/schemas";
 import { listPublicCategories } from "../catalog/service";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
-import { listCityDishes, listCityOrderableProducts, listCityProductIndex, merchantIdsSellingCategory, merchantPriceLevels } from "../menu/service";
+import { listCityDishes, listCityOrderableProducts, listCityProductIndex, merchantIdsSellingCategory, merchantPriceLevels, productCategoriesByMerchant } from "../menu/service";
 import { POPULAR_PRODUCTS, popularCityProductCounts } from "../orders/service";
 import { publicOfferSchema } from "../promotions/routes";
 import { featuredMerchantIdsInCity } from "../ads/featured";
@@ -113,9 +113,10 @@ const openingRangeSchema = z.object({
 const schedulingSchema = z.object({
   enabled: z.boolean().describe("Acepta pedidos programados"),
   scheduledOnly: z.boolean().describe("No acepta pedidos inmediatos; el cliente debe elegir una franja"),
-  leadMinutes: z.number().int().min(15).max(2880).describe("Anticipación mínima en minutos"),
-  maxDays: z.number().int().min(1).max(14).describe("Hasta cuántos días adelante"),
+  leadMinutes: z.number().int().min(SCHEDULE_LIMITS.minLeadMinutes).max(SCHEDULE_LIMITS.maxLeadMinutes).describe("Anticipación mínima en minutos"),
+  maxDays: z.number().int().min(1).max(SCHEDULE_LIMITS.maxDays).describe("Hasta cuántos días adelante"),
   slotCapacity: z.number().int().min(1).max(500).nullable().describe("Pedidos por franja de 30 min; null = sin límite"),
+  dayCapacity: z.number().int().min(1).max(500).nullable().describe("Pedidos programados por día; null = sin límite"),
 });
 
 const zoneSchema = z.object({
@@ -608,6 +609,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
                 .describe("Cerrado ahora: cuándo vuelve a abrir (próximos 7 días); null si está abierto o no abre"),
               schedulingEnabled: z.boolean().describe("Acepta pedidos programados"),
               scheduledOnly: z.boolean().describe("Todas las sucursales activas de esta ciudad requieren pedidos programados"),
+              scheduleLeadMinutes: z.number().int().nullable().describe("Solo por encargo: con cuántos minutos de anticipación; null si también recibe en el momento"),
               isNew: z.boolean().describe("Aprobado en los últimos 5 días: «Nuevo en Voyya»"),
               food: z.boolean().describe("Rubro de comida: entra en «Platos para probar» (ADR 0073)"),
               homemade: z.boolean().describe("«Hecho en casa» (ADR 0073)"),
@@ -617,6 +619,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
                 .int()
                 .nullable()
                 .describe("Destacado pago ahora (ADR 0073): va primero en la lista con «Publicidad», en este orden. Null si no. Solo abiertos"),
+              productCategoryIds: z.array(z.uuid()).describe("Tipos de producto que tiene disponibles, para las subcategorías del inicio (ADR 0130)"),
               offer: publicOfferSchema.nullable().describe("Su oferta vigente más llamativa (ADR 0030); null si no tiene"),
               rating: publicRatingSchema,
               priceLevel: z
@@ -651,13 +654,14 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       });
       if (!list) throw notFound("Ciudad");
       const ids = list.map((m) => m.id);
-      const [levels, offers, ratings, freeDelivery, featured] = await Promise.all([
+      const [levels, offers, ratings, freeDelivery, featured, productCategories] = await Promise.all([
         merchantPriceLevels(db, ids),
         headlineOffers(db, ids),
         publicRatings(db, ids),
         merchantsWithFreeDelivery(db, ids),
         // Solo los abiertos: un comercio cerrado no se publicita (ADR 0073).
         featuredMerchantIdsInCity(db, request.params.citySlug, list.filter((m) => m.openNow).map((m) => m.id)),
+        productCategoriesByMerchant(db, ids),
       ]);
       const featuredRank = new Map(featured.map((id, i) => [id, i]));
       return list.map((m) => ({
@@ -667,6 +671,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         rating: ratings.get(m.id) ?? null,
         freeDelivery: freeDelivery.has(m.id),
         featuredRank: featuredRank.get(m.id) ?? null,
+        productCategoryIds: productCategories.get(m.id) ?? [],
       }));
     },
   );

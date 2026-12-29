@@ -15,6 +15,7 @@ import {
   getOrderPayment,
   getPublicConfig,
   handleWebhook,
+  OPEN_PAYMENTS,
   payOrder,
   retryRefund,
   type PaymentsContext,
@@ -261,7 +262,7 @@ export const paymentRoutes: FastifyPluginAsyncZod<PaymentRoutesOptions> = async 
       schema: {
         tags: ["payments"],
         summary: "Desconectar Mercado Pago",
-        description: "Solo el dueño. Deja de ofrecer tarjeta; los pagos ya hechos no cambian.",
+        description: "Solo el dueño. Deja de ofrecer tarjeta; los pagos ya hechos no cambian. 409 OPEN_PAYMENTS con pedidos en curso o devoluciones pendientes.",
         security,
         params: merchantParams,
         response: { 200: connectionSchema, ...errorResponses },
@@ -283,7 +284,7 @@ export const paymentRoutes: FastifyPluginAsyncZod<PaymentRoutesOptions> = async 
       const result = await completeConnection(db, ctx, request.query);
       if (!result.ok) request.log.warn({ reason: result.reason }, "no se pudo conectar Mercado Pago");
       const target = result.merchantId ? `${opts.panelUrl}/m/${result.merchantId}/profile` : `${opts.panelUrl}/`;
-      return reply.redirect(`${target}?mp=${result.ok ? "connected" : "error"}`);
+      return reply.redirect(`${target}?mp=${result.ok ? "connected" : result.reason === OPEN_PAYMENTS ? "busy" : "error"}`);
     },
   );
 };

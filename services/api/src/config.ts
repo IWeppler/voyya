@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { AppleAuth } from "./lib/apple-auth";
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -66,6 +68,12 @@ const envSchema = z
      */
     POSTHOG_API_KEY: z.string().min(10).optional(),
     POSTHOG_HOST: z.url().default("https://us.i.posthog.com"),
+    /** Revocar el ingreso con Apple al eliminar la cuenta (ADR 0123). Las tres van juntas; sin ellas no se revoca. */
+    APPLE_TEAM_ID: z.string().min(5).optional(),
+    APPLE_KEY_ID: z.string().min(5).optional(),
+    /** Contenido del .p8. Acepta los saltos de línea escritos como \n. */
+    APPLE_PRIVATE_KEY: z.string().min(50).optional(),
+    APPLE_CLIENT_ID: z.string().min(3).default("ar.voyya.customer"),
     /** Clima para los títulos del inicio (ADR 0120). MET Norway pide el nombre y el sitio de la app, p. ej. `Voyya https://…`. Sin esto, apagado. */
     WEATHER_USER_AGENT: z.string().min(5).optional(),
     /** URL pública de la app del cliente (web): el email lleva un botón a `/order/{id}`. Sin esto, sin botón. */
@@ -119,6 +127,10 @@ const envSchema = z
     if (env.NODE_ENV === "production" && env.VAPID_PUBLIC_KEY && !env.VAPID_SUBJECT) {
       ctx.addIssue({ code: "custom", path: ["VAPID_SUBJECT"], message: "En producción VAPID_SUBJECT es obligatorio" });
     }
+    const apple = [env.APPLE_TEAM_ID, env.APPLE_KEY_ID, env.APPLE_PRIVATE_KEY].filter(Boolean).length;
+    if (apple !== 0 && apple !== 3) {
+      ctx.addIssue({ code: "custom", path: ["APPLE_PRIVATE_KEY"], message: "APPLE_TEAM_ID, APPLE_KEY_ID y APPLE_PRIVATE_KEY van juntas" });
+    }
     if (env.RESEND_API_KEY && !env.EMAIL_FROM) {
       ctx.addIssue({ code: "custom", path: ["EMAIL_FROM"], message: "Con RESEND_API_KEY, EMAIL_FROM es obligatorio" });
     }
@@ -171,6 +183,8 @@ export interface Config {
   analytics: { apiKey: string; host: string } | null;
   weatherUserAgent: string | null;
   supabaseAdmin: { url: string; secretKey: string } | null;
+  /** Revocar el ingreso con Apple (ADR 0123). null = no se revoca. */
+  apple: AppleAuth | null;
   /** Catálogo maestro (ADR 0042). */
   masterCatalog: { url: string; key: string } | null;
   /** Autocompletado de direcciones (ADR 0069). null = el campo queda libre. */
@@ -244,6 +258,10 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
             panelUrl: env.MERCHANT_PANEL_URL.replace(/\/+$/, ""),
             platformAccessToken: env.MP_PLATFORM_ACCESS_TOKEN ?? null,
           }
+        : null,
+    apple:
+      env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_PRIVATE_KEY
+        ? { teamId: env.APPLE_TEAM_ID, keyId: env.APPLE_KEY_ID, privateKey: env.APPLE_PRIVATE_KEY.replace(/\\n/g, "\n"), clientId: env.APPLE_CLIENT_ID }
         : null,
     expoPush: { enabled: env.EXPO_PUSH_ENABLED, ...(env.EXPO_ACCESS_TOKEN && { accessToken: env.EXPO_ACCESS_TOKEN }) },
     email: {

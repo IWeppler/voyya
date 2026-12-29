@@ -26,7 +26,7 @@ export async function positionIfAllowed(): Promise<LatLng | null> {
 
 export type LocateMeResult =
   | { kind: "found"; location: LatLng; /** Calle y número sugeridos (en web no hay geocodificación inversa). */ line: string | null }
-  | { kind: "denied" }
+  | { kind: "denied"; canAskAgain: boolean }
   | { kind: "services-off" }
   | { kind: "error" };
 
@@ -35,7 +35,7 @@ export async function locateMe(): Promise<LocateMeResult> {
   try {
     if (Platform.OS !== "web" && !(await Location.hasServicesEnabledAsync())) return { kind: "services-off" };
     const permission = await Location.requestForegroundPermissionsAsync();
-    if (permission.status !== Location.PermissionStatus.GRANTED) return { kind: "denied" };
+    if (permission.status !== Location.PermissionStatus.GRANTED) return { kind: "denied", canAskAgain: permission.canAskAgain };
     const position = await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), TIMEOUT_MS);
     const location = { lat: position.coords.latitude, lng: position.coords.longitude };
     let line: string | null = null;

@@ -12,7 +12,7 @@ export const MerchantAlertTopic = {
 export type MerchantAlertTopic = (typeof MerchantAlertTopic)[keyof typeof MerchantAlertTopic];
 
 export const MERCHANT_ALERT_TOPICS: ReadonlyArray<{ topic: MerchantAlertTopic; label: string; hint: string }> = [
-  { topic: "ORDERS", label: "Pedidos nuevos", hint: "Cuando entra un pedido y una hora antes de uno programado." },
+  { topic: "ORDERS", label: "Pedidos nuevos", hint: "Cuando entra un pedido, si falta responderlo y antes de uno programado." },
   { topic: "CHAT", label: "Mensajes", hint: "Cuando te escribe un cliente o un repartidor." },
   { topic: "DELIVERY", label: "Problemas con el reparto", hint: "Si un repartidor deja un envío o no pudo entregarlo." },
   { topic: "CLAIMS", label: "Reclamos", hint: "Reclamos nuevos, sus novedades y cuando está por vencer el plazo." },
@@ -22,6 +22,7 @@ export const MERCHANT_ALERT_TOPICS: ReadonlyArray<{ topic: MerchantAlertTopic; l
 const TOPIC_OF_KIND: Record<string, MerchantAlertTopic> = {
   ORDER_PLACED: "ORDERS",
   SCHEDULED_REMINDER: "ORDERS",
+  ORDER_UNANSWERED: "ORDERS",
   CHAT_MESSAGE: "CHAT",
   DELIVERY_INCIDENT: "DELIVERY",
   CLAIM_OPENED: "CLAIMS",

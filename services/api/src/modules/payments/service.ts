@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { formatARS, OrderStatus, PaymentMethod, PaymentStatus } from "@pedilo/domain";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, max, ne, notExists, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, max, ne, notExists, or, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { AppError, badRequest, conflict, notFound } from "../../lib/errors";
@@ -12,12 +12,14 @@ import { getMerchantAccess, setAcceptsMercadoPago } from "../merchants/service";
 import { handlePlatformPayment } from "../billing/merchant-debt";
 import { enqueueAdminAlert } from "../notifications/service";
 import {
+  ACTIVE_ORDER_STATUSES,
   getOrderClaimSummary,
   getOrderClaimSummaryForCustomer,
   lockOrder,
   markOrderPaid,
   type OrderClaimSummary,
   setOrderPaymentStatus,
+  UNPAID_ORDER_TTL_MS,
 } from "../orders/service";
 import { orders } from "../orders/schema";
 import { GatewayError, type PaymentGateway, type ProviderPayment } from "./gateway";
@@ -147,7 +149,10 @@ export async function completeConnection(
   } catch {
     return { merchantId: claimed.merchantId, ok: false, reason: "exchange_failed" };
   }
-  await db.transaction(async (tx) => {
+  const connected = await db.transaction(async (tx) => {
+    // Lo cobrado con una cuenta solo se puede devolver con esa misma (ADR 0124).
+    const [current] = await tx.select().from(merchantMpAccounts).where(eq(merchantMpAccounts.merchantId, claimed.merchantId)).for("update");
+    if (current && current.mpUserId !== tokens.userId && (await hasOpenPayments(tx, claimed.merchantId))) return false;
     const values = {
       merchantId: claimed.merchantId,
       mpUserId: tokens.userId,
@@ -168,7 +173,9 @@ export async function completeConnection(
       entityId: claimed.merchantId,
       after: { mpUserId: tokens.userId, liveMode: tokens.liveMode },
     });
+    return true;
   });
+  if (!connected) return { merchantId: claimed.merchantId, ok: false, reason: OPEN_PAYMENTS };
   return { merchantId: claimed.merchantId, ok: true };
 }
 
@@ -192,10 +199,42 @@ export async function getConnection(db: Db, merchantId: string, userId: string):
   };
 }
 
-/** Desconectar: se borran los tokens y deja de ofrecerse la tarjeta. Los pagos hechos siguen. */
+export const OPEN_PAYMENTS = "OPEN_PAYMENTS";
+
+/** ¿Hay pedidos en curso con Mercado Pago o devoluciones sin terminar? Sin la cuenta no se podrían devolver. */
+async function hasOpenPayments(tx: Tx, merchantId: string): Promise<boolean> {
+  const [order] = await tx
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.merchantId, merchantId),
+        eq(orders.paymentMethod, PaymentMethod.MERCADO_PAGO),
+        inArray(orders.status, ACTIVE_ORDER_STATUSES),
+        gt(orders.totalMinor, 0),
+      ),
+    )
+    .limit(1);
+  if (order) return true;
+  const [refund] = await tx
+    .select({ id: refunds.id })
+    .from(refunds)
+    .innerJoin(payments, eq(payments.id, refunds.paymentId))
+    .where(and(eq(payments.merchantId, merchantId), eq(refunds.status, "PENDING")))
+    .limit(1);
+  return refund !== undefined;
+}
+
+/**
+ * Desconectar: se borran los tokens y deja de ofrecerse la tarjeta. Los pagos hechos siguen. Con pagos
+ * abiertos no se puede (ADR 0124): se cobraría o quedaría cobrado sin forma de devolverlo.
+ */
 export async function disconnect(db: Db, merchantId: string, actor: Actor): Promise<MpConnectionDto> {
   await getMerchantAccess(db, merchantId, actor.userId, { owner: true });
   await db.transaction(async (tx) => {
+    if (await hasOpenPayments(tx, merchantId)) {
+      throw conflict("Tenés pedidos en curso o devoluciones con Mercado Pago. Podés desconectarlo cuando terminen.", { reason: OPEN_PAYMENTS });
+    }
     await tx.delete(merchantMpAccounts).where(eq(merchantMpAccounts.merchantId, merchantId));
     await setAcceptsMercadoPago(tx, merchantId, false);
     await recordAudit(tx, actor, { action: "merchant.mercadopago_disconnect", entityType: "merchant", entityId: merchantId });
@@ -338,6 +377,8 @@ export async function createWalletPreference(
         description: `Pedido ${order.code} en Voyya`,
         notificationUrl: ctx.notificationUrl,
         returnUrl: returnBase ? `${returnBase}/pay/${encodeURIComponent(orderId)}?attempt_id=${encodeURIComponent(row.id)}` : null,
+        // Vence con el pedido: después ya no hay nada que pagar.
+        expiresAt: new Date(order.createdAt.getTime() + UNPAID_ORDER_TTL_MS),
       },
       idempotencyKey,
     );
@@ -496,11 +537,35 @@ async function assertAwaitingPayment(tx: Tx, orderId: string): Promise<void> {
 
 /** Aplica el estado del proveedor al intento y, si se aprobó, al pedido. Idempotente. */
 async function applyProviderPayment(db: Db, ctx: PaymentsContext, row: PaymentRow, provider: ProviderPayment): Promise<PaymentResultDto> {
-  await db.transaction(async (tx) => {
+  const shown = await db.transaction(async (tx) => {
     await lockOrder(tx, row.orderId);
-    await applyLocked(tx, ctx, row.id, provider);
+    const [known] = await tx.select().from(payments).where(eq(payments.providerPaymentId, provider.id));
+    const [current] = await tx.select().from(payments).where(eq(payments.id, row.id));
+    if (known ? known.id === row.id : !current!.providerPaymentId) {
+      await applyLocked(tx, ctx, row.id, provider);
+      return row.id;
+    }
+    // Mientras se cobraba, este intento quedó con otro pago (el aviso del saldo llegó antes): este va
+    // aparte, para no perder ninguno (ADR 0124). Si los dos cobraron, applyLocked devuelve el segundo.
+    const other =
+      known ??
+      (
+        await tx
+          .insert(payments)
+          .values({
+            orderId: row.orderId,
+            merchantId: row.merchantId,
+            status: PaymentStatus.PENDING,
+            amountMinor: row.amountMinor,
+            applicationFeeMinor: row.applicationFeeMinor,
+            idempotencyKey: `provider:${provider.id}`,
+          })
+          .returning()
+      )[0]!;
+    await applyLocked(tx, ctx, other.id, provider);
+    return NOT_CHARGED.includes(current!.status) ? other.id : row.id;
   });
-  const [fresh] = await db.select().from(payments).where(eq(payments.id, row.id));
+  const [fresh] = await db.select().from(payments).where(eq(payments.id, shown));
   return resultOf(db, fresh!);
 }
 
@@ -517,9 +582,39 @@ async function applyLocked(tx: Tx, ctx: PaymentsContext, paymentRowId: string, p
     .update(payments)
     .set({ providerPaymentId: provider.id, status, providerStatus: provider.status, providerStatusDetail: provider.statusDetail })
     .where(eq(payments.id, row.id));
+  if (charged && status !== row.status) await paymentReversed(tx, row, status);
   if (charged || status !== PaymentStatus.APPROVED) return;
   const paid = await markOrderPaid(tx, row.orderId, { ...(ctx.acceptTimeoutMs !== undefined && { acceptTimeoutMs: ctx.acceptTimeoutMs }) });
   if (!paid) await refundUnneeded(tx, row);
+}
+
+/**
+ * La plata de un pago cobrado volvió sin que Voyya lo pidiera (ADR 0124): el cliente lo desconoció con su
+ * banco o el comercio lo devolvió desde Mercado Pago. Se refleja en el pedido y se avisa al admin.
+ */
+async function paymentReversed(tx: Tx, row: PaymentRow, status: PaymentStatus): Promise<void> {
+  const known = await tx.select({ status: refunds.status, reason: refunds.reason }).from(refunds).where(eq(refunds.paymentId, row.id));
+  // La devolución es nuestra y todavía se está registrando: la termina processRefunds.
+  if (status === PaymentStatus.REFUNDED && known.some((r) => r.status === "PENDING")) return;
+  if (status === PaymentStatus.REFUNDED) await tx.update(payments).set({ refundedMinor: row.amountMinor }).where(eq(payments.id, row.id));
+  // Un duplicado no es el pago con el que se pagó el pedido.
+  if (known.some((r) => r.reason === DUPLICATE_REASON)) return;
+  await setOrderPaymentStatus(tx, row.orderId, status);
+  const { code } = await getOrderClaimSummary(tx, row.orderId);
+  await enqueueAdminAlert(tx, {
+    kind: "PAYMENT_REVERSED",
+    merchantId: row.merchantId,
+    orderId: row.orderId,
+    payload: {
+      title: `${status === PaymentStatus.CHARGEBACK ? "Contracargo" : "Pago devuelto"} · ${formatARS(row.amountMinor)}`,
+      body:
+        status === PaymentStatus.CHARGEBACK
+          ? `El cliente desconoció el pago del pedido ${code}. Revisalo con el comercio.`
+          : `El pago del pedido ${code} se devolvió desde Mercado Pago, no desde Voyya.`,
+      url: `/orders/${row.orderId}`,
+      tag: `reversed-${row.id}`,
+    },
+  });
 }
 
 /** El pago se aprobó pero el pedido ya estaba pagado (duplicado) o cerrado (tardío): se devuelve entero. */

@@ -643,12 +643,14 @@ export interface paths {
         post?: never;
         /**
          * Eliminar mi cuenta
-         * @description Borra el usuario, el perfil y las direcciones, y el acceso en Supabase Auth. Los pedidos quedan para el comercio sin datos personales. 409 con `reason` ACTIVE_ORDERS (pedido en curso) o ACCOUNT_HAS_ROLES (cuenta de comercio, repartidor o admin). 503 con AUTH_DELETE_FAILED si la base quedó limpia pero falló Supabase: se puede reintentar.
+         * @description Borra el usuario, el perfil y las direcciones, y el acceso en Supabase Auth. Los pedidos quedan para el comercio sin datos personales. 409 con `reason` ACTIVE_ORDERS (pedido en curso) o ACCOUNT_HAS_ROLES (cuenta de comercio, repartidor o admin). 503 con AUTH_DELETE_FAILED si la base quedó limpia pero falló Supabase: se puede reintentar. Quien entró con Apple manda en `x-apple-authorization-code` el código que devuelve Apple al confirmar: con él se revoca el acceso.
          */
         delete: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "x-apple-authorization-code"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -3733,6 +3735,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -4088,6 +4092,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -4351,6 +4357,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -4767,6 +4775,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -5027,6 +5037,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -5281,6 +5293,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -5518,6 +5532,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -5770,6 +5786,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -5960,6 +5978,8 @@ export interface paths {
                             maxDays?: number;
                             /** @description Pedidos por franja de 30 min; null = sin límite */
                             slotCapacity?: number | null;
+                            /** @description Pedidos programados por día; null = sin límite */
+                            dayCapacity?: number | null;
                         };
                     };
                 };
@@ -5997,6 +6017,8 @@ export interface paths {
                                 maxDays: number;
                                 /** @description Pedidos por franja de 30 min; null = sin límite */
                                 slotCapacity: number | null;
+                                /** @description Pedidos programados por día; null = sin límite */
+                                dayCapacity: number | null;
                             };
                             hours: {
                                 /** @description 0 = domingo … 6 = sábado */
@@ -6176,6 +6198,8 @@ export interface paths {
                             maxDays?: number;
                             /** @description Pedidos por franja de 30 min; null = sin límite */
                             slotCapacity?: number | null;
+                            /** @description Pedidos programados por día; null = sin límite */
+                            dayCapacity?: number | null;
                         };
                     };
                 };
@@ -6213,6 +6237,8 @@ export interface paths {
                                 maxDays: number;
                                 /** @description Pedidos por franja de 30 min; null = sin límite */
                                 slotCapacity: number | null;
+                                /** @description Pedidos programados por día; null = sin límite */
+                                dayCapacity: number | null;
                             };
                             hours: {
                                 /** @description 0 = domingo … 6 = sábado */
@@ -6413,6 +6439,8 @@ export interface paths {
                                 maxDays: number;
                                 /** @description Pedidos por franja de 30 min; null = sin límite */
                                 slotCapacity: number | null;
+                                /** @description Pedidos programados por día; null = sin límite */
+                                dayCapacity: number | null;
                             };
                             hours: {
                                 /** @description 0 = domingo … 6 = sábado */
@@ -6599,6 +6627,8 @@ export interface paths {
                                 maxDays: number;
                                 /** @description Pedidos por franja de 30 min; null = sin límite */
                                 slotCapacity: number | null;
+                                /** @description Pedidos programados por día; null = sin límite */
+                                dayCapacity: number | null;
                             };
                             hours: {
                                 /** @description 0 = domingo … 6 = sábado */
@@ -6793,6 +6823,8 @@ export interface paths {
                                 maxDays: number;
                                 /** @description Pedidos por franja de 30 min; null = sin límite */
                                 slotCapacity: number | null;
+                                /** @description Pedidos programados por día; null = sin límite */
+                                dayCapacity: number | null;
                             };
                             hours: {
                                 /** @description 0 = domingo … 6 = sábado */
@@ -7300,6 +7332,8 @@ export interface paths {
                             schedulingEnabled: boolean;
                             /** @description Todas las sucursales activas de esta ciudad requieren pedidos programados */
                             scheduledOnly: boolean;
+                            /** @description Solo por encargo: con cuántos minutos de anticipación; null si también recibe en el momento */
+                            scheduleLeadMinutes: number | null;
                             /** @description Aprobado en los últimos 5 días: «Nuevo en Voyya» */
                             isNew: boolean;
                             /** @description Rubro de comida: entra en «Platos para probar» (ADR 0073) */
@@ -7310,6 +7344,8 @@ export interface paths {
                             freeDelivery: boolean;
                             /** @description Destacado pago ahora (ADR 0073): va primero en la lista con «Publicidad», en este orden. Null si no. Solo abiertos */
                             featuredRank: number | null;
+                            /** @description Tipos de producto que tiene disponibles, para las subcategorías del inicio (ADR 0130) */
+                            productCategoryIds: string[];
                             /** @description Su oferta vigente más llamativa (ADR 0030); null si no tiene */
                             offer: {
                                 /** Format: uuid */
@@ -7951,6 +7987,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -8480,6 +8518,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -8742,6 +8782,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -8999,6 +9041,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -9404,6 +9448,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -9660,6 +9706,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -9922,6 +9970,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -10164,6 +10214,7 @@ export interface paths {
                                         leadMinutes: number;
                                         maxDays: number;
                                         slotCapacity: number | null;
+                                        dayCapacity: number | null;
                                     };
                                     zones: {
                                         /** Format: uuid */
@@ -22081,7 +22132,7 @@ export interface paths {
         put?: never;
         /**
          * Crear un pedido (cliente registrado; efectivo, transferencia o tarjeta; inmediato o programado)
-         * @description Requiere sesión y perfil completo: 401 sin sesión, 403 PROFILE_REQUIRED sin nombre y teléfono (ADR 0026). El nombre y el teléfono del cliente son los del perfil. recipient permite indicar otra persona que recibe el envío. Reusar la Idempotency-Key de otro cliente: 409 IDEMPOTENCY_KEY_REUSED. La API recalcula precios, disponibilidad, horario, zona y mínimo. Errores de negocio: 409 con `details.reason` (BRANCH_CLOSED, PRODUCT_UNAVAILABLE, ITEM_INVALID, MIN_ORDER_NOT_MET, PICKUP_NOT_AVAILABLE, DELIVERY_NOT_AVAILABLE, PAYMENT_METHOD_NOT_AVAILABLE, SCHEDULING_DISABLED, SLOT_UNAVAILABLE, SLOT_FULL). Anti-abuso: 429 RATE_LIMITED con `details.reason` IP_RATE_LIMIT, TOO_MANY_ACTIVE_ORDERS o DAILY_LIMIT (ADR 0010).
+         * @description Requiere sesión y perfil completo: 401 sin sesión, 403 PROFILE_REQUIRED sin nombre y teléfono (ADR 0026). El nombre y el teléfono del cliente son los del perfil. recipient permite indicar otra persona que recibe el envío. Reusar la Idempotency-Key de otro cliente: 409 IDEMPOTENCY_KEY_REUSED. La API recalcula precios, disponibilidad, horario, zona y mínimo. Errores de negocio: 409 con `details.reason` (BRANCH_CLOSED, PRODUCT_UNAVAILABLE, ITEM_INVALID, MIN_ORDER_NOT_MET, PICKUP_NOT_AVAILABLE, DELIVERY_NOT_AVAILABLE, PAYMENT_METHOD_NOT_AVAILABLE, SCHEDULING_DISABLED, SLOT_UNAVAILABLE, SLOT_FULL, TOTAL_CHANGED). Anti-abuso: 429 RATE_LIMITED con `details.reason` IP_RATE_LIMIT, TOO_MANY_ACTIVE_ORDERS o DAILY_LIMIT (ADR 0010).
          */
         post: {
             parameters: {
@@ -22120,6 +22171,8 @@ export interface paths {
                         notes?: string | null;
                         /** @description Cupón del comercio. Sin cupón se aplica sola la mejor oferta vigente (ADR 0030). 409 con reason COUPON_* si no sirve */
                         couponCode?: string | null;
+                        /** @description El total que se le mostró al cliente. Si ahora es más: 409 TOTAL_CHANGED con `totalMinor` (ADR 0128) */
+                        expectedTotalMinor?: number | null;
                         /**
                          * @description Efectivo por defecto. MERCADO_PAGO: el pedido queda esperando el pago con tarjeta (ADR 0021)
                          * @enum {string}
@@ -22757,6 +22810,8 @@ export interface paths {
                         notes?: string | null;
                         /** @description Cupón del comercio. Sin cupón se aplica sola la mejor oferta vigente (ADR 0030). 409 con reason COUPON_* si no sirve */
                         couponCode?: string | null;
+                        /** @description El total que se le mostró al cliente. Si ahora es más: 409 TOTAL_CHANGED con `totalMinor` (ADR 0128) */
+                        expectedTotalMinor?: number | null;
                         /**
                          * @description Efectivo por defecto. MERCADO_PAGO: el pedido queda esperando el pago con tarjeta (ADR 0021)
                          * @enum {string}
@@ -28487,6 +28542,8 @@ export interface paths {
                             submittedAt: string;
                             /** @description El descuento que la app pone encima */
                             label: string;
+                            /** @description Las condiciones, que la app pone debajo del descuento (ADR 0128) */
+                            conditions: string;
                             /** @description Revisión automática de la imagen actual (ADR 0105); null si no tuvo */
                             review: {
                                 /** @enum {string} */
@@ -29478,6 +29535,438 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/platform-credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Créditos por promos de Voyya que esperan una decisión (ADR 0129)
+         * @description Pedidos completados con una señal de pedido falso. Juntos por comercio, los más viejos primero.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            orderId: string;
+                            code: string;
+                            merchant: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            };
+                            customer: {
+                                name: string;
+                                phone: string;
+                            };
+                            address: string | null;
+                            promotion: string;
+                            discountMinor: number;
+                            totalMinor: number;
+                            /** @enum {string} */
+                            paymentMethod: "CASH" | "TRANSFER" | "MERCADO_PAGO";
+                            /** @description Entre que se pidió y se completó */
+                            minutes: number;
+                            reasons: ("OWN_SHOP" | "TOO_FAST" | "SHARED_ACCOUNTS" | "WEEKLY_LIMIT")[];
+                            completedAt: string;
+                        }[];
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/platform-credits/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acreditar o rechazar créditos en revisión
+         * @description Todos o ninguno: 409 NOT_HELD si alguno ya se decidió. Al rechazar, `note` es obligatoria y la ve el comercio.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        orderIds: string[];
+                        approve: boolean;
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            decided: number;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/merchants/{merchantId}/platform-credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Descuentos de Voyya en revisión, y los que no se acreditaron en los últimos 30 días */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    merchantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            held: {
+                                orders: number;
+                                amountMinor: number;
+                            };
+                            rejected: {
+                                /** Format: uuid */
+                                orderId: string;
+                                code: string;
+                                amountMinor: number;
+                                note: string;
+                                at: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/offers/{promotionId}/events": {
         parameters: {
             query?: never;
@@ -29572,6 +30061,8 @@ export interface paths {
                                 priceMinor: number;
                                 recommended: boolean;
                             }[];
+                            /** @description Por qué no puede hacer publicidad ahora: la app no muestra su comercio (ADR 0128) */
+                            blockedReason: string | null;
                             /** @description true: se paga con Mercado Pago antes de publicarse; false: va a la liquidación semanal */
                             payOnline: boolean;
                         };
@@ -29883,6 +30374,8 @@ export interface paths {
                             /** @description Lo que falta pagar para publicarlo (ADR 0105) */
                             dueMinor: number;
                             paused: boolean;
+                            /** @description En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128) */
+                            offerOff: boolean;
                             impressions: number;
                             /** @description De esas vistas, las de la web */
                             webImpressions: number;
@@ -30071,6 +30564,8 @@ export interface paths {
                             /** @description Lo que falta pagar para publicarlo (ADR 0105) */
                             dueMinor: number;
                             paused: boolean;
+                            /** @description En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128) */
+                            offerOff: boolean;
                             impressions: number;
                             /** @description De esas vistas, las de la web */
                             webImpressions: number;
@@ -30397,6 +30892,8 @@ export interface paths {
                             /** @description Lo que falta pagar para publicarlo (ADR 0105) */
                             dueMinor: number;
                             paused: boolean;
+                            /** @description En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128) */
+                            offerOff: boolean;
                             impressions: number;
                             /** @description De esas vistas, las de la web */
                             webImpressions: number;
@@ -30585,6 +31082,8 @@ export interface paths {
                             /** @description Lo que falta pagar para publicarlo (ADR 0105) */
                             dueMinor: number;
                             paused: boolean;
+                            /** @description En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128) */
+                            offerOff: boolean;
                             impressions: number;
                             /** @description De esas vistas, las de la web */
                             webImpressions: number;
@@ -30768,6 +31267,8 @@ export interface paths {
                             /** @description Lo que falta pagar para publicarlo (ADR 0105) */
                             dueMinor: number;
                             paused: boolean;
+                            /** @description En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128) */
+                            offerOff: boolean;
                             impressions: number;
                             /** @description De esas vistas, las de la web */
                             webImpressions: number;
@@ -30958,6 +31459,8 @@ export interface paths {
                             /** @description Lo que falta pagar para publicarlo (ADR 0105) */
                             dueMinor: number;
                             paused: boolean;
+                            /** @description En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128) */
+                            offerOff: boolean;
                             impressions: number;
                             /** @description De esas vistas, las de la web */
                             webImpressions: number;
@@ -31137,6 +31640,8 @@ export interface paths {
                             /** @description Lo que falta pagar para publicarlo (ADR 0105) */
                             dueMinor: number;
                             paused: boolean;
+                            /** @description En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128) */
+                            offerOff: boolean;
                             impressions: number;
                             /** @description De esas vistas, las de la web */
                             webImpressions: number;
@@ -31324,6 +31829,8 @@ export interface paths {
                             /** @description Lo que falta pagar para publicarlo (ADR 0105) */
                             dueMinor: number;
                             paused: boolean;
+                            /** @description En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128) */
+                            offerOff: boolean;
                             impressions: number;
                             /** @description De esas vistas, las de la web */
                             webImpressions: number;
@@ -32852,6 +33359,8 @@ export interface paths {
                             /** @description Lo que falta pagar para publicarlo (ADR 0105) */
                             dueMinor: number;
                             paused: boolean;
+                            /** @description En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128) */
+                            offerOff: boolean;
                             impressions: number;
                             /** @description De esas vistas, las de la web */
                             webImpressions: number;
@@ -33043,6 +33552,8 @@ export interface paths {
                             /** @description Lo que falta pagar para publicarlo (ADR 0105) */
                             dueMinor: number;
                             paused: boolean;
+                            /** @description En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128) */
+                            offerOff: boolean;
                             impressions: number;
                             /** @description De esas vistas, las de la web */
                             webImpressions: number;
@@ -33229,6 +33740,8 @@ export interface paths {
                             /** @description Lo que falta pagar para publicarlo (ADR 0105) */
                             dueMinor: number;
                             paused: boolean;
+                            /** @description En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128) */
+                            offerOff: boolean;
                             impressions: number;
                             /** @description De esas vistas, las de la web */
                             webImpressions: number;
@@ -46979,6 +47492,8 @@ export interface paths {
                             webhookErrors: number;
                             claims: number;
                             ads: number;
+                            /** @description Créditos por promos de Voyya en revisión (ADR 0129) */
+                            platformCredits: number;
                             merchants: number;
                             couriers: number;
                             total: number;
@@ -50171,7 +50686,7 @@ export interface paths {
         post?: never;
         /**
          * Desconectar Mercado Pago
-         * @description Solo el dueño. Deja de ofrecer tarjeta; los pagos ya hechos no cambian.
+         * @description Solo el dueño. Deja de ofrecer tarjeta; los pagos ya hechos no cambian. 409 OPEN_PAYMENTS con pedidos en curso o devoluciones pendientes.
          */
         delete: {
             parameters: {

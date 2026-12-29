@@ -5,6 +5,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { AppState } from "react-native";
 
 import { api } from "./api";
+import { useAuth } from "./auth";
 import { kv } from "./storage";
 import { track } from "./analytics-client";
 
@@ -36,7 +37,17 @@ interface OutboxValue {
   dismissRejected: () => void;
 }
 
-const KEY = "pedilo.courier.outbox";
+/** Una cola por cuenta: si entra otra persona en este celular, no manda lo del anterior (ADR 0126). */
+const keyOf = (userId: string) => `${LEGACY_KEY}.${userId}`;
+/** Donde la guardaban las versiones anteriores, sin decir de quién era. */
+const LEGACY_KEY = "pedilo.courier.outbox";
+const parse = (raw: string | null): PendingAction[] => {
+  try {
+    return raw ? (JSON.parse(raw) as PendingAction[]) : [];
+  } catch {
+    return [];
+  }
+};
 const RETRY_MS = 10_000;
 const OutboxContext = createContext<OutboxValue | null>(null);
 
@@ -44,22 +55,26 @@ const newEventId = () => `${Date.now().toString(36)}-${Math.random().toString(36
 
 export function OutboxProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const { userId } = useAuth();
   const [pending, setPending] = useState<PendingAction[]>([]);
   const [rejected, setRejected] = useState<OutboxValue["rejected"]>(null);
   const queue = useRef<PendingAction[]>([]);
   const flushing = useRef(false);
+  /** De quién es la cola cargada. */
+  const owner = useRef<string | null>(null);
 
   const persist = useCallback(async (next: PendingAction[]) => {
     queue.current = next;
     setPending(next);
-    await kv.set(KEY, JSON.stringify(next));
+    if (owner.current) await kv.set(keyOf(owner.current), JSON.stringify(next));
   }, []);
 
   const flush = useCallback(async () => {
-    if (flushing.current) return;
+    const user = owner.current;
+    if (flushing.current || !user) return;
     flushing.current = true;
     try {
-      while (queue.current.length > 0) {
+      while (owner.current === user && queue.current.length > 0) {
         const action = queue.current[0]!;
         try {
           await unwrap(
@@ -73,6 +88,8 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
             seconds_queued: Math.max(0, Math.round((Date.now() - new Date(action.createdAt).getTime()) / 1000)),
           });
         } catch (err) {
+          // Cerró sesión mientras se mandaba: queda guardada para cuando vuelva a entrar.
+          if (owner.current !== user) break;
           // Sin conexión o error del servidor: se reintenta más tarde, en el mismo orden.
           if (!(err instanceof ApiError) || isRetryableStatus(err.status)) break;
           // El servidor la rechazó (4xx): reintentar no sirve. Se descarta y se avisa.
@@ -81,6 +98,8 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
           await queryClient.invalidateQueries({ queryKey: ["courier", "deliveries"] });
           continue;
         }
+        // El servidor no la repite (`eventId`), así que puede quedar en la cola de quien salió.
+        if (owner.current !== user) break;
         await persist(queue.current.slice(1));
         if (action.to === "DELIVERED") {
           // Lo entregado cambia lo generado y la cuenta con el comercio.
@@ -94,14 +113,26 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
     }
   }, [persist, queryClient]);
 
-  // Al abrir la app: recuperar lo que quedó sin mandar.
+  // Al abrir la app o entrar con una cuenta: recuperar lo que quedó sin mandar.
   useEffect(() => {
+    let cancelled = false;
     void (async () => {
-      const raw = await kv.get(KEY);
-      queue.current = raw ? (JSON.parse(raw) as PendingAction[]) : [];
-      setPending(queue.current);
+      const [own, legacy] = userId ? await Promise.all([kv.get(keyOf(userId)), kv.get(LEGACY_KEY)]) : [null, null];
+      if (cancelled) return;
+      owner.current = userId;
+      setRejected(null);
+      await persist([...parse(legacy), ...parse(own)]);
+      if (legacy) await kv.remove(LEGACY_KEY);
       void flush();
     })();
+    return () => {
+      cancelled = true;
+      owner.current = null;
+      queue.current = [];
+    };
+  }, [userId, persist, flush]);
+
+  useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "active") void flush();
     });

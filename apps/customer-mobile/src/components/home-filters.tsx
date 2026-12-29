@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   pillIcon: { borderRadius: radius.pill, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   pillIllustration: { width: "88%", height: "88%" },
   pillText: { alignSelf: "stretch", fontSize: 12, lineHeight: 15, textAlign: "center" },
-  chip: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.md, height: 38 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.md, minHeight: 44 },
   chipText: { fontSize: 14, fontWeight: "600" },
   sheetTitle: { fontFamily: font.display, fontSize: 20, fontWeight: "700", marginBottom: space.sm },
   option: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },

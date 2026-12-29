@@ -155,6 +155,8 @@ export const branches = pgTable(
     scheduleMaxDays: smallint("schedule_max_days").notNull().default(3),
     /** Pedidos programados por franja; null = sin límite. */
     slotCapacity: smallint("slot_capacity"),
+    /** Pedidos programados por día (ADR 0122); null = sin límite. */
+    dayCapacity: smallint("day_capacity"),
     active: boolean("active").notNull().default(true),
     ...timestamps,
   },
@@ -167,7 +169,7 @@ export const branches = pgTable(
     ),
     check(
       "branches_scheduling_check",
-      sql`${t.scheduleLeadMinutes} BETWEEN 15 AND 2880 AND ${t.scheduleMaxDays} BETWEEN 1 AND 14 AND (${t.slotCapacity} IS NULL OR ${t.slotCapacity} >= 1)`,
+      sql`${t.scheduleLeadMinutes} BETWEEN 15 AND 10080 AND ${t.scheduleMaxDays} BETWEEN 1 AND 14 AND (${t.slotCapacity} IS NULL OR ${t.slotCapacity} >= 1) AND (${t.dayCapacity} IS NULL OR ${t.dayCapacity} >= 1)`,
     ),
     check("branches_scheduled_only_check", sql`NOT ${t.scheduledOnly} OR ${t.schedulingEnabled}`),
   ],

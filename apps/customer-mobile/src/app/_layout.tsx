@@ -11,9 +11,10 @@ import { BrandSplash } from "@/components/brand-splash";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
+import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 
 import { fontAssets } from "@/components/text";
-import { ConnectionBanner } from "@/components/connection-banner";
+import { ConnectionBanner, useOffline } from "@/components/connection-banner";
 import { ErrorState, Loading } from "@/components/ui";
 import { UpdateGate } from "@/components/update-gate";
 import { AnalyticsProvider, identifyCustomer, resetAnalytics } from "@/lib/analytics";
@@ -79,6 +80,24 @@ function AccountSync() {
     if (!accountOrders.data) return;
     merge(accountOrders.data.map((o) => ({ id: o.id, token: o.trackingToken, code: o.code, merchantName: o.merchantName, createdAt: o.createdAt })));
   }, [accountOrders.data, merge]);
+  return null;
+}
+
+/** Volvió la señal: se vuelve a pedir lo que está en pantalla, sin tocar «Reintentar» (ADR 0127). */
+const RECONNECT_EVERY_MS = 10_000;
+function ReconnectRefresh() {
+  const queryClient = useQueryClient();
+  const offline = useOffline();
+  const wasOffline = useRef(false);
+  const last = useRef(0);
+  useEffect(() => {
+    const back = wasOffline.current && !offline;
+    wasOffline.current = offline;
+    // Con la señal yendo y viniendo, no más de una vez cada tanto.
+    if (!back || Date.now() - last.current < RECONNECT_EVERY_MS) return;
+    last.current = Date.now();
+    void queryClient.invalidateQueries();
+  }, [offline, queryClient]);
   return null;
 }
 
@@ -163,9 +182,12 @@ function Routes() {
     <>
       {registered && <AccountSync />}
       {needsRegister && user && <RegisterPrompt userId={user.id} />}
+      <ReconnectRefresh />
       <ConnectionBanner />
       {/* Los avisos push solo existen en el celular; en web esta API no está. */}
       {registered && Platform.OS !== "web" && <NotificationRouter />}
+      {/* Mide de nuevo los márgenes: con el cartel arriba, las pantallas ya no tocan la barra de estado. */}
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.background } }}>
         <Stack.Protected guard={resetting}>
           <Stack.Screen name="reset-password" />
@@ -200,6 +222,7 @@ function Routes() {
         <Stack.Screen name="auth/callback" />
         {process.env.EXPO_PUBLIC_SENTRY_TEST_MODE === "true" && <Stack.Screen name="sentry-check" />}
       </Stack>
+      </SafeAreaProvider>
     </>
   );
 }

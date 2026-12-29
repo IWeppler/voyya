@@ -2,16 +2,18 @@ import { randomUUID } from "node:crypto";
 
 import { and, desc, eq, gt } from "drizzle-orm";
 
-import type { Db } from "../../db/client";
+import type { Db, DbOrTx } from "../../db/client";
 import { conflict, serviceUnavailable } from "../../lib/errors";
+import { formatARSWhole } from "@pedilo/domain";
 import { recordAudit } from "../audit/service";
-import { commissionEntries } from "../billing/schema";
+import { adjustForAd } from "../billing/service";
 import { getMerchantAccess } from "../merchants/service";
+import { enqueueAdminAlert, enqueueAdNotification } from "../notifications/service";
 import type { ProviderPayment } from "../payments/gateway";
 import type { PaymentsContext } from "../payments/service";
 import { activateFeatured, assertFeaturedSlot, type FeaturedDto, featuredPath, getMerchantFeatured, loadFeatured } from "./featured";
 import { adBannerEvents, adBanners, AdBannerStatus, adCheckouts, featuredPlacements } from "./schema";
-import { assertOfferStillOn, assertSlot, type BannerDto, bannerPath, dueOf, getMerchantBanner, loadBanner, publishBanner } from "./service";
+import { assertMerchantVisible, assertOfferStillOn, assertSlot, type BannerDto, bannerPath, dueOf, getMerchantBanner, loadBanner, publishBanner } from "./service";
 
 /**
  * Pago de la publicidad con Mercado Pago, en la cuenta de Voyya (ADR 0105 y 0106). Un destacado se
@@ -46,7 +48,8 @@ export async function createBannerCheckout(
   const b = await loadBanner(db, merchantId, bannerId);
   if (b.status !== AdBannerStatus.AWAITING_PAYMENT) throw conflict("Este banner no tiene un pago pendiente", { reason: "NOT_AWAITING_PAYMENT" });
   platformToken(ctx);
-  // Antes de cobrar: que haya lugar y que lo que promociona siga en pie.
+  // Antes de cobrar: que el comercio se vea, que haya lugar y que lo que promociona siga en pie.
+  await assertMerchantVisible(db, merchantId, b.cityId);
   await assertOfferStillOn(db, b, now);
   await db.transaction((tx) => assertSlot(tx, b, now));
   return checkoutFor(db, ctx, { column: "bannerId", id: bannerId, amountMinor: dueOf(b), description: "Banner en el inicio de Voyya", returnPath: bannerPath(b), userId }, now);
@@ -111,6 +114,7 @@ export async function createFeaturedCheckout(
   const f = await loadFeatured(db, merchantId, featuredId);
   if (f.status !== "AWAITING_PAYMENT") throw conflict("Este destacado no tiene un pago pendiente", { reason: "NOT_AWAITING_PAYMENT" });
   platformToken(ctx);
+  await assertMerchantVisible(db, merchantId, f.cityId);
   await db.transaction((tx) => assertFeaturedSlot(tx, f, now));
   return checkoutFor(db, ctx, { column: "featuredId", id: f.id, amountMinor: f.priceMinor, description: "Destacado en la lista de Voyya", returnPath: featuredPath(f), userId }, now);
 }
@@ -119,29 +123,28 @@ export async function createFeaturedCheckout(
  * Aplica un pago a su banner o destacado. Idempotente. La plata que entró siempre cuenta: si espera
  * el pago se publica (aunque el cupo se haya llenado mientras pagaba); si estaba en otro estado,
  * queda pago para cuando se apruebe; y lo que sobre (pagó dos links) va a favor en su liquidación.
+ * Si Mercado Pago devuelve la plata, la publicidad se baja (ADR 0128).
  * Devuelve un error si el pago no corresponde.
  */
 export async function applyAdPayment(db: Db, provider: ProviderPayment, now = new Date()): Promise<string | null> {
   const checkoutId = (provider.externalReference ?? "").slice(REFERENCE_PREFIX.length);
   if (!isAdPayment(provider) || !UUID.test(checkoutId)) return "El pago no es de una publicidad";
+  if (REVERSED.includes(provider.status)) return reverseAdPayment(db, checkoutId, provider.id, now);
   if (provider.status !== "approved") return null;
   return db.transaction(async (tx) => {
     const [checkout] = await tx.select().from(adCheckouts).where(eq(adCheckouts.id, checkoutId)).for("update");
     if (!checkout) return "Cobro desconocido";
     if (checkout.status === "APPROVED") {
+      if (checkout.refundedAt && checkout.providerPaymentId === provider.id) return "Mercado Pago volvió a acreditar un pago que había devuelto: revisá esa publicidad";
       return checkout.providerPaymentId === provider.id ? null : "Pagaron dos veces la misma publicidad: devolver este pago desde Mercado Pago";
     }
     if (Math.round(provider.transactionAmount * 100) !== checkout.amountMinor) return "El monto del pago no coincide con el cobro";
 
     await tx.update(adCheckouts).set({ status: "APPROVED", providerPaymentId: provider.id, paidAt: now }).where(eq(adCheckouts.id, checkout.id));
-    const credit = (merchantId: string, creditMinor: number, what: string) =>
-      tx.insert(commissionEntries).values({
-        merchantId,
-        kind: "ADJUSTMENT",
-        amountMinor: -creditMinor,
-        description: `Pago de más por ${what}`,
-        createdBy: checkout.createdBy,
-      });
+    const credit = async (merchantId: string, creditMinor: number, what: string) => {
+      await adjustForAd(tx, merchantId, -creditMinor, `Pago de más por ${what}`, checkout.createdBy);
+      await tx.update(adCheckouts).set({ creditedMinor: creditMinor }).where(eq(adCheckouts.id, checkout.id));
+    };
 
     if (checkout.featuredId) {
       const [f] = await tx.select().from(featuredPlacements).where(eq(featuredPlacements.id, checkout.featuredId)).for("update");
@@ -174,6 +177,77 @@ export async function applyAdPayment(db: Db, provider: ProviderPayment, now = ne
     else await tx.update(adBanners).set({ paidMinor, updatedAt: now }).where(eq(adBanners.id, b.id));
     return null;
   });
+}
+
+const REVERSED = ["refunded", "charged_back"];
+
+/**
+ * Mercado Pago devolvió el pago (un reembolso o un desconocimiento de la tarjeta). Lo que había ido a
+ * favor en la liquidación vuelve a deberse, y si lo que queda pago no alcanza, la publicidad deja de
+ * mostrarse: el banner vuelve a esperar el pago y el destacado se da de baja. Idempotente.
+ */
+async function reverseAdPayment(db: Db, checkoutId: string, paymentId: string, now: Date): Promise<string | null> {
+  return db.transaction(async (tx) => {
+    const [checkout] = await tx.select().from(adCheckouts).where(eq(adCheckouts.id, checkoutId)).for("update");
+    // Otro pago del mismo link (el que hubo que devolver a mano) no toca esta publicidad.
+    if (!checkout || checkout.refundedAt || checkout.providerPaymentId !== paymentId) return null;
+    await tx.update(adCheckouts).set({ refundedAt: now }).where(eq(adCheckouts.id, checkout.id));
+    const used = checkout.amountMinor - checkout.creditedMinor;
+    const { merchantId, what, down, owedMinor } = checkout.featuredId
+      ? await reverseFeatured(tx, checkout.featuredId, used, now)
+      : await reverseBanner(tx, checkout.bannerId!, used, checkout.createdBy, now);
+    await adjustForAd(tx, merchantId, checkout.creditedMinor + owedMinor, `Mercado Pago devolvió un pago de ${what}`, checkout.createdBy);
+
+    const amount = formatARSWhole(checkout.amountMinor);
+    const path = checkout.featuredId ? featuredPath({ merchantId, id: checkout.featuredId }) : bannerPath({ merchantId, id: checkout.bannerId! });
+    if (down) {
+      await enqueueAdNotification(tx, {
+        kind: "AD_UPDATE",
+        merchantId,
+        payload: { title: "Tu publicidad dejó de mostrarse", body: `Mercado Pago devolvió el pago de ${amount} de ${what}.`, url: path, tag: `ad-refund-${checkout.id}` },
+      });
+    }
+    await enqueueAdminAlert(tx, {
+      kind: "PAYMENT_REVERSED",
+      merchantId,
+      payload: {
+        title: "Mercado Pago devolvió un pago de publicidad",
+        body: `${amount} de ${what}. ${down ? "Ya no se muestra." : "No cambió lo que se muestra."}`,
+        url: "/ads",
+        tag: `admin-ad-refund-${checkout.id}`,
+      },
+    });
+    await recordAudit(tx, { userId: checkout.createdBy, requestId: "mp-ads" }, {
+      action: "ad_payment.reversed",
+      entityType: checkout.featuredId ? "featured_placement" : "ad_banner",
+      entityId: (checkout.featuredId ?? checkout.bannerId)!,
+      after: { paymentId, amountMinor: checkout.amountMinor, creditedMinor: checkout.creditedMinor, owedMinor, down },
+    });
+    return null;
+  });
+}
+
+type Reversed = { merchantId: string; what: string; down: boolean; owedMinor: number };
+
+async function reverseFeatured(tx: DbOrTx, id: string, usedMinor: number, now: Date): Promise<Reversed> {
+  const [f] = await tx.select().from(featuredPlacements).where(eq(featuredPlacements.id, id)).for("update");
+  const down = usedMinor > 0 && !f!.cancelledAt && f!.endsAt > now;
+  if (down) await tx.update(featuredPlacements).set({ cancelledAt: now }).where(eq(featuredPlacements.id, id));
+  return { merchantId: f!.merchantId, what: "tu destacado", down, owedMinor: 0 };
+}
+
+async function reverseBanner(tx: DbOrTx, id: string, usedMinor: number, actorUserId: string, now: Date): Promise<Reversed> {
+  const [b] = await tx.select().from(adBanners).where(eq(adBanners.id, id)).for("update");
+  const fromBanner = Math.min(usedMinor, b!.paidMinor);
+  const paidMinor = b!.paidMinor - fromBanner;
+  const down = b!.status === AdBannerStatus.APPROVED && b!.endsAt > now && paidMinor < b!.priceMinor;
+  await tx
+    .update(adBanners)
+    .set({ paidMinor, ...(down && { status: AdBannerStatus.AWAITING_PAYMENT, pausedAt: null }), updatedAt: now })
+    .where(eq(adBanners.id, id));
+  await tx.insert(adBannerEvents).values({ bannerId: id, action: "REFUNDED", actorUserId });
+  // Lo que ya no estaba en el banner había ido a favor al reenviarlo más barato: vuelve a deberse.
+  return { merchantId: b!.merchantId, what: `el banner «${b!.title}»`, down, owedMinor: usedMinor - fromBanner };
 }
 
 /** El banner para la pantalla del comercio. Con `sync`, antes confirma con Mercado Pago lo que no se acreditó. */

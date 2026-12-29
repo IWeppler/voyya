@@ -17,6 +17,17 @@ const nextConfig: NextConfig = {
   rewrites: async () => [
     { source: "/media/:path*", destination: `${process.env.API_URL ?? "http://localhost:4000"}/media/:path*` },
   ],
+  // Nadie puede mostrar el panel dentro de otra página (ADR 0125).
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ],
+    },
+  ],
   partialPrefetching: true,
   turbopack: {
     rules: {

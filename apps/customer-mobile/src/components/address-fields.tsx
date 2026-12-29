@@ -7,7 +7,7 @@ import { LocationPicker } from "@/components/location-picker";
 import { PinPreview } from "@/components/pin-preview";
 import { Text, TextInput } from "@/components/text";
 import { useCity } from "@/lib/city";
-import { type PlaceSuggestion, useAddressSuggestions } from "@/lib/places";
+import { cityCenter, type PlaceSuggestion, useAddressSuggestions } from "@/lib/places";
 import { radius, space, useTheme } from "@/lib/theme";
 
 export interface AddressValue {
@@ -126,6 +126,7 @@ export function AddressFields({
         addressQuery={[line, cityName].filter(Boolean).join(", ")}
         initial={pin ?? suggestedPin}
         fallback={fallback}
+        nearby={() => (city ? cityCenter(city) : Promise.resolve(null))}
         hint={!pin && suggestedPin ? "Lo ubicamos con el GPS. Si el pin no quedó en tu puerta, mové el mapa." : undefined}
         onClose={() => setPicking(false)}
         onConfirm={(p) => {

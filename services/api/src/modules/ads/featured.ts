@@ -6,11 +6,12 @@ import { badRequest, conflict, notFound } from "../../lib/errors";
 import { type Actor, recordAudit } from "../audit/service";
 import { chargeAdFee } from "../billing/service";
 import { findActiveCityBySlug, getCity } from "../geography/service";
-import { getMerchantAccess, getMerchantNames, merchantCityIds } from "../merchants/service";
+import { getMerchantAccess, getMerchantNames, merchantCityIds, merchantHiddenReason } from "../merchants/service";
 import { enqueueAdNotification } from "../notifications/service";
 import type { EventChannel } from "../../lib/event-channel";
 import { type FeaturedPlacementRow, featuredPlacements, featuredPlacementStats } from "./schema";
-import { adDates, getAdSettings, hoursOf, priceOf, shortWhen } from "./service";
+import { nextFreeStart, peakOverlap } from "./slots";
+import { adDates, assertMerchantVisible, getAdSettings, hoursOf, priceOf, shortWhen } from "./service";
 
 /**
  * «Destacado» en la lista de comercios (ADR 0073). Se vende por paquete (ADR 0106): lo compra el
@@ -163,38 +164,41 @@ function datesFrom(f: Dates, from: Date): Dates {
   return { startsAt: new Date(f.startsAt.getTime() + late), endsAt: new Date(f.endsAt.getTime() + late) };
 }
 
-/** Los que ya salieron o van a salir y se superponen con esas fechas, en la misma ciudad. */
-const overlappingFeatured = (tx: DbOrTx, cityId: string, { startsAt, endsAt }: Dates) =>
+/** Los que ya salieron o van a salir y terminan después de esa fecha, en la misma ciudad. */
+const takenFeatured = (tx: DbOrTx, cityId: string, from: Date) =>
   tx
-    .select({ merchantId: featuredPlacements.merchantId, endsAt: featuredPlacements.endsAt })
+    .select({ merchantId: featuredPlacements.merchantId, startsAt: featuredPlacements.startsAt, endsAt: featuredPlacements.endsAt })
     .from(featuredPlacements)
     .where(
       and(
         eq(featuredPlacements.cityId, cityId),
         eq(featuredPlacements.status, "ACTIVE"),
         isNull(featuredPlacements.cancelledAt),
-        lte(featuredPlacements.startsAt, endsAt),
-        gt(featuredPlacements.endsAt, startsAt),
+        gt(featuredPlacements.endsAt, from),
       ),
     );
+
+const sameMerchant = <T extends Dates & { merchantId: string }>(taken: T[], merchantId: string, dates: Dates) =>
+  taken.filter((t) => t.merchantId === merchantId && t.startsAt < dates.endsAt && t.endsAt > dates.startsAt);
 
 /** Cupo por ciudad, y uno por comercio a la vez. Lo serializa el bloqueo de la ciudad. */
 export async function assertFeaturedSlot(tx: DbOrTx, f: Dates & { merchantId: string; cityId: string }, now = new Date()): Promise<void> {
   await tx.execute(sql`SELECT id FROM cities WHERE id = ${f.cityId} FOR UPDATE`);
   const { maxFeaturedPerCity } = await getAdSettings(tx);
-  const overlapping = await overlappingFeatured(tx, f.cityId, datesFrom(f, now));
-  const mine = overlapping.find((o) => o.merchantId === f.merchantId);
+  const wanted = datesFrom(f, now);
+  const taken = await takenFeatured(tx, f.cityId, wanted.startsAt);
+  const mine = sameMerchant(taken, f.merchantId, wanted)[0];
   if (mine) throw conflict(`El comercio ya está destacado en esas fechas, hasta el ${shortWhen(mine.endsAt)}`, { reason: "ALREADY_FEATURED" });
-  if (overlapping.length >= maxFeaturedPerCity) {
-    const free = overlapping.map((o) => o.endsAt.getTime()).sort((a, z) => a - z)[overlapping.length - maxFeaturedPerCity]!;
-    throw conflict(`No queda lugar para otro destacado en esas fechas. Se libera uno el ${shortWhen(new Date(free))}.`, { reason: "NO_SLOTS" });
+  if (peakOverlap(taken, wanted) >= maxFeaturedPerCity) {
+    throw conflict(`No queda lugar para otro destacado en esas fechas. Se libera uno el ${shortWhen(nextFreeStart(taken, wanted, maxFeaturedPerCity))}.`, { reason: "NO_SLOTS" });
   }
 }
 
 /** Se acreditó el pago. Si mientras tanto quedó destacado por otro pago, este sigue a continuación. */
 export async function activateFeatured(tx: DbOrTx, f: FeaturedPlacementRow, now: Date): Promise<void> {
   await tx.execute(sql`SELECT id FROM cities WHERE id = ${f.cityId} FOR UPDATE`);
-  const mine = (await overlappingFeatured(tx, f.cityId, datesFrom(f, now))).filter((o) => o.merchantId === f.merchantId);
+  const dates = datesFrom(f, now);
+  const mine = sameMerchant(await takenFeatured(tx, f.cityId, dates.startsAt), f.merchantId, dates);
   const from = new Date(Math.max(now.getTime(), ...mine.map((o) => o.endsAt.getTime())));
   const [row] = await tx
     .update(featuredPlacements)
@@ -245,6 +249,7 @@ export async function getMerchantFeatured(db: Db, merchantId: string, id: string
 /** El comercio se destaca (ADR 0106). Si ya había elegido lo mismo y no lo pagó, sigue con ese. */
 export async function buyFeatured(db: Db, merchantId: string, input: FeaturedInput, actor: Actor, opts: { payOnline: boolean }): Promise<FeaturedDto> {
   await getMerchantAccess(db, merchantId, actor.userId, { owner: true });
+  await assertMerchantVisible(db, merchantId, input.cityId);
   if (!input.startsAt) {
     const priceMinor = await priceOf(db, AdPlacement.FEATURED, input.hours);
     const now = new Date();
@@ -275,6 +280,9 @@ export async function createFeatured(
       throw badRequest("El comercio no tiene sucursal en esa ciudad", { field: "cityId" });
     }
 
+    if (await merchantHiddenReason(tx, input.merchantId, input.cityId)) {
+      throw conflict("Ese comercio hoy no aparece en la app: no se puede destacar", { reason: "MERCHANT_HIDDEN" });
+    }
     await assertFeaturedSlot(tx, { merchantId: input.merchantId, cityId: input.cityId, startsAt, endsAt }, now);
     const priceMinor = await priceOf(tx, AdPlacement.FEATURED, input.hours);
     const status = opts.awaitPayment && priceMinor > 0 ? "AWAITING_PAYMENT" : "ACTIVE";

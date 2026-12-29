@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/icon";
+import { SheetInsets } from "@/components/sheet-insets";
 import { Text, TextInput } from "@/components/text";
 import { Button } from "@/components/ui";
 import { font, radius, space, useTheme } from "@/lib/theme";
@@ -22,7 +23,17 @@ export interface ChatSafety {
  * Denunciar o bloquear a la otra parte del chat (ADR 0112; lo pide Google Play para el contenido
  * que escriben las personas). Denunciar no bloquea solo: al terminar, lo ofrece.
  */
-export function ChatSafetySheet({ name, safety, onClose }: { name: string; safety: ChatSafety; onClose: () => void }) {
+export function ChatSafetySheet(props: { name: string; safety: ChatSafety; onClose: () => void }) {
+  return (
+    <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={props.onClose}>
+      <SheetInsets>
+        <SafetySteps {...props} />
+      </SheetInsets>
+    </Modal>
+  );
+}
+
+function SafetySteps({ name, safety, onClose }: { name: string; safety: ChatSafety; onClose: () => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState<"menu" | "report" | "block" | "sent">("menu");
@@ -48,10 +59,9 @@ export function ChatSafetySheet({ name, safety, onClose }: { name: string; safet
   const mine = safety.blocked === "MINE";
 
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.root} behavior="padding">
         <Pressable style={[StyleSheet.absoluteFill, styles.backdrop]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar" />
-        <View style={[styles.sheet, { backgroundColor: t.background, paddingBottom: Math.max(insets.bottom, space.lg) }]} accessibilityViewIsModal>
+        <View style={[styles.sheet, { backgroundColor: t.background, paddingBottom: insets.bottom }]} accessibilityViewIsModal>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bounces={false}>
             {step === "menu" && (
               <>
@@ -135,7 +145,6 @@ export function ChatSafetySheet({ name, safety, onClose }: { name: string; safet
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
   );
 }
 

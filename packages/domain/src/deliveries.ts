@@ -60,6 +60,12 @@ export const ACTIVE_COURIER_STATUSES: readonly DeliveryStatus[] = [
   S.ARRIVING_DROPOFF,
 ];
 
+/** Cuántos envíos puede llevar un repartidor a la vez (ADR 0126). */
+export const MAX_ACTIVE_DELIVERIES = 3;
+
+/** Sin abrir la app en este tiempo, deja de figurar disponible (ADR 0126). */
+export const COURIER_IDLE_HOURS = 12;
+
 /** Cuánto se espera al repartidor que lo tomó antes de que el comercio pueda buscar otro (ADR 0118). */
 export const COURIER_RELEASE_MINUTES = 10;
 

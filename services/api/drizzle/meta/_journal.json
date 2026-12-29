@@ -652,6 +652,34 @@
       "when": 1798487040312,
       "tag": "0092_mas_tipos_de_producto",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798547722460,
+      "tag": "0093_encargos",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798572204430,
+      "tag": "0094_repartidores",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798577774498,
+      "tag": "0095_publicidad_devuelta",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798578941760,
+      "tag": "0096_creditos_en_revision",
+      "breakpoints": true
     }
   ]
 }

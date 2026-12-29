@@ -113,6 +113,19 @@ describe("secciones y productos (comercio en borrador)", () => {
     expect(res.json()).toMatchObject({ sectionId: null, fromPriceMinor: 350000 });
   });
 
+  it("tabaco y vapeadores no se cargan por ningún lado (ADR 0123)", async () => {
+    const plain = { variants: [], modifierGroups: [] };
+    for (const body of [pizzaBody({ ...plain, name: "Marlboro Box 20" }), pizzaBody({ name: "Atado", variants: [{ name: "Cigarrillos x10", priceMinor: 100 }], modifierGroups: [] })]) {
+      const res = await req("POST", `${menuUrl()}/products`, owner, body);
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.details).toEqual({ reason: "PROHIBITED_PRODUCT" });
+    }
+    expect((await req("POST", `${menuUrl()}/sections`, owner, { name: "Cigarrillos" })).statusCode).toBe(400);
+    const sheet = await req("POST", `${menuUrl()}/import`, owner, { dryRun: true, rows: [{ name: "Vaper descartable", priceMinor: 100 }, { name: "Alfajor triple", priceMinor: 100 }] });
+    expect(sheet.statusCode).toBe(200);
+    expect(sheet.json().rows.map((r: { action: string }) => r.action)).toEqual(["error", "create"]);
+  });
+
   it("las reglas de dominio se validan en el servidor con detalle", async () => {
     const res = await req(
       "POST",

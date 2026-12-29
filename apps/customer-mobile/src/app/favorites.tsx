@@ -25,7 +25,7 @@ export default function FavoritesScreen() {
   const favoriteMerchants = (merchants.data ?? []).filter((merchant) => favoriteIds.has(merchant.id));
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: t.background }]}>
+    <SafeAreaView edges={["top", "bottom"]} style={[styles.screen, { backgroundColor: t.background }]}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={8} style={styles.back}>
           <Icon name="back" color={t.text} />

@@ -1,5 +1,5 @@
 import { ApiError, unwrap } from "@pedilo/api-client";
-import { formatARS } from "@pedilo/domain";
+import { COURIER_IDLE_HOURS, formatARS } from "@pedilo/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -182,7 +182,7 @@ export default function OffersScreen() {
 
       {!available ? (
         <View style={styles.empty}>
-          <Text style={{ color: t.muted, textAlign: "center" }}>Activá «Disponible» para empezar a recibir ofertas de tu ciudad.</Text>
+          <Text style={{ color: t.muted, textAlign: "center" }}>Activá «Disponible» para empezar a recibir ofertas de tu ciudad. Si pasás {COURIER_IDLE_HOURS} horas sin abrir la app, se apaga solo.</Text>
         </View>
       ) : (
         <FlatList

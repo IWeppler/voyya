@@ -316,3 +316,17 @@ describe("onboarding completo: borrador → revisión → rechazo → reenvío �
     expect(res.statusCode).toBe(404);
   });
 });
+
+it("una persona no puede acumular comercios sin aprobar (ADR 0125)", async () => {
+  const { token } = await ctx.tokenFor();
+  const categories = (await ctx.app.inject({ method: "GET", url: "/v1/categories?kind=MERCHANT" })).json() as Array<{ id: string }>;
+  const create = () =>
+    ctx.app.inject({
+      method: "POST",
+      url: "/v1/merchants",
+      headers: bearer(token),
+      payload: { displayName: "Otro más", legalName: "Ana López", taxId: "20-12345678-6", categoryId: categories[0]!.id, contactPhone: "3491 123456" },
+    });
+  const results = await Promise.all([create(), create(), create(), create()]);
+  expect(results.map((r) => r.statusCode).sort()).toEqual([201, 201, 201, 409]);
+});

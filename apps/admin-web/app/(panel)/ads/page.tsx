@@ -41,6 +41,7 @@ const ACTION_LABEL: Record<string, string> = {
   APPROVED: "Aprobado",
   REJECTED: "Rechazado",
   PAID: "Pagado",
+  REFUNDED: "Mercado Pago devolvió el pago",
   PAUSED: "Pausado",
   RESUMED: "Reanudado",
 };
@@ -174,7 +175,7 @@ async function PromoImagesSection({ searchParams }: { searchParams: PageProps<"/
       {images.map((p) => (
         <Card key={p.promotionId}>
           <CardContent className="grid gap-4 lg:grid-cols-[22rem_1fr]">
-            <PromoPreview imageUrl={p.imageUrl} title={p.title} label={p.label} merchantName={p.merchant.name} />
+            <PromoPreview imageUrl={p.imageUrl} title={p.title} label={p.label} conditions={p.conditions} merchantName={p.merchant.name} />
             <div className="grid content-start gap-1.5 text-sm">
               <Link href={`/merchants/${p.merchant.id}`} className="font-medium underline-offset-2 hover:underline">
                 {p.merchant.name}

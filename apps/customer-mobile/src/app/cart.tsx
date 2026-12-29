@@ -6,6 +6,7 @@ import {
   formatARSWhole,
   type LatLng,
   zonesForDropoff,
+  leadLabel,
 } from "@pedilo/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
@@ -19,7 +20,7 @@ import { type PayMethod, PaymentPicker } from "@/components/payment-picker";
 import { Photo } from "@/components/photo";
 import { ProductTile } from "@/components/product-tile";
 import { describeSlot, SlotPicker } from "@/components/slot-picker";
-import { Button, Centered, Loading } from "@/components/ui";
+import { Button, Centered, ErrorState, Loading } from "@/components/ui";
 import { api, useBranchSlots, useCustomerProfile, useMerchantCategories, useMerchantMenu, useOrderQuote } from "@/lib/api";
 import { forgetSource, sourceFor } from "@/lib/attribution";
 import { onAnalyticsReady, track } from "@/lib/analytics";
@@ -69,13 +70,14 @@ const REASON_MESSAGES: Record<string, string> = {
   BRANCH_CLOSED: "El comercio cerró hace un momento. Probá más tarde.",
   MERCHANT_PAUSED: "El comercio pausó los pedidos por un rato. Probá en unos minutos.",
   SCHEDULING_DISABLED: "El comercio dejó de aceptar pedidos programados.",
-  SCHEDULING_ONLY: "Este comercio solo acepta pedidos programados. Elegí una franja.",
+  SCHEDULING_ONLY: "Este comercio trabaja por encargo. Elegí para cuándo lo querés.",
   SLOT_UNAVAILABLE: "Ese horario ya no está disponible. Elegí otro.",
   SLOT_FULL: "Ese horario se llenó. Elegí otro.",
   PAYMENT_METHOD_NOT_AVAILABLE: "El comercio dejó de aceptar ese medio de pago. Elegí otro.",
   PRODUCT_UNAVAILABLE: "Un producto de tu pedido ya no está disponible. Sacalo y probá de nuevo.",
   ITEM_INVALID: "Un producto cambió en el menú. Sacalo y volvé a agregarlo.",
   MIN_ORDER_NOT_MET: "No llegás al pedido mínimo de la zona.",
+  TOTAL_CHANGED: "El total cambió recién. Revisalo y confirmá de nuevo.",
   PROMOTION_UNAVAILABLE: "La promoción se terminó recién. Revisá el total y confirmá de nuevo.",
   COUPON_INVALID: "Ese cupón no existe en este comercio.",
   COUPON_EXPIRED: "Ese cupón ya venció.",
@@ -273,6 +275,8 @@ export default function CartScreen() {
               recipient: { name: recipientName.trim(), phone: recipientPhone.trim() },
             }),
             ...(couponUsable && { couponCode: coupon }),
+            // El total que está viendo: si ahora es más, la API avisa en vez de cobrarlo (ADR 0128).
+            ...(quote.data && { expectedTotalMinor: quote.data.totalMinor }),
             paymentMethod,
             ...(cashPaysWith !== null && !cashShort && { cashPaysWithMinor: cashPaysWith }),
             ...(ageRestricted && { ageConfirmed: ageOk }),
@@ -339,7 +343,7 @@ export default function CartScreen() {
         const reason = (err.details as { reason?: string } | undefined)?.reason;
         if (reason === "IDEMPOTENCY_KEY_REUSED") void pendingCheckout.forget(user!.id, cart!.merchantSlug);
         setError((reason && REASON_MESSAGES[reason]) ?? err.message);
-        if (reason === "PROMOTION_UNAVAILABLE" || reason?.startsWith("COUPON_")) void quote.refetch();
+        if (reason === "TOTAL_CHANGED" || reason === "PROMOTION_UNAVAILABLE" || reason?.startsWith("COUPON_")) void quote.refetch();
         if (reason === "SLOT_FULL" || reason === "SLOT_UNAVAILABLE") {
           setStep("order");
           setSlot(null);
@@ -394,6 +398,24 @@ export default function CartScreen() {
     );
   }
   if (menu.isPending) return <Loading />;
+  // Sin los datos del comercio no se puede cotizar ni confirmar: se dice por qué (ADR 0127).
+  if (!menu.data) {
+    const gone = menu.error instanceof ApiError && menu.error.status === 404;
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: t.background }}>
+        <TopBar title="Tu pedido" onBack={back} />
+        <ErrorState
+          message={
+            gone
+              ? `${cart.merchantName} ya no está disponible en Voyya.`
+              : `No pudimos cargar ${cart.merchantName}. Revisá tu conexión: tu pedido sigue guardado.`
+          }
+          onRetry={gone ? live.clear : () => void menu.refetch()}
+          retryLabel={gone ? "Vaciar el pedido" : "Reintentar"}
+        />
+      </SafeAreaView>
+    );
+  }
 
   const icon = categoryIcon(categories.data?.find((c) => c.id === menu.data?.merchant.categoryId)?.slug);
   const minFee = branch && branch.zones.length > 0 ? Math.min(...branch.zones.map((z) => z.feeMinor)) : null;
@@ -433,9 +455,9 @@ export default function CartScreen() {
     router.push({ pathname: "/product/[slug]/[productId]", params: { slug: cart.merchantSlug, productId: p.id } });
   const canSubmit =
     !missing && !recipientInvalid && !needsPin && !outOfZone && !belowMinimum && timingOk && (!ageRestricted || ageOk) && !cashShort && !submit.isPending && !submit.isSuccess;
-  // Por qué no se puede confirmar todavía, en una línea pegada al botón (null mientras carga el perfil).
+  // Por qué no se puede confirmar todavía, en una línea pegada al botón (null si está todo).
   const blocker = !branch
-    ? null
+    ? "Este local ya no toma pedidos. Vaciá el pedido y elegí otro comercio."
     : !mode
       ? "El comercio no está tomando pedidos por ahora."
       : mode === "DELIVERY" && !address
@@ -710,12 +732,12 @@ export default function CartScreen() {
                     icon={timing === "NOW" ? "bolt" : "calendar"}
                     title={
                       scheduledOnly
-                        ? slot ? describeSlot(slot, branch.timezone) : "Solo programados"
+                        ? slot ? describeSlot(slot, branch.timezone) : "Por encargo"
                         : timing === "NOW" ? "Lo antes posible" : slot ? describeSlot(slot, branch.timezone) : "Programar"
                     }
                     detail={
                       scheduledOnly
-                        ? slot ? "Pedido programado" : "Elegí una franja"
+                        ? slot ? "Pedido por encargo" : "Elegí para cuándo"
                         : timing === "NOW" ? eta : slot ? "Pedido programado" : "Elegí un horario"
                     }
                     detailTone={timing === "LATER" && !slot ? "danger" : undefined}
@@ -738,8 +760,8 @@ export default function CartScreen() {
                           />
                         )}
                         <OptionRow
-                          label={scheduledOnly ? "Elegí una franja" : "Programar"}
-                          detail={scheduledOnly ? "Este comercio solo recibe pedidos programados" : "Elegí día y horario"}
+                          label={scheduledOnly ? "Elegí para cuándo" : "Programar"}
+                          detail={scheduledOnly ? `Con ${leadLabel(branch.scheduling.leadMinutes)} de anticipación como mínimo` : "Elegí día y horario"}
                           selected={timing === "LATER"}
                           onPress={() => setWhen("LATER")}
                         />
@@ -1037,7 +1059,7 @@ export default function CartScreen() {
             accessibilityState={{ disabled: !ready }}
             style={({ pressed }) => [styles.confirm, { backgroundColor: t.primary, opacity: !ready ? 0.4 : pressed ? 0.85 : 1 }]}
           >
-            <Text style={[styles.confirmText, { color: t.primaryText }]}>{actionLabel}</Text>
+            <Text style={[styles.confirmText, styles.confirmLabel, { color: t.primaryText }]}>{actionLabel}</Text>
             <Text style={[styles.confirmText, { color: t.primaryText }]}>{formatARSWhole(total)}</Text>
           </Pressable>
         </View>
@@ -1362,7 +1384,7 @@ const styles = StyleSheet.create({
   lineFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: space.xs },
   linePrice: { fontFamily: font.display, fontSize: 15, fontWeight: "700" },
   qty: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.pill, padding: 4 },
-  qtyBtn: { width: 28, height: 28, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  qtyBtn: { width: 36, height: 36, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   qtyValue: { fontSize: 15, fontWeight: "700", minWidth: 18, textAlign: "center" },
 
   section: { fontFamily: font.display, fontSize: 18, fontWeight: "700", marginTop: space.sm },
@@ -1387,8 +1409,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     borderRadius: radius.pill,
-    paddingHorizontal: space.xl,
-    height: 54,
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+    // Con letra grande el texto pasa a dos renglones y el botón crece: el precio nunca se sale.
+    minHeight: 54,
   },
+  confirmLabel: { flexShrink: 1 },
   confirmText: { fontFamily: font.display, fontSize: 16, fontWeight: "700" },
 });

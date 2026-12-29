@@ -8,6 +8,7 @@ import { useActionState, useState } from "react";
 
 import { FormField, fieldA11y } from "@/components/form-field";
 import { MoneyInput } from "@/components/money-input";
+import { OrderModeFields } from "@/components/order-mode-fields";
 import { SetupSubmit } from "@/components/setup/footer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Switch } from "@/components/ui/switch";
@@ -39,6 +40,9 @@ export function DeliveryForm({
         </Alert>
       )}
 
+      <OrderModeFields scheduling={branch.scheduling} errors={state.fieldErrors} unanswered={!branch.acceptsDelivery} />
+
+      <p className="-mb-2 pt-2 text-sm font-medium">¿Cómo los entregás?</p>
       <div className="divide-y rounded-xl border">
         <div className="flex items-center gap-4 p-4">
           <Bicycle className="size-6 shrink-0" aria-hidden />

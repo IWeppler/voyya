@@ -1,7 +1,7 @@
 import { addressTitle, MAX_CUSTOMER_ADDRESSES } from "@pedilo/domain";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "@/components/icon";
@@ -25,6 +25,8 @@ export default function AddressScreen() {
   const { addresses, selected, select, ready } = useDeliveryAddress();
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Negó el permiso y el sistema ya no deja preguntar: solo se activa en los ajustes. */
+  const [blocked, setBlocked] = useState(false);
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const full = addresses.length >= MAX_CUSTOMER_ADDRESSES;
 
@@ -32,6 +34,7 @@ export default function AddressScreen() {
 
   const pickCurrentLocation = async () => {
     setNotice(null);
+    setBlocked(false);
     setLocating(true);
     const r = await locateMe();
     setLocating(false);
@@ -41,6 +44,7 @@ export default function AddressScreen() {
         params: { lat: String(r.location.lat), lng: String(r.location.lng), ...(r.line && { line: r.line }) },
       });
     } else {
+      setBlocked(r.kind === "denied" && !r.canAskAgain);
       setNotice(
         r.kind === "denied"
           ? "Sin permiso de ubicación. Podés escribir la dirección a mano."
@@ -125,6 +129,11 @@ export default function AddressScreen() {
         </View>
         {full && <Text style={{ color: t.muted }}>Ya tenés {MAX_CUSTOMER_ADDRESSES} direcciones. Borrá una para sumar otra.</Text>}
         {notice && <Text style={{ color: t.danger, fontWeight: "600" }}>{notice}</Text>}
+        {blocked && (
+          <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings()} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+            <Text style={{ color: t.text, fontWeight: "700", textDecorationLine: "underline" }}>Activar la ubicación en los ajustes</Text>
+          </Pressable>
+        )}
 
         <Pressable
           accessibilityRole="button"

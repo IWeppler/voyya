@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ActivityIndicator, Linking, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 
+import { WebViewError, isServerDown } from "@/components/web-view-error";
 import { useTheme } from "@/lib/theme";
 
 /**
@@ -12,13 +13,25 @@ import { useTheme } from "@/lib/theme";
 export function PayWebView({ url, onDone }: { url: string; onDone: () => void }) {
   const t = useTheme();
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  // Cada reintento monta un WebView nuevo, que arranca de la página de la API.
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    setFailed(false);
+    setLoading(true);
+    setAttempt((n) => n + 1);
+  };
   return (
     <View style={styles.fill}>
       <WebView
+        key={attempt}
         source={{ uri: url }}
         style={[styles.fill, { backgroundColor: t.background }]}
         originWhitelist={["https://*", "http://*", "pedilo://*", "intent://*", "mercadopago://*"]}
         onLoadEnd={() => setLoading(false)}
+        onError={() => setFailed(true)}
+        onHttpError={(e) => isServerDown(e.nativeEvent.statusCode) && setFailed(true)}
+        renderError={() => <View />}
         onShouldStartLoadWithRequest={(req) => {
           if (req.url.startsWith("pedilo://")) {
             onDone();
@@ -32,7 +45,8 @@ export function PayWebView({ url, onDone }: { url: string; onDone: () => void })
         javaScriptEnabled
         domStorageEnabled
       />
-      {loading && (
+      {failed && <WebViewError message="No pudimos abrir el pago. Revisá tu conexión y probá de nuevo." onRetry={retry} />}
+      {loading && !failed && (
         <View style={[StyleSheet.absoluteFill, styles.loading, { backgroundColor: t.background }]} pointerEvents="none">
           <ActivityIndicator color={t.accent} />
         </View>

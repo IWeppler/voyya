@@ -14,7 +14,7 @@ queda mintiendo; además el texto chico no se lee en el celular y los lectores d
 
 - La oferta puede tener una **imagen propia**, 2:1, que diseña el comercio. Solo las ofertas: los cupones no salen en
   el inicio.
-- La app la muestra entera, salvo la **franja de abajo** (`PROMO_IMAGE.textZone`, el 40% del alto). Ahí la app pone
+- La app la muestra entera, salvo la **franja de abajo** (`PROMO_IMAGE.textZone`, el 45% del alto desde el ADR 0128). Ahí la app pone
   siempre el descuento real y el nombre del comercio sobre un degradé. El dato que tiene que ser verdad lo escribe
   Voyya, nunca la imagen.
 - **El comercio hace todo; Voyya solo modera.** En el panel, la promo tiene una tarjeta "Imagen para el inicio de la

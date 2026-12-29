@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { AdEditor } from "@/components/ad-editor";
 import { PageHeader } from "@/components/page-header";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { TableSkeleton } from "@/components/table-skeleton";
 
 import { saveAd } from "../actions";
@@ -23,5 +24,14 @@ export default function NewBannerPage({ params }: Props) {
 
 async function Editor({ params }: Pick<Props, "params">) {
   const { merchantId } = await params;
-  return <AdEditor action={saveAd.bind(null, merchantId, null)} {...await adEditorData(merchantId)} />;
+  const data = await adEditorData(merchantId);
+  // Con el comercio fuera de la app nadie vería la publicidad: ni se arma ni se cobra (ADR 0128).
+  if (data.specs.blockedReason) {
+    return (
+      <Alert>
+        <AlertDescription>{data.specs.blockedReason}</AlertDescription>
+      </Alert>
+    );
+  }
+  return <AdEditor action={saveAd.bind(null, merchantId, null)} {...data} />;
 }

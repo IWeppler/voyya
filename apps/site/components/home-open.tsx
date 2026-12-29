@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- las fotos las sirve la API */
-import { formatARSWhole } from "@pedilo/domain";
+import { formatARSWhole, offerConditions } from "@pedilo/domain";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -92,6 +92,7 @@ export async function HomeOpen() {
                     <span className="label">{offer.label}</span>
                     <span className="row-text">
                       <strong>{offer.title}</strong>
+                      <span className="meta">{offerConditions(offer)}</span>
                       <span className="meta">{merchant.name}</span>
                     </span>
                   </Link>

@@ -1,6 +1,7 @@
 import type { CityMerchant } from "@pedilo/api-client";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { HeartButton } from "@/components/heart-button";
 import { Icon, type IconName } from "@/components/icon";
 import { RubroArt } from "@/components/rubro-art";
 import { Photo } from "@/components/photo";
@@ -62,7 +63,7 @@ export function MerchantRow({
             {m.offer && <Tag text={m.offer.label} t={t} solid />}
             {m.isNew && <Tag text="Nuevo" t={t} brand />}
             {m.homemade && <Tag text="Hecho en casa" t={t} brand />}
-            {m.scheduledOnly && <Tag text="Solo programados" t={t} />}
+            {m.scheduledOnly && <Tag text="Por encargo" t={t} />}
           </View>
           <Text style={[styles.meta, { color: t.muted }]} numberOfLines={1}>
             {m.rating && (
@@ -83,17 +84,15 @@ export function MerchantRow({
           )}
         </View>
       </Pressable>
-      <Pressable
+      <HeartButton
+        favorite={favorite}
         onPress={onToggleFavorite}
         disabled={favoritePending}
-        accessibilityRole="button"
-        accessibilityLabel={favorite ? `Quitar ${m.displayName} de favoritos` : `Guardar ${m.displayName} en favoritos`}
-        accessibilityState={{ selected: favorite, disabled: favoritePending }}
-        hitSlop={8}
-        style={({ pressed }) => [styles.favorite, { backgroundColor: favorite ? t.accentSoft : t.surface, opacity: pressed || favoritePending ? 0.65 : 1 }]}
-      >
-        <Icon name={favorite ? "heartFilled" : "heart"} size={21} color={favorite ? t.accent : t.muted} />
-      </Pressable>
+        label={favorite ? `Quitar ${m.displayName} de favoritos` : `Guardar ${m.displayName} en favoritos`}
+        color={t.muted}
+        activeColor={t.accent}
+        style={[styles.favorite, { backgroundColor: favorite ? t.accentSoft : t.surface }]}
+      />
     </View>
   );
 }
