@@ -10,9 +10,10 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
-import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { Text, TextInput } from "@/components/text";
+import { Toggle } from "@/components/toggle";
 import { Icon } from "@/components/icon";
 import { Photo } from "@/components/photo";
 import { Button, Chip } from "@/components/ui";
@@ -52,13 +53,14 @@ export function ClaimSection({ orderId, token, orderStatus }: { orderId: string;
   });
   if (!CLAIMABLE.includes(orderStatus) || claim.isPending) return null;
   const c = claim.data?.claim;
-  return c ? <ClaimStatusCard orderId={orderId} token={token} claim={c} /> : <OpenClaim orderId={orderId} token={token} t={t} />;
+  return c ? <ClaimStatusCard orderId={orderId} token={token} claim={c} /> : <OpenClaim orderId={orderId} token={token} t={t} undelivered={orderStatus === "DELIVERY_FAILED"} />;
 }
 
-function OpenClaim({ orderId, token, t }: { orderId: string; token: string; t: Theme }) {
+/** `undelivered`: no se pudo entregar; el reclamo es el paso siguiente, no una opción más. */
+function OpenClaim({ orderId, token, t, undelivered }: { orderId: string; token: string; t: Theme; undelivered: boolean }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState<ClaimReason | null>(null);
+  const [reason, setReason] = useState<ClaimReason | null>(undelivered ? "NOT_DELIVERED" : null);
   const [description, setDescription] = useState("");
   const [sensitive, setSensitive] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +77,15 @@ function OpenClaim({ orderId, token, t }: { orderId: string; token: string; t: T
     onError: (err) => setError(err instanceof ApiError ? err.message : "No pudimos enviar el reclamo. Revisá tu conexión."),
   });
 
+  if (!open && undelivered) {
+    return (
+      <View style={[styles.card, { backgroundColor: t.surface }]}>
+        <Text style={[styles.title, { color: t.text }]}>¿Ya lo habías pagado?</Text>
+        <Text style={{ color: t.muted }}>Hacé un reclamo y el comercio te propone una solución, como devolverte la plata.</Text>
+        <Button label="Hacer un reclamo" onPress={() => setOpen(true)} />
+      </View>
+    );
+  }
   if (!open) {
     return (
       <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={styles.openLink} hitSlop={8}>
@@ -87,7 +98,7 @@ function OpenClaim({ orderId, token, t }: { orderId: string; token: string; t: T
     <View style={[styles.card, { backgroundColor: t.surface }]}>
       <Text style={[styles.title, { color: t.text }]}>Contanos qué pasó</Text>
       <Text style={{ color: t.muted, fontSize: 13 }}>
-        El comercio tiene 24 h para proponerte una solución. Podés reclamar hasta {CLAIM_WINDOW_HOURS} h después de recibir el pedido.
+        El comercio tiene 24 h para proponerte una solución. Podés reclamar hasta {CLAIM_WINDOW_HOURS} h después {undelivered ? "del intento de entrega" : "de recibir el pedido"}.
       </Text>
       <View style={styles.chips}>
         {REASONS.map((r) => (
@@ -97,7 +108,7 @@ function OpenClaim({ orderId, token, t }: { orderId: string; token: string; t: T
       <TextInput
         value={description}
         onChangeText={setDescription}
-        placeholder="Por ejemplo: faltó la gaseosa"
+        placeholder={undelivered ? "Por ejemplo: esperé en casa y no pasó nadie" : "Por ejemplo: faltó la gaseosa"}
         placeholderTextColor={t.muted}
         accessibilityLabel="Descripción del problema"
         multiline
@@ -105,7 +116,7 @@ function OpenClaim({ orderId, token, t }: { orderId: string; token: string; t: T
       />
       <View style={styles.row}>
         <Text style={{ color: t.text, flex: 1 }}>Es un problema de salud o seguridad (lo revisa Voyya directamente)</Text>
-        <Switch value={sensitive} onValueChange={setSensitive} accessibilityLabel="Problema de salud o seguridad" />
+        <Toggle value={sensitive} onValueChange={setSensitive} accessibilityLabel="Problema de salud o seguridad" />
       </View>
       {error && <Text style={{ color: t.danger, fontWeight: "600" }}>{error}</Text>}
       <Button

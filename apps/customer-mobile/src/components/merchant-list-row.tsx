@@ -20,7 +20,7 @@ function deliveryText(m: CityMerchant): string | null {
 /** Una señal extra por comercio, la más útil para decidir: la demora pesa más que los sellos. */
 function extraTag(m: CityMerchant): { label: string; tone: "warn" | "brand" | "plain" } | null {
   if (m.openNow && m.delayMinutes != null) return { label: "Con demora", tone: "warn" };
-  if (m.scheduledOnly) return { label: "Solo programados", tone: "plain" };
+  if (m.scheduledOnly) return { label: "Por encargo", tone: "plain" };
   if (m.homemade) return { label: "Hecho en casa", tone: "brand" };
   return null;
 }

@@ -11,7 +11,7 @@ import { Text } from "@/components/text";
 import { Chip, ErrorState, Field, Loading } from "@/components/ui";
 import { api, useCities } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { privacyPolicyUrl } from "@/lib/config";
+import { privacyPolicyUrl, termsUrl } from "@/lib/config";
 import { cleanPhoneInput, isValidPhone, toE164 } from "@/lib/phone";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
@@ -161,6 +161,9 @@ export default function RegisterScreen() {
             >
               {busy && <ActivityIndicator color={t.primaryText} />}
               <Text style={[styles.buttonText, { color: t.primaryText }]}>{busy ? "Enviando…" : "Enviar para revisión"}</Text>
+            </Pressable>
+            <Pressable onPress={() => void WebBrowser.openBrowserAsync(termsUrl)} accessibilityRole="link" hitSlop={8} style={styles.signOut}>
+              <Text style={[styles.signOutText, { color: t.muted }]}>Al enviar aceptás los Términos de uso</Text>
             </Pressable>
             {privacyPolicyUrl && (
               <Pressable onPress={() => void WebBrowser.openBrowserAsync(privacyPolicyUrl!)} accessibilityRole="link" hitSlop={8} style={styles.signOut}>

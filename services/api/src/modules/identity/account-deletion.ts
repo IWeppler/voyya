@@ -18,6 +18,8 @@ export interface AccountDeletionConfig {
   authInSupabase: boolean;
   /** Borra el acceso en Supabase Auth (`deleteAuthUser`); null sin la clave secreta o en modo local. */
   deleteAuthUser: ((userId: string) => Promise<void>) | null;
+  /** Revoca el ingreso con Apple con el código que manda la app (ADR 0123); sin la clave de Apple, no está. */
+  revokeApple?: ((authorizationCode: string) => Promise<void>) | null;
 }
 
 /** En desarrollo y tests sin Supabase: solo la base. */
@@ -39,7 +41,7 @@ export const LOCAL_ACCOUNT_DELETION: AccountDeletionConfig = { authInSupabase: f
  * se dan de baja con soporte. Desde la app del cliente tampoco si es repartidor: lo hace en la suya,
  * que explica qué pasa con sus envíos.
  */
-export async function deleteAccount(db: Db, auth: AuthContext, actor: Actor, config: AccountDeletionConfig, app: "customer" | "courier"): Promise<void> {
+export async function deleteAccount(db: Db, auth: AuthContext, actor: Actor, config: AccountDeletionConfig, app: "customer" | "courier", appleCode?: string): Promise<{ appleError?: unknown }> {
   if (config.authInSupabase && !config.deleteAuthUser) {
     throw new AppError(503, ErrorCode.INTERNAL, "Eliminar la cuenta no está disponible en este momento. Escribinos y la damos de baja.", {
       reason: "ACCOUNT_DELETION_UNAVAILABLE",
@@ -80,6 +82,10 @@ export async function deleteAccount(db: Db, auth: AuthContext, actor: Actor, con
     });
   });
 
+  // Si Apple no responde, la cuenta se elimina igual: la persona siempre puede quitar el acceso desde su iPhone.
+  let appleError: unknown;
+  if (appleCode && config.revokeApple) await config.revokeApple(appleCode).catch((err: unknown) => (appleError = err));
+
   if (config.deleteAuthUser) {
     try {
       await config.deleteAuthUser(auth.userId);
@@ -89,4 +95,5 @@ export async function deleteAccount(db: Db, auth: AuthContext, actor: Actor, con
       });
     }
   }
+  return appleError === undefined ? {} : { appleError };
 }

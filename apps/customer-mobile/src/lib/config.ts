@@ -37,3 +37,6 @@ export const appleSignInEnabled = Platform.OS === "ios";
 /** Carta pública de un comercio (ADR 0024): lo que se comparte, porque abre en cualquier teléfono, con o sin la app. */
 const STORE_URL = (process.env.EXPO_PUBLIC_STORE_URL || "https://comercios-voyya.vercel.app").replace(/\/+$/, "");
 export const storeUrl = (slug: string) => `${STORE_URL}/comercio/${encodeURIComponent(slug)}`;
+
+/** Términos de uso (ADR 0123). Se aceptan al ingresar. */
+export const termsUrl = process.env.EXPO_PUBLIC_TERMS_URL || "https://comercios-voyya.vercel.app/terminos";

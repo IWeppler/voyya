@@ -20,6 +20,7 @@ import { expireOverdueOrders, expireUnpaidOrders } from "./modules/orders/servic
 import { createMercadoPagoGateway } from "./modules/payments/gateway";
 import { type PaymentsContext, processRefunds, reconcilePayments, renewSellerTokens } from "./modules/payments/service";
 import { createSecretBox } from "./lib/secret-box";
+import { revokeAppleSignIn } from "./lib/apple-auth";
 import { deleteAuthUser } from "./lib/supabase-admin";
 import { createSupabaseMasterCatalog } from "./modules/master-catalog/client";
 import { createOpenAiAdReviewer } from "./modules/ad-review/openai-reviewer";
@@ -64,6 +65,7 @@ const app = await buildApp({
   accountDeletion: {
     authInSupabase: config.auth.mode === "supabase",
     deleteAuthUser: config.supabaseAdmin ? (userId) => deleteAuthUser(config.supabaseAdmin!, userId) : null,
+    revokeApple: config.apple ? (code) => revokeAppleSignIn(config.apple!, code) : null,
   },
 });
 if (config.auth.mode === "supabase" && !config.supabaseAdmin) {

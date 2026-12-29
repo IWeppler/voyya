@@ -18,6 +18,7 @@ import {
   onboardingProblems,
   type OpeningRange,
   parseTime,
+  scheduleLeavesRoom,
   validateSchedule,
 } from "@pedilo/domain";
 import { and, asc, desc, eq, gte, inArray, isNull, like, or, type SQL, sql } from "drizzle-orm";
@@ -109,6 +110,8 @@ export interface SchedulingDto {
   maxDays: number;
   /** Pedidos por franja de 30 min; null = sin límite. */
   slotCapacity: number | null;
+  /** Pedidos programados por día (ADR 0122); null = sin límite. */
+  dayCapacity: number | null;
 }
 
 export interface OpeningRangeDto {
@@ -263,6 +266,7 @@ function toBranchDto(b: BranchRow, hours: BusinessHoursRow[], zones: DeliveryZon
       leadMinutes: b.scheduleLeadMinutes,
       maxDays: b.scheduleMaxDays,
       slotCapacity: b.slotCapacity,
+      dayCapacity: b.dayCapacity,
     },
     hours: hours
       .filter((h) => h.branchId === b.id)
@@ -814,6 +818,13 @@ export async function createBranch(
   });
 }
 
+/** Con más anticipación que días hacia adelante no quedaría ninguna franja para elegir (ADR 0122). */
+function assertScheduleRoom(leadMinutes: number, maxDays: number) {
+  if (!scheduleLeavesRoom(leadMinutes, maxDays)) {
+    throw badRequest("Con esa anticipación no queda ningún día para elegir: sumá más días hacia adelante", { field: "scheduling.maxDays" });
+  }
+}
+
 function schedulingColumns(s: Partial<SchedulingDto> | undefined) {
   return {
     ...(s?.enabled !== undefined && { schedulingEnabled: s.enabled }),
@@ -821,6 +832,7 @@ function schedulingColumns(s: Partial<SchedulingDto> | undefined) {
     ...(s?.leadMinutes !== undefined && { scheduleLeadMinutes: s.leadMinutes }),
     ...(s?.maxDays !== undefined && { scheduleMaxDays: s.maxDays }),
     ...(s?.slotCapacity !== undefined && { slotCapacity: s.slotCapacity }),
+    ...(s?.dayCapacity !== undefined && { dayCapacity: s.dayCapacity }),
   };
 }
 
@@ -912,6 +924,9 @@ export async function updateBranch(
     const scheduledOnly = input.scheduling?.scheduledOnly ?? current.scheduledOnly;
     if (scheduledOnly && !schedulingEnabled) {
       throw badRequest("Para aceptar solo programados, activá los pedidos programados", { field: "scheduling.scheduledOnly" });
+    }
+    if (input.scheduling && schedulingEnabled) {
+      assertScheduleRoom(input.scheduling.leadMinutes ?? current.scheduleLeadMinutes, input.scheduling.maxDays ?? current.scheduleMaxDays);
     }
     const timezone = input.cityId !== undefined ? await cityTimezone(tx, input.cityId) : undefined;
 
@@ -1368,6 +1383,8 @@ export interface CityMerchantDto {
   schedulingEnabled: boolean;
   /** Todas las sucursales activas de esta ciudad requieren pedidos programados. */
   scheduledOnly: boolean;
+  /** Solo por encargo: la anticipación más corta entre sus sucursales, en minutos (ADR 0122). */
+  scheduleLeadMinutes: number | null;
   /** Aprobado hace poco (`NEW_MERCHANT_DAYS`): «Nuevo en Voyya». */
   isNew: boolean;
   /** Su rubro es de comida (categoría de cobro gastronomía): entra en «Platos para probar» (ADR 0073). */
@@ -1488,6 +1505,7 @@ async function loadCityMerchants(db: Db, citySlug: string, opts: CityMerchantFil
       opensNext,
       schedulingEnabled: here.some((b) => b.scheduling.enabled),
       scheduledOnly: here.length > 0 && here.every((b) => b.scheduling.scheduledOnly),
+      scheduleLeadMinutes: here.length > 0 && here.every((b) => b.scheduling.scheduledOnly) ? Math.min(...here.map((b) => b.scheduling.leadMinutes)) : null,
       isNew: now.getTime() - approvedAt.getTime() < NEW_MERCHANT_DAYS * 86_400_000,
       food: foodRubros.has(merchant.categoryId),
       homemade: merchant.homemade,

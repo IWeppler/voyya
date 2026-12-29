@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { PRIVACY_URL } from "@/lib/config";
+import { PRIVACY_URL, TERMS_URL } from "@/lib/config";
 import { getSiteInfo } from "@/lib/site-info";
 
 export async function Footer() {
@@ -25,6 +25,9 @@ export async function Footer() {
             <a href={`tel:${contactPhone.replace(/[^+0-9]/g, "")}`}>{contactPhone}</a>
           </li>
         )}
+        <li>
+          <a href={TERMS_URL}>Términos de uso</a>
+        </li>
         <li>
           <a href={PRIVACY_URL}>Política de privacidad</a>
         </li>

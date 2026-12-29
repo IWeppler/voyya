@@ -35,6 +35,13 @@ export function MercadoPagoRow({
           <AlertDescription>No se pudo conectar. Probá de nuevo: el link vence a los 10 minutos.</AlertDescription>
         </Alert>
       )}
+      {result === "busy" && (
+        <Alert>
+          <AlertDescription>
+            Tenés pedidos en curso o devoluciones con Mercado Pago. Vas a poder desconectar o cambiar la cuenta cuando terminen.
+          </AlertDescription>
+        </Alert>
+      )}
       {connection.status === "NEEDS_REAUTH" && (
         <Alert variant="destructive">
           <AlertDescription>La conexión venció: conectá tu cuenta otra vez para seguir cobrando con tarjeta.</AlertDescription>

@@ -8,6 +8,7 @@ import { bearer, createTestContext, type TestContext } from "./helpers";
 let ctx: TestContext;
 const deleted: string[] = [];
 let failNext = false;
+const appleCodes: string[] = [];
 
 beforeAll(async () => {
   ctx = await createTestContext(
@@ -21,6 +22,10 @@ beforeAll(async () => {
             throw new Error("Supabase caído");
           }
           deleted.push(userId);
+        },
+        revokeApple: async (code) => {
+          appleCodes.push(code);
+          if (code === "vencido") throw new Error("Apple respondió 400");
         },
       },
     },
@@ -36,6 +41,16 @@ describe("eliminar la cuenta con Supabase Auth", () => {
     expect((await deleteMe(token)).statusCode).toBe(204);
     expect(deleted).toContain(userId);
     expect(await ctx.db.select().from(users).where(eq(users.id, userId))).toEqual([]);
+  });
+
+  it("con el código de Apple revoca el acceso; si Apple falla, la cuenta se elimina igual", async () => {
+    for (const code of ["bueno", "vencido"]) {
+      const { token, userId } = await ctx.tokenFor();
+      const res = await ctx.app.inject({ method: "DELETE", url: "/v1/customer/me", headers: { ...bearer(token), "x-apple-authorization-code": code } });
+      expect(res.statusCode).toBe(204);
+      expect(deleted).toContain(userId);
+    }
+    expect(appleCodes).toEqual(["bueno", "vencido"]);
   });
 
   it("si Supabase falla responde 503 y se puede reintentar", async () => {

@@ -1,10 +1,9 @@
 import { type IllustrationName, illustrations } from "@pedilo/illustrations";
 import { type ColorValue, type StyleProp, type ViewStyle } from "react-native";
 import type { IconComponent, IconWeight } from "reicon-react-native";
-import BagIcon from "reicon-react-native/icons/Bag";
 import BankIcon from "reicon-react-native/icons/Bank";
 import BanknoteIcon from "reicon-react-native/icons/Banknote";
-import BellIcon from "reicon-react-native/icons/Bell";
+import Notification3Icon from "reicon-react-native/icons/Notification3";
 import BicycleIcon from "reicon-react-native/icons/Bicycle";
 import BoltIcon from "reicon-react-native/icons/Bolt";
 import BriefcaseIcon from "reicon-react-native/icons/Briefcase";
@@ -13,6 +12,7 @@ import CalendarIcon from "reicon-react-native/icons/Calendar";
 import WalletIcon from "reicon-react-native/icons/Wallet";
 import CardIcon from "reicon-react-native/icons/Card";
 import CartIcon from "reicon-react-native/icons/Cart";
+import Cart3Icon from "reicon-react-native/icons/Cart3";
 import CategoryIcon from "reicon-react-native/icons/Category";
 import ChartBarIcon from "reicon-react-native/icons/ChartBar";
 import ChatDotsIcon from "reicon-react-native/icons/ChatDots";
@@ -26,7 +26,7 @@ import CupHotIcon from "reicon-react-native/icons/CupHot";
 import ForkKnifeIcon from "reicon-react-native/icons/ForkKnife";
 import HeadphonesIcon from "reicon-react-native/icons/Headphones";
 import HeartIcon from "reicon-react-native/icons/Heart";
-import HomeIcon from "reicon-react-native/icons/Home";
+import Home6Icon from "reicon-react-native/icons/Home6";
 import InfoCircleIcon from "reicon-react-native/icons/InfoCircle";
 import LockIcon from "reicon-react-native/icons/Lock";
 import LogoutIcon from "reicon-react-native/icons/Logout";
@@ -41,7 +41,6 @@ import SearchIcon from "reicon-react-native/icons/Search";
 import SendIcon from "reicon-react-native/icons/Send";
 import ShareIcon from "reicon-react-native/icons/Share";
 import ShieldIcon from "reicon-react-native/icons/Shield";
-import ShoppingBagIcon from "reicon-react-native/icons/ShoppingBag";
 import SlidersIcon from "reicon-react-native/icons/Sliders";
 import StarIcon from "reicon-react-native/icons/Star";
 import StoreIcon from "reicon-react-native/icons/Store";
@@ -60,10 +59,10 @@ import XIcon from "reicon-react-native/icons/X";
  * Se nombran por intención, no por dibujo.
  */
 const ICONS = {
-  home: { glyph: HomeIcon, weight: "Filled" },
+  home: { glyph: Home6Icon },
   work: { glyph: BriefcaseIcon, weight: "Filled" },
   orders: { glyph: ReceiptIcon },
-  cart: { glyph: ShoppingBagIcon, weight: "Filled" },
+  cart: { glyph: Cart3Icon },
   search: { glyph: SearchIcon },
   location: { glyph: PinIcon },
   map: { glyph: MapIcon },
@@ -77,7 +76,7 @@ const ICONS = {
   electronics: { glyph: HeadphonesIcon },
   handmade: { glyph: CakeIcon, weight: "Filled" },
   delivery: { glyph: BicycleIcon },
-  pickup: { glyph: BagIcon },
+  pickup: { glyph: StoreIcon },
   clock: { glyph: ClockIcon },
   grid: { glyph: CategoryIcon, weight: "Filled" },
   back: { glyph: ChevronLeftIcon },
@@ -101,9 +100,9 @@ const ICONS = {
   note: { glyph: PenSquareIcon },
   info: { glyph: InfoCircleIcon },
   ticket: { glyph: TicketIcon },
-  bell: { glyph: BellIcon },
+  bell: { glyph: Notification3Icon },
   offline: { glyph: WifiOffIcon },
-  sound: { glyph: VolumeHighIcon, weight: "Filled" },
+  sound: { glyph: VolumeHighIcon },
   contrast: { glyph: SunIcon },
   person: { glyph: UserCircleIcon },
   star: { glyph: StarIcon, weight: "Filled" },
@@ -111,8 +110,8 @@ const ICONS = {
   heart: { glyph: HeartIcon },
   heartFilled: { glyph: HeartIcon, weight: "Filled" },
   logout: { glyph: LogoutIcon },
-  shield: { glyph: ShieldIcon, weight: "Filled" },
-  chart: { glyph: ChartBarIcon, weight: "Filled" },
+  shield: { glyph: ShieldIcon },
+  chart: { glyph: ChartBarIcon },
 } satisfies Record<string, { glyph: IconComponent; weight?: IconWeight }>;
 
 export type IconName = keyof typeof ICONS;

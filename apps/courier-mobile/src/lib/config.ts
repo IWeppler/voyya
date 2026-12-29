@@ -26,3 +26,6 @@ export const privacyPolicyUrl: string | null = process.env.EXPO_PUBLIC_PRIVACY_P
 
 /** A dónde escribe un repartidor (cuenta suspendida, dudas). Null = se muestra la página con los datos de contacto. */
 export const supportEmail: string | null = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || null;
+
+/** Términos de uso (ADR 0123). Se aceptan al ingresar. */
+export const termsUrl = process.env.EXPO_PUBLIC_TERMS_URL || "https://comercios-voyya.vercel.app/terminos";

@@ -9,6 +9,7 @@ Respuestas generales, para las dos apps:
 - **¿Se usan para publicidad o para seguir a la persona en otras apps?** No.
 - **¿Se puede pedir el borrado?** Sí, en las dos apps. Dirección web: `/privacidad#eliminar-cuenta`.
 - **Política de privacidad:** https://comercios-voyya.vercel.app/privacidad
+- **Términos de uso:** https://comercios-voyya.vercel.app/terminos
 
 ## Voyya (clientes)
 
@@ -62,6 +63,8 @@ Instrucciones para pegar:
 - [ ] Cargar el responsable, el email y el domicilio, y volver a desplegar el panel.
 - [ ] Revisión legal de la política, incluidos los plazos de conservación y la [analítica](privacidad-analitica.md).
 - [ ] En Supabase → Apple → «Client IDs», poner `ar.voyya.customer` en lugar de `ar.pedilo.customer`.
+- [ ] Cargar en Fly `APPLE_TEAM_ID`, `APPLE_KEY_ID` y `APPLE_PRIVATE_KEY`: revocan el acceso de Apple al eliminar la cuenta ([ADR 0123](adr/0123-requisitos-de-las-tiendas.md)).
+- [ ] Revisión legal de los términos de uso.
 - [ ] Hacer builds nuevos de las dos apps (el link a la política ya está en `eas.json`).
 - [ ] Probar el seguimiento con la pantalla apagada en Android y iPhone.
 - [ ] Crear las dos cuentas para los revisores (pasos arriba).

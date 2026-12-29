@@ -62,7 +62,7 @@ export function MerchantRow({
             {m.offer && <Tag text={m.offer.label} t={t} solid />}
             {m.isNew && <Tag text="Nuevo" t={t} brand />}
             {m.homemade && <Tag text="Hecho en casa" t={t} brand />}
-            {m.scheduledOnly && <Tag text="Solo programados" t={t} />}
+            {m.scheduledOnly && <Tag text="Por encargo" t={t} />}
           </View>
           <Text style={[styles.meta, { color: t.muted }]} numberOfLines={1}>
             {m.rating && (

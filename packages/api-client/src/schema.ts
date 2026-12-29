@@ -643,12 +643,14 @@ export interface paths {
         post?: never;
         /**
          * Eliminar mi cuenta
-         * @description Borra el usuario, el perfil y las direcciones, y el acceso en Supabase Auth. Los pedidos quedan para el comercio sin datos personales. 409 con `reason` ACTIVE_ORDERS (pedido en curso) o ACCOUNT_HAS_ROLES (cuenta de comercio, repartidor o admin). 503 con AUTH_DELETE_FAILED si la base quedó limpia pero falló Supabase: se puede reintentar.
+         * @description Borra el usuario, el perfil y las direcciones, y el acceso en Supabase Auth. Los pedidos quedan para el comercio sin datos personales. 409 con `reason` ACTIVE_ORDERS (pedido en curso) o ACCOUNT_HAS_ROLES (cuenta de comercio, repartidor o admin). 503 con AUTH_DELETE_FAILED si la base quedó limpia pero falló Supabase: se puede reintentar. Quien entró con Apple manda en `x-apple-authorization-code` el código que devuelve Apple al confirmar: con él se revoca el acceso.
          */
         delete: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "x-apple-authorization-code"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -3733,6 +3735,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -4088,6 +4092,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -4351,6 +4357,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -4767,6 +4775,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -5027,6 +5037,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -5281,6 +5293,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -5518,6 +5532,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -5770,6 +5786,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -5960,6 +5978,8 @@ export interface paths {
                             maxDays?: number;
                             /** @description Pedidos por franja de 30 min; null = sin límite */
                             slotCapacity?: number | null;
+                            /** @description Pedidos programados por día; null = sin límite */
+                            dayCapacity?: number | null;
                         };
                     };
                 };
@@ -5997,6 +6017,8 @@ export interface paths {
                                 maxDays: number;
                                 /** @description Pedidos por franja de 30 min; null = sin límite */
                                 slotCapacity: number | null;
+                                /** @description Pedidos programados por día; null = sin límite */
+                                dayCapacity: number | null;
                             };
                             hours: {
                                 /** @description 0 = domingo … 6 = sábado */
@@ -6176,6 +6198,8 @@ export interface paths {
                             maxDays?: number;
                             /** @description Pedidos por franja de 30 min; null = sin límite */
                             slotCapacity?: number | null;
+                            /** @description Pedidos programados por día; null = sin límite */
+                            dayCapacity?: number | null;
                         };
                     };
                 };
@@ -6213,6 +6237,8 @@ export interface paths {
                                 maxDays: number;
                                 /** @description Pedidos por franja de 30 min; null = sin límite */
                                 slotCapacity: number | null;
+                                /** @description Pedidos programados por día; null = sin límite */
+                                dayCapacity: number | null;
                             };
                             hours: {
                                 /** @description 0 = domingo … 6 = sábado */
@@ -6413,6 +6439,8 @@ export interface paths {
                                 maxDays: number;
                                 /** @description Pedidos por franja de 30 min; null = sin límite */
                                 slotCapacity: number | null;
+                                /** @description Pedidos programados por día; null = sin límite */
+                                dayCapacity: number | null;
                             };
                             hours: {
                                 /** @description 0 = domingo … 6 = sábado */
@@ -6599,6 +6627,8 @@ export interface paths {
                                 maxDays: number;
                                 /** @description Pedidos por franja de 30 min; null = sin límite */
                                 slotCapacity: number | null;
+                                /** @description Pedidos programados por día; null = sin límite */
+                                dayCapacity: number | null;
                             };
                             hours: {
                                 /** @description 0 = domingo … 6 = sábado */
@@ -6793,6 +6823,8 @@ export interface paths {
                                 maxDays: number;
                                 /** @description Pedidos por franja de 30 min; null = sin límite */
                                 slotCapacity: number | null;
+                                /** @description Pedidos programados por día; null = sin límite */
+                                dayCapacity: number | null;
                             };
                             hours: {
                                 /** @description 0 = domingo … 6 = sábado */
@@ -7300,6 +7332,8 @@ export interface paths {
                             schedulingEnabled: boolean;
                             /** @description Todas las sucursales activas de esta ciudad requieren pedidos programados */
                             scheduledOnly: boolean;
+                            /** @description Solo por encargo: con cuántos minutos de anticipación; null si también recibe en el momento */
+                            scheduleLeadMinutes: number | null;
                             /** @description Aprobado en los últimos 5 días: «Nuevo en Voyya» */
                             isNew: boolean;
                             /** @description Rubro de comida: entra en «Platos para probar» (ADR 0073) */
@@ -7951,6 +7985,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -8480,6 +8516,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -8742,6 +8780,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -8999,6 +9039,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -9404,6 +9446,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -9660,6 +9704,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -9922,6 +9968,8 @@ export interface paths {
                                     maxDays: number;
                                     /** @description Pedidos por franja de 30 min; null = sin límite */
                                     slotCapacity: number | null;
+                                    /** @description Pedidos programados por día; null = sin límite */
+                                    dayCapacity: number | null;
                                 };
                                 hours: {
                                     /** @description 0 = domingo … 6 = sábado */
@@ -10164,6 +10212,7 @@ export interface paths {
                                         leadMinutes: number;
                                         maxDays: number;
                                         slotCapacity: number | null;
+                                        dayCapacity: number | null;
                                     };
                                     zones: {
                                         /** Format: uuid */
@@ -50171,7 +50220,7 @@ export interface paths {
         post?: never;
         /**
          * Desconectar Mercado Pago
-         * @description Solo el dueño. Deja de ofrecer tarjeta; los pagos ya hechos no cambian.
+         * @description Solo el dueño. Deja de ofrecer tarjeta; los pagos ya hechos no cambian. 409 OPEN_PAYMENTS con pedidos en curso o devoluciones pendientes.
          */
         delete: {
             parameters: {

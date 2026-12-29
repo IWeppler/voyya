@@ -130,6 +130,6 @@ export function afterPlacing({ order, replayed, paid }: Pick<Placed, "order" | "
     openWallet: waiting && choice === "WALLET",
     // Con efectivo o transferencia el pedido ya está hecho: se celebra al llegar al seguimiento.
     // Con tarjeta se celebra cuando el pago se aprueba (lo ve la pantalla del pedido).
-    params: replayed ? { recovered: "1" } : paid || order.paymentMethod !== "MERCADO_PAGO" ? { celebrate: "1" } : {},
+    params: replayed ? { recovered: "1" } : paid || order.status !== "PENDING_PAYMENT" ? { celebrate: "1" } : {},
   };
 }

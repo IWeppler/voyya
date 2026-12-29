@@ -10,7 +10,7 @@ export const SETUP_TITLES: Record<SetupSlug, string> = {
   negocio: "Tu negocio",
   fotos: "Logo y portada",
   local: "Dirección",
-  entregas: "Entregas",
+  entregas: "Pedidos y entregas",
   horario: "Horario",
   productos: "Productos",
   cobros: "Cobros",

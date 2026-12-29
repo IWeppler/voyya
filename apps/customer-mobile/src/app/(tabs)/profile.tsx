@@ -4,19 +4,20 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "@/components/icon";
 import { SignInPrompt } from "@/components/sign-in-prompt";
 import { Text } from "@/components/text";
+import { Toggle } from "@/components/toggle";
 import { useAccount } from "@/lib/account";
 import { useDeliveryAddress } from "@/lib/addresses";
 import { analyticsAccountIs, setAnalyticsOptOut } from "@/lib/analytics";
 import { api, useCustomerProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCity } from "@/lib/city";
-import { privacyPolicyUrl } from "@/lib/config";
+import { privacyPolicyUrl, termsUrl } from "@/lib/config";
 import { setSoundsEnabled, useSoundsEnabled } from "@/lib/sounds";
 import { type AppearancePreference, font, radius, setAppearance, space, useAppearance, useTheme } from "@/lib/theme";
 
@@ -59,20 +60,18 @@ function GuestProfile() {
               <Text style={[styles.itemLabel, { color: t.text }]}>Sonidos y vibración</Text>
               <Text style={{ color: t.muted, fontSize: 13 }}>Al confirmar un pedido</Text>
             </View>
-            <Switch
+            <Toggle
               value={sounds}
               onValueChange={setSoundsEnabled}
               accessibilityLabel="Sonidos y vibración"
-              trackColor={{ true: t.accent, false: t.border }}
             />
           </View>
           <AppearanceRow />
         </Group>
-        {privacyPolicyUrl && (
-          <Group>
-            <PrivacyItem last />
-          </Group>
-        )}
+        <Group>
+          <Item icon="note" label="Términos de uso" onPress={() => void WebBrowser.openBrowserAsync(termsUrl)} last={!privacyPolicyUrl} />
+          <PrivacyItem last />
+        </Group>
       </ScrollView>
     </SafeAreaView>
   );
@@ -119,7 +118,7 @@ function AccountProfile() {
         </View>
 
         <Group>
-          <Item icon="heartFilled" label="Favoritos" detail="Tus comercios guardados" onPress={() => router.push({ pathname: "/favorites" } as never)} />
+          <Item icon="heart" label="Favoritos" detail="Tus comercios guardados" onPress={() => router.push({ pathname: "/favorites" } as never)} />
           <Item icon="person" label="Tus datos" detail={profile ? `${profile.displayName} · ${profile.phone}` : undefined} onPress={() => router.push("/account")} />
           <Item
             icon="location"
@@ -135,11 +134,10 @@ function AccountProfile() {
               <Text style={[styles.itemLabel, { color: t.text }]}>Sonidos y vibración</Text>
               <Text style={{ color: t.muted, fontSize: 13 }}>Al confirmar un pedido</Text>
             </View>
-            <Switch
+            <Toggle
               value={sounds}
               onValueChange={setSoundsEnabled}
               accessibilityLabel="Sonidos y vibración"
-              trackColor={{ true: t.accent, false: t.border }}
             />
           </View>
           <AppearanceRow />
@@ -154,18 +152,18 @@ function AccountProfile() {
                 Qué pantallas usás, sin tu nombre, teléfono ni dirección. Nos ayuda a mejorar la app.
               </Text>
             </View>
-            <Switch
+            <Toggle
               value={sharing}
               onValueChange={(v) => shareUsage.mutate(v)}
               disabled={!profile || shareUsage.isPending}
               accessibilityLabel="Compartir datos de uso"
-              trackColor={{ true: t.accent, false: t.border }}
             />
           </View>
           {shareUsage.isError && <Text accessibilityRole="alert" style={{ color: t.danger, padding: space.md }}>No pudimos guardar tu preferencia. Revisá tu conexión y probá de nuevo.</Text>}
         </Group>
 
         <Group>
+          <Item icon="note" label="Términos de uso" onPress={() => void WebBrowser.openBrowserAsync(termsUrl)} />
           <PrivacyItem />
           <Item icon="logout" label="Salir" onPress={() => void signOut()} />
           <Item icon="trash" label="Eliminar cuenta" onPress={() => router.push("/delete-account")} last />

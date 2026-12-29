@@ -953,14 +953,16 @@ function PreferenceRow({
 function DeadlineHint({ deadline, several }: { deadline: string | null; several: boolean }) {
   const minutes = useMinutesLeft(deadline);
   if (minutes === null) return null;
-  const when = minutes > 0 ? `vence en ${minutes} min` : "está por vencer";
+  const when = minutes > 0 ? `vence en ${timeLeft(minutes)}` : "está por vencer";
   return <p className="text-sm opacity-90">{several ? `Uno ${when}` : `${when[0]!.toUpperCase()}${when.slice(1)}`}</p>;
 }
+
+const timeLeft = (minutes: number) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h` : `${minutes} min`);
 
 function MinutesLeft({ deadline }: { deadline: string | null }) {
   const minutes = useMinutesLeft(deadline);
   if (minutes === null) return null;
-  return <span className="text-xs text-muted-foreground">{minutes > 0 ? `vence en ${minutes} min` : "por vencer"}</span>;
+  return <span className="text-xs text-muted-foreground">{minutes > 0 ? `vence en ${timeLeft(minutes)}` : "por vencer"}</span>;
 }
 
 // ---------------------------------------------------------------------------

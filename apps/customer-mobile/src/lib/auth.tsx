@@ -138,6 +138,20 @@ async function signInWithBrowser(client: SupabaseClient, provider: SignInProvide
   return null;
 }
 
+/**
+ * Para eliminar la cuenta de quien entró con Apple (ADR 0123): Apple vuelve a pedir la confirmación y
+ * da un código con el que la API revoca el acceso. `null` = no hace falta o no se pudo; se elimina igual.
+ */
+export async function appleRevocationCode(user: User | null): Promise<string | null | "cancelled"> {
+  const providers = (user?.app_metadata.providers ?? []) as string[];
+  if (Platform.OS !== "ios" || !providers.includes("apple")) return null;
+  try {
+    return (await AppleAuthentication.signInAsync()).authorizationCode;
+  } catch (err) {
+    return (err as { code?: string }).code === "ERR_REQUEST_CANCELED" ? "cancelled" : null;
+  }
+}
+
 /** Sign in with Apple nativo (iPhone). Apple da el nombre solo la primera vez: se guarda. */
 async function signInWithAppleNative(client: SupabaseClient): Promise<SignInResult> {
   try {

@@ -2,7 +2,8 @@ import { COURIER_LOCATION_MAX_AGE_MS, PRIVATE_PHOTO_RETENTION_DAYS } from "@pedi
 import { privacyController } from "@pedilo/web-utils";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
+
+import { List, Section } from "@/components/legal";
 
 export const metadata: Metadata = {
   title: "Política de privacidad · Voyya",
@@ -153,14 +154,3 @@ export default function PrivacyPage() {
     </main>
   );
 }
-
-function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
-  return (
-    <section id={id} className="mt-10 scroll-mt-6 space-y-3">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-const List = ({ children }: { children: ReactNode }) => <ul className="list-disc space-y-2 pl-5">{children}</ul>;

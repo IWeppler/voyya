@@ -1352,7 +1352,19 @@
         "tags": [
           "customers"
         ],
-        "description": "Borra el usuario, el perfil y las direcciones, y el acceso en Supabase Auth. Los pedidos quedan para el comercio sin datos personales. 409 con `reason` ACTIVE_ORDERS (pedido en curso) o ACCOUNT_HAS_ROLES (cuenta de comercio, repartidor o admin). 503 con AUTH_DELETE_FAILED si la base quedó limpia pero falló Supabase: se puede reintentar.",
+        "description": "Borra el usuario, el perfil y las direcciones, y el acceso en Supabase Auth. Los pedidos quedan para el comercio sin datos personales. 409 con `reason` ACTIVE_ORDERS (pedido en curso) o ACCOUNT_HAS_ROLES (cuenta de comercio, repartidor o admin). 503 con AUTH_DELETE_FAILED si la base quedó limpia pero falló Supabase: se puede reintentar. Quien entró con Apple manda en `x-apple-authorization-code` el código que devuelve Apple al confirmar: con él se revoca el acceso.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "in": "header",
+            "name": "x-apple-authorization-code",
+            "required": false
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -8496,7 +8508,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -8517,6 +8529,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -8524,7 +8549,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -9610,7 +9636,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -9631,6 +9657,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -9638,7 +9677,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -10477,7 +10517,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -10498,6 +10538,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -10505,7 +10558,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -11705,7 +11759,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -11726,6 +11780,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -11733,7 +11800,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -12527,7 +12595,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -12548,6 +12616,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -12555,7 +12636,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -13338,7 +13420,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -13359,6 +13441,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -13366,7 +13461,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -14146,7 +14242,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -14167,6 +14263,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -14174,7 +14283,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -14945,7 +15055,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -14966,6 +15076,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -14973,7 +15096,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -15520,7 +15644,7 @@
                       "leadMinutes": {
                         "type": "integer",
                         "minimum": 15,
-                        "maximum": 2880,
+                        "maximum": 10080,
                         "description": "Anticipación mínima en minutos"
                       },
                       "maxDays": {
@@ -15541,6 +15665,19 @@
                           }
                         ],
                         "description": "Pedidos por franja de 30 min; null = sin límite"
+                      },
+                      "dayCapacity": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Pedidos programados por día; null = sin límite"
                       }
                     }
                   }
@@ -15645,7 +15782,7 @@
                         "leadMinutes": {
                           "type": "integer",
                           "minimum": 15,
-                          "maximum": 2880,
+                          "maximum": 10080,
                           "description": "Anticipación mínima en minutos"
                         },
                         "maxDays": {
@@ -15666,6 +15803,19 @@
                             }
                           ],
                           "description": "Pedidos por franja de 30 min; null = sin límite"
+                        },
+                        "dayCapacity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pedidos programados por día; null = sin límite"
                         }
                       },
                       "required": [
@@ -15673,7 +15823,8 @@
                         "scheduledOnly",
                         "leadMinutes",
                         "maxDays",
-                        "slotCapacity"
+                        "slotCapacity",
+                        "dayCapacity"
                       ],
                       "additionalProperties": false
                     },
@@ -16125,7 +16276,7 @@
                       "leadMinutes": {
                         "type": "integer",
                         "minimum": 15,
-                        "maximum": 2880,
+                        "maximum": 10080,
                         "description": "Anticipación mínima en minutos"
                       },
                       "maxDays": {
@@ -16146,6 +16297,19 @@
                           }
                         ],
                         "description": "Pedidos por franja de 30 min; null = sin límite"
+                      },
+                      "dayCapacity": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Pedidos programados por día; null = sin límite"
                       }
                     }
                   }
@@ -16255,7 +16419,7 @@
                         "leadMinutes": {
                           "type": "integer",
                           "minimum": 15,
-                          "maximum": 2880,
+                          "maximum": 10080,
                           "description": "Anticipación mínima en minutos"
                         },
                         "maxDays": {
@@ -16276,6 +16440,19 @@
                             }
                           ],
                           "description": "Pedidos por franja de 30 min; null = sin límite"
+                        },
+                        "dayCapacity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pedidos programados por día; null = sin límite"
                         }
                       },
                       "required": [
@@ -16283,7 +16460,8 @@
                         "scheduledOnly",
                         "leadMinutes",
                         "maxDays",
-                        "slotCapacity"
+                        "slotCapacity",
+                        "dayCapacity"
                       ],
                       "additionalProperties": false
                     },
@@ -16780,7 +16958,7 @@
                         "leadMinutes": {
                           "type": "integer",
                           "minimum": 15,
-                          "maximum": 2880,
+                          "maximum": 10080,
                           "description": "Anticipación mínima en minutos"
                         },
                         "maxDays": {
@@ -16801,6 +16979,19 @@
                             }
                           ],
                           "description": "Pedidos por franja de 30 min; null = sin límite"
+                        },
+                        "dayCapacity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pedidos programados por día; null = sin límite"
                         }
                       },
                       "required": [
@@ -16808,7 +16999,8 @@
                         "scheduledOnly",
                         "leadMinutes",
                         "maxDays",
-                        "slotCapacity"
+                        "slotCapacity",
+                        "dayCapacity"
                       ],
                       "additionalProperties": false
                     },
@@ -17279,7 +17471,7 @@
                         "leadMinutes": {
                           "type": "integer",
                           "minimum": 15,
-                          "maximum": 2880,
+                          "maximum": 10080,
                           "description": "Anticipación mínima en minutos"
                         },
                         "maxDays": {
@@ -17300,6 +17492,19 @@
                             }
                           ],
                           "description": "Pedidos por franja de 30 min; null = sin límite"
+                        },
+                        "dayCapacity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pedidos programados por día; null = sin límite"
                         }
                       },
                       "required": [
@@ -17307,7 +17512,8 @@
                         "scheduledOnly",
                         "leadMinutes",
                         "maxDays",
-                        "slotCapacity"
+                        "slotCapacity",
+                        "dayCapacity"
                       ],
                       "additionalProperties": false
                     },
@@ -17812,7 +18018,7 @@
                         "leadMinutes": {
                           "type": "integer",
                           "minimum": 15,
-                          "maximum": 2880,
+                          "maximum": 10080,
                           "description": "Anticipación mínima en minutos"
                         },
                         "maxDays": {
@@ -17833,6 +18039,19 @@
                             }
                           ],
                           "description": "Pedidos por franja de 30 min; null = sin límite"
+                        },
+                        "dayCapacity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pedidos programados por día; null = sin límite"
                         }
                       },
                       "required": [
@@ -17840,7 +18059,8 @@
                         "scheduledOnly",
                         "leadMinutes",
                         "maxDays",
-                        "slotCapacity"
+                        "slotCapacity",
+                        "dayCapacity"
                       ],
                       "additionalProperties": false
                     },
@@ -19113,6 +19333,19 @@
                         "type": "boolean",
                         "description": "Todas las sucursales activas de esta ciudad requieren pedidos programados"
                       },
+                      "scheduleLeadMinutes": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Solo por encargo: con cuántos minutos de anticipación; null si también recibe en el momento"
+                      },
                       "isNew": {
                         "type": "boolean",
                         "description": "Aprobado en los últimos 5 días: «Nuevo en Voyya»"
@@ -19342,6 +19575,7 @@
                       "opensNext",
                       "schedulingEnabled",
                       "scheduledOnly",
+                      "scheduleLeadMinutes",
                       "isNew",
                       "food",
                       "homemade",
@@ -20812,7 +21046,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -20833,6 +21067,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -20840,7 +21087,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -22169,7 +22417,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -22190,6 +22438,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -22197,7 +22458,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -23021,7 +23283,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -23042,6 +23304,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -23049,7 +23324,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -23855,7 +24131,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -23876,6 +24152,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -23883,7 +24172,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -24987,7 +25277,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -25008,6 +25298,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -25015,7 +25318,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -25821,7 +26125,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -25842,6 +26146,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -25849,7 +26166,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -26675,7 +26993,7 @@
                               "leadMinutes": {
                                 "type": "integer",
                                 "minimum": 15,
-                                "maximum": 2880,
+                                "maximum": 10080,
                                 "description": "Anticipación mínima en minutos"
                               },
                               "maxDays": {
@@ -26696,6 +27014,19 @@
                                   }
                                 ],
                                 "description": "Pedidos por franja de 30 min; null = sin límite"
+                              },
+                              "dayCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos programados por día; null = sin límite"
                               }
                             },
                             "required": [
@@ -26703,7 +27034,8 @@
                               "scheduledOnly",
                               "leadMinutes",
                               "maxDays",
-                              "slotCapacity"
+                              "slotCapacity",
+                              "dayCapacity"
                             ],
                             "additionalProperties": false
                           },
@@ -27454,6 +27786,18 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "dayCapacity": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -27461,7 +27805,8 @@
                                   "scheduledOnly",
                                   "leadMinutes",
                                   "maxDays",
-                                  "slotCapacity"
+                                  "slotCapacity",
+                                  "dayCapacity"
                                 ],
                                 "additionalProperties": false,
                                 "description": "Pedidos programados; las franjas libres salen de GET /public/merchants/{slug}/branches/{branchId}/slots"
@@ -132768,7 +133113,7 @@
         "tags": [
           "payments"
         ],
-        "description": "Solo el dueño. Deja de ofrecer tarjeta; los pagos ya hechos no cambian.",
+        "description": "Solo el dueño. Deja de ofrecer tarjeta; los pagos ya hechos no cambian. 409 OPEN_PAYMENTS con pedidos en curso o devoluciones pendientes.",
         "parameters": [
           {
             "schema": {

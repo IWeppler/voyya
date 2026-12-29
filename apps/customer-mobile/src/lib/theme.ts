@@ -12,15 +12,16 @@ import { kv } from "@/lib/storage";
  *   obligatorio. En claro es un coral más hondo que el de la marca, para que el texto se lea
  *   (4,8:1 sobre blanco); en oscuro, uno más claro sobre el carbón.
  * - `brand` (aqua) solo en sellos: «Nuevo», «Hecho en casa». El texto encima nunca es blanco.
+ * - `brandDeep` (petróleo, el del ícono) de fondo en la franja de promociones, con texto blanco.
  * - Verde y rojo de estado solo para «abierto/listo» y errores.
  * Sin sombras: las superficies se separan por color (`surface`) o por una línea (`border`).
  * Solo la app de clientes: la del repartidor sigue con la paleta de `@pedilo/ui`.
  */
-export type Theme = ThemeTokens & { brand: string; brandSoft: string; brandInk: string };
+export type Theme = ThemeTokens & { brand: string; brandSoft: string; brandInk: string; brandDeep: string; brandDeepText: string };
 
 const VOYYA = {
-  light: { accent: "#CC3914", accentText: "#ffffff", accentSoft: "#fff2ec", brand: "#2AD4B4", brandSoft: "#ddf8f2", brandInk: "#00514e" },
-  dark: { accent: "#ff6b42", accentText: "#151515", accentSoft: "#3a1a12", brand: "#2AD4B4", brandSoft: "#10302c", brandInk: "#5fe3c7" },
+  light: { accent: "#CC3914", accentText: "#ffffff", accentSoft: "#fff2ec", brand: "#2AD4B4", brandSoft: "#ddf8f2", brandInk: "#00514e", brandDeep: "#02434B", brandDeepText: "#ffffff" },
+  dark: { accent: "#ff6b42", accentText: "#151515", accentSoft: "#3a1a12", brand: "#2AD4B4", brandSoft: "#10302c", brandInk: "#5fe3c7", brandDeep: "#02434B", brandDeepText: "#ffffff" },
 } as const;
 const THEMES: Record<"light" | "dark", Theme> = {
   light: { ...sharedColor.light, ...VOYYA.light },

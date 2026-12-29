@@ -652,6 +652,13 @@
       "when": 1798487040312,
       "tag": "0092_mas_tipos_de_producto",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798547722460,
+      "tag": "0093_encargos",
+      "breakpoints": true
     }
   ]
 }

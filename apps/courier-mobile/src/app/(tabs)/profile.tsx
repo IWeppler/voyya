@@ -13,7 +13,7 @@ import { Button, Card, Field, Loading } from "@/components/ui";
 import { api, type Courier, useMe } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useUsageSharing } from "@/lib/analytics";
-import { privacyPolicyUrl } from "@/lib/config";
+import { privacyPolicyUrl, termsUrl } from "@/lib/config";
 import { font, space, useTheme } from "@/lib/theme";
 
 /** Tus datos, tu pago mínimo, tu calificación y la cuenta. La plata está en «Ganancias» (ADR 0084). */
@@ -119,6 +119,7 @@ export default function ProfileScreen() {
           </View>
           {(usage.save.isError || usage.preference.isError) && <Text style={{ color: t.danger }}>No pudimos guardar o cargar tu preferencia. Revisá tu conexión.</Text>}
         </Card>
+        <Button label="Términos de uso" variant="outline" onPress={() => void WebBrowser.openBrowserAsync(termsUrl)} />
         {privacyPolicyUrl && (
           <Button label="Política de privacidad" variant="outline" onPress={() => void WebBrowser.openBrowserAsync(privacyPolicyUrl!)} />
         )}

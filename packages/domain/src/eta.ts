@@ -1,3 +1,5 @@
+import { leadLabel } from "./schedule";
+
 /**
  * Hora estimada de llegada (o de retiro) de un pedido (ADR 0057).
  *
@@ -44,7 +46,15 @@ export interface EtaWindow {
 const deliveryMinutes = (prep: number | null) => (prep === null ? DEFAULT_DELIVERY_MINUTES : { min: prep + TRAVEL_MINUTES.min, max: prep + TRAVEL_MINUTES.max });
 
 /** El tiempo en la app y la web: «25–35 min» con envío, «Listo en 15 min» para retirar. */
-export function etaLabel(m: { prepMinutes: number | null; acceptsDelivery: boolean }): string {
+export function etaLabel(m: {
+  prepMinutes: number | null;
+  acceptsDelivery: boolean;
+  /** Solo por encargo (ADR 0122): no hay minutos que prometer, el día lo elige el cliente. */
+  scheduledOnly?: boolean;
+  /** Sin el dato (API anterior), no se dice cuánto. */
+  scheduleLeadMinutes?: number | null;
+}): string {
+  if (m.scheduledOnly) return m.scheduleLeadMinutes ? `Con ${leadLabel(m.scheduleLeadMinutes)} de anticipación` : "Elegís el día";
   if (!m.acceptsDelivery) return `Listo en ${m.prepMinutes ?? DEFAULT_PREP_MINUTES} min`;
   const { min, max } = deliveryMinutes(m.prepMinutes);
   return `${min}–${max} min`;

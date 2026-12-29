@@ -108,6 +108,9 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0119](0119-encuestas-sin-terminar.md) | Las encuestas se guardan a medida que se contestan | Aceptada |
 | [0120](0120-titulos-con-motivo-tiempo-y-recomendados.md) | Títulos con motivo, tiempo por defecto y recomendados por calificación | Aceptada |
 | [0121](0121-alta-guiada-del-comercio.md) | Alta guiada del comercio, una cosa por pantalla | Aceptada |
+| [0122](0122-pedidos-por-encargo.md) | Pedidos por encargo | Aceptada |
+| [0123](0123-requisitos-de-las-tiendas.md) | Requisitos de las tiendas | Aceptada |
+| [0124](0124-pagos-que-no-se-pierden.md) | Ningún cobro queda suelto | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

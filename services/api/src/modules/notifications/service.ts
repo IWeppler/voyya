@@ -1,4 +1,4 @@
-import { formatARS, type MerchantAlertTopic, merchantAlertTopic, OrderStatus } from "@pedilo/domain";
+import { formatARS, type MerchantAlertTopic, merchantAlertTopic, OrderStatus, unansweredReminders } from "@pedilo/domain";
 import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
@@ -60,7 +60,9 @@ export async function enqueueOrderPlaced(
     totalMinor: number;
     scheduledFor?: Date | null;
     timezone?: string;
+    acceptDeadlineAt?: Date | null;
   },
+  now = new Date(),
 ): Promise<void> {
   const when = order.scheduledFor
     ? ` · Programado ${new Intl.DateTimeFormat("es-AR", {
@@ -96,8 +98,33 @@ export async function enqueueOrderPlaced(
       tag: `unseen-${order.id}`,
     },
   });
+  // Un programado espera horas: si no lo responden, se insiste (ADR 0122). Responderlo los descarta.
+  if (order.scheduledFor && order.acceptDeadlineAt) {
+    const deadline = order.acceptDeadlineAt;
+    const reminders = unansweredReminders(now, deadline, order.timezone ?? "America/Argentina/Buenos_Aires");
+    if (reminders.length) {
+      await tx.insert(notificationOutbox).values(
+        reminders.map((at) => ({
+          kind: NotificationKind.ORDER_UNANSWERED,
+          merchantId: order.merchantId,
+          orderId: order.id,
+          nextAttemptAt: at,
+          payload: {
+            title: `${order.customerName} espera tu respuesta · ${order.code}`,
+            body: `¿Lo podés hacer?${when}. Aceptalo o rechazalo cuanto antes.`,
+            url: `/m/${order.merchantId}/orders`,
+            tag: unansweredTag(order.id),
+            expiresAt: deadline.toISOString(),
+          },
+        })),
+      );
+    }
+  }
   await publishLive(tx, { topic: `merchant:${order.merchantId}`, event: { type: "orders", orderId: order.id } });
 }
+
+/** Tag de los avisos de «sin responder»: sirve para descartarlos cuando el pedido avanza. */
+export const unansweredTag = (orderId: string) => `unanswered-${orderId}`;
 
 /** Pasado este tiempo sin que el comercio vea el pedido, se avisa al admin (ADR 0060). */
 export const UNSEEN_ALERT_MS = 3 * 60 * 1000;
@@ -204,7 +231,7 @@ export async function enqueueNotification(
 /** Alerta a los navegadores del admin. Con `orderId` y `merchantId` si es de un pedido. */
 export async function enqueueAdminAlert(
   tx: DbOrTx,
-  n: { kind: "REFUND_BLOCKED" | "PUSH_FAILING"; merchantId?: string; orderId?: string; payload: PushPayload },
+  n: { kind: "REFUND_BLOCKED" | "PAYMENT_REVERSED" | "PUSH_FAILING"; merchantId?: string; orderId?: string; payload: PushPayload },
 ): Promise<void> {
   await tx.insert(notificationOutbox).values({ ...n, audience: NotificationAudience.ADMIN });
 }

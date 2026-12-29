@@ -18,6 +18,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { merchantCall, merchantUpload } from "@/lib/api";
+import { schedulingBody } from "@/lib/order-mode";
 
 /** Campo opcional que el usuario puede vaciar: ausente → no se toca; vacío → null. */
 function nullableText(formData: FormData, key: string): string | null | undefined {
@@ -149,7 +150,7 @@ export async function updateBranch(
   return { saved: true };
 }
 
-// --- Pedidos programados (ADR 0011) ---
+// --- Pedidos en el momento y por encargo (ADR 0011 y 0122) ---
 
 export async function saveScheduling(
   merchantId: string,
@@ -158,23 +159,11 @@ export async function saveScheduling(
   formData: FormData,
 ): Promise<FormState> {
   const values = formValues(formData);
-  const enabled = checkbox(formData, "enabled");
-  const scheduledOnly = enabled && checkbox(formData, "scheduledOnly");
   try {
     await merchantCall((api) =>
       api.PATCH("/v1/merchants/{merchantId}/branches/{branchId}", {
         params: { path: { merchantId, branchId } },
-        body: {
-          scheduling: enabled
-            ? {
-                enabled,
-                scheduledOnly,
-                leadMinutes: optionalInt(formData, "leadMinutes") ?? Number.NaN,
-                maxDays: optionalInt(formData, "maxDays") ?? Number.NaN,
-                slotCapacity: optionalInt(formData, "slotCapacity") ?? null,
-              }
-            : { enabled, scheduledOnly: false },
-        },
+        body: { scheduling: schedulingBody(formData) },
       }),
     );
   } catch (err) {
@@ -410,7 +399,14 @@ export async function connectMercadoPago(merchantId: string): Promise<void> {
 }
 
 export async function disconnectMercadoPago(merchantId: string): Promise<void> {
-  await merchantCall((api) => api.DELETE("/v1/merchants/{merchantId}/mercadopago", { params: { path: { merchantId } } }));
+  try {
+    await merchantCall((api) => api.DELETE("/v1/merchants/{merchantId}/mercadopago", { params: { path: { merchantId } } }));
+  } catch (err) {
+    if (err instanceof ApiError && (err.details as { reason?: string } | undefined)?.reason === "OPEN_PAYMENTS") {
+      redirect(`${home(merchantId)}/profile?mp=busy`);
+    }
+    throw err;
+  }
   revalidatePath(`${home(merchantId)}/profile`);
 }
 

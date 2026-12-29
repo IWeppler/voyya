@@ -25,7 +25,7 @@ function markSeen(id: string) {
 }
 
 /**
- * «Promociones» del inicio (ADR 0030): una franja coral de lado a lado con los descuentos como
+ * «Promociones» del inicio (ADR 0030): una franja petróleo con los descuentos como
  * cupones. El fondo y el título las separan de los anuncios pagos. Cuenta una impresión cuando una tarjeta entra
  * entera o casi en pantalla (al cargar y cada vez que el scroll se detiene) y un clic al tocarla;
  * el toque queda como origen del próximo pedido en ese comercio (ADR 0050).
@@ -56,9 +56,9 @@ export function OfferRow({ offers, title = "Vale la pena", onScreen, onOpen }: {
   const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => visibleFrom(e.nativeEvent.contentOffset.x);
 
   return (
-    <View style={[styles.band, { backgroundColor: t.brandSoft }]}>
+    <View style={[styles.band, { backgroundColor: t.brandDeep }]}>
       <View style={styles.bandHeader}>
-        <Text style={[styles.bandTitle, { color: t.brandInk }]} accessibilityRole="header">
+        <Text style={[styles.bandTitle, { color: t.brandDeepText }]} accessibilityRole="header">
           {title}
         </Text>
       </View>
@@ -136,8 +136,8 @@ function OfferCard({
       <View style={[styles.stub, { backgroundColor: t.accent }]}>
         <Photo small url={logoUrl} style={StyleSheet.absoluteFill} fallback={<Icon name="store" size={34} color={t.accentText} />} />
       </View>
-      <View style={[styles.notch, styles.notchTop, { backgroundColor: t.brandSoft }]} />
-      <View style={[styles.notch, styles.notchBottom, { backgroundColor: t.brandSoft }]} />
+      <View style={[styles.notch, styles.notchTop, { backgroundColor: t.brandDeep }]} />
+      <View style={[styles.notch, styles.notchBottom, { backgroundColor: t.brandDeep }]} />
       <View style={styles.offerCopy}>
         <Text style={[styles.offerLabel, { color: t.accent }]} numberOfLines={2}>
           {label}

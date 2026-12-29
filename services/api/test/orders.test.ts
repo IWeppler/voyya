@@ -676,7 +676,7 @@ describe("pedidos programados (ADR 0011)", () => {
       payload: { scheduling: { enabled: true, leadMinutes: 60, maxDays: 2, slotCapacity: 1 } },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json().scheduling).toEqual({ enabled: true, leadMinutes: 60, maxDays: 2, slotCapacity: 1, scheduledOnly: false });
+    expect(res.json().scheduling).toEqual({ enabled: true, leadMinutes: 60, maxDays: 2, slotCapacity: 1, dayCapacity: null, scheduledOnly: false });
   });
 
   it("cerrado ahora: sin franja → BRANCH_CLOSED avisando que se puede programar", async () => {
@@ -729,6 +729,87 @@ describe("pedidos programados (ADR 0011)", () => {
       createOrder(ctx.db, input({ scheduledFor: slot }), newKey(), { secret, now }),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  });
+
+  describe("por encargo (ADR 0122)", () => {
+    // Lunes siguiente a las 12:00 y 12:30 local: a 7 días de `now`.
+    const slot = "2026-12-07T15:00:00.000Z";
+    const other = "2026-12-07T15:30:00.000Z";
+    const outbox = async (orderId: string, kind: "ORDER_UNANSWERED" | "SCHEDULED_REMINDER") =>
+      (await ctx.db.select().from(notificationOutbox).where(and(eq(notificationOutbox.orderId, orderId), eq(notificationOutbox.kind, kind)))).sort(
+        (a, b) => a.nextAttemptAt.getTime() - b.nextAttemptAt.getTime(),
+      );
+    beforeAll(async () => {
+      const res = await req("PATCH", branchUrl(), {
+        token: owner,
+        payload: { scheduling: { enabled: true, scheduledOnly: true, leadMinutes: 4320, maxDays: 14, slotCapacity: null, dayCapacity: 1 } },
+      });
+      expect(res.statusCode).toBe(200);
+    });
+    afterAll(async () => {
+      await req("PATCH", branchUrl(), {
+        token: owner,
+        payload: { scheduling: { scheduledOnly: false, leadMinutes: 60, maxDays: 2, slotCapacity: 1, dayCapacity: null } },
+      });
+    });
+
+    it("no deja una anticipación sin días para elegir", async () => {
+      const res = await req("PATCH", branchUrl(), { token: owner, payload: { scheduling: { maxDays: 3 } } });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.details).toMatchObject({ field: "scheduling.maxDays" });
+    });
+
+    it("72 h: hoy no se puede, la semana que viene sí", async () => {
+      await expect(createOrder(ctx.db, input({ scheduledFor: noon }), newKey(), { secret, now })).rejects.toMatchObject({
+        details: { reason: "SLOT_UNAVAILABLE" },
+      });
+      const slots = await listBranchSlots(ctx.db, "pizzeria-don-pepe", branchId, now);
+      expect(slots.slots[0]).toEqual({ startsAt: slot, available: true });
+    });
+
+    it("el comercio tiene 12 h para responder, se le insiste y responder descarta los avisos; el cupo es por día", async () => {
+      const { order } = await createOrder(ctx.db, input({ scheduledFor: slot }), newKey(), { secret, now });
+      expect(order.acceptDeadlineAt).toBe("2026-12-01T01:00:00.000Z");
+      const pending = await outbox(order.id, "ORDER_UNANSWERED");
+      expect(pending.map((n) => n.nextAttemptAt.toISOString())).toEqual(["2026-11-30T13:30:00.000Z", "2026-11-30T15:00:00.000Z", "2026-11-30T19:00:00.000Z"]);
+
+      // Otra franja del mismo día: ese día ya está lleno.
+      await expect(createOrder(ctx.db, input({ scheduledFor: other }), newKey(), { secret, now })).rejects.toMatchObject({ details: { reason: "SLOT_FULL" } });
+      const slots = await listBranchSlots(ctx.db, "pizzeria-don-pepe", branchId, now);
+      expect(slots.slots.filter((x) => x.startsAt.startsWith("2026-12-07")).every((x) => !x.available)).toBe(true);
+      expect(slots.slots.find((x) => x.startsAt === "2026-12-14T13:00:00.000Z")?.available ?? true).toBe(true);
+
+      const go = await req("POST", `/v1/merchants/${merchantId}/orders/${order.id}/transition`, { token: owner, payload: { to: "ACCEPTED" } });
+      expect(go.statusCode).toBe(200);
+      expect((await outbox(order.id, "ORDER_UNANSWERED")).every((n) => n.status === "SKIPPED")).toBe(true);
+    });
+
+    it("dos pedidos simultáneos en franjas distintas del mismo día: entra uno solo", async () => {
+      const later = new Date("2026-12-07T13:00:00Z");
+      const results = await Promise.allSettled(
+        ["2026-12-14T15:00:00.000Z", "2026-12-14T15:30:00.000Z"].map((at) => createOrder(ctx.db, input({ scheduledFor: at }), newKey(), { secret, now: later })),
+      );
+      expect(results.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    });
+
+    it("al aceptarlo con tiempo se avisa el día anterior y una hora antes", async () => {
+      // Los avisos usan la hora real: la franja se corre para que siempre falten más de dos días.
+      await req("PATCH", branchUrl(), { token: owner, payload: { scheduling: { dayCapacity: null } } });
+      const real = await listBranchSlots(ctx.db, "pizzeria-don-pepe", branchId);
+      const at = real.slots[0]!.startsAt;
+      const { order } = await createOrder(ctx.db, input({ scheduledFor: at }), newKey(), { secret });
+      await req("POST", `/v1/merchants/${merchantId}/orders/${order.id}/transition`, { token: owner, payload: { to: "ACCEPTED" } });
+      const t = new Date(at).getTime();
+      expect((await outbox(order.id, "SCHEDULED_REMINDER")).map((n) => n.nextAttemptAt.getTime())).toEqual([t - 24 * 3_600_000, t - 3_600_000]);
+    });
+
+    it("el listado y el comercio dicen con cuánta anticipación", async () => {
+      const list = await req("GET", "/v1/public/cities/tostado/merchants");
+      const row = (list.json() as Array<{ slug: string }>).find((m) => m.slug === "pizzeria-don-pepe");
+      if (row) expect(row).toMatchObject({ scheduledOnly: true, scheduleLeadMinutes: 4320 });
+      const page = await req("GET", "/v1/public/merchants/pizzeria-don-pepe");
+      expect(page.json().merchant.branches[0].scheduling).toMatchObject({ scheduledOnly: true, leadMinutes: 4320 });
+    });
   });
 
   it("GET .../slots: franjas públicas de la sucursal", async () => {

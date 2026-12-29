@@ -252,6 +252,7 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
 
   const bodyBlock = (
     <>
+      {o.status === "DELIVERY_FAILED" && <ClaimSection orderId={o.id} token={token} orderStatus={o.status} />}
       {/* Pago con tarjeta pendiente (ADR 0021): el comercio lo recibe cuando se aprueba. */}
       {o.status === "PENDING_PAYMENT" && (
         <Button
@@ -523,7 +524,7 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
           askable={o.leakCheck.askableUntil !== null && new Date(o.leakCheck.askableUntil) > new Date()}
         />
       )}
-      <ClaimSection orderId={o.id} token={token} orderStatus={o.status} />
+      {o.status !== "DELIVERY_FAILED" && <ClaimSection orderId={o.id} token={token} orderStatus={o.status} />}
       {final && (
         <Button
           label={reorderingId ? "Armando tu carrito…" : "Volver a pedir lo mismo"}
@@ -767,6 +768,8 @@ function statusMessage(o: Order): string | null {
     case "PENDING_PAYMENT":
       return `Falta pagar con tarjeta. ${o.merchant.name} recibe el pedido cuando se aprueba el pago (tenés 30 minutos).`;
     case "PLACED":
+      if (o.scheduledFor) return `Para ${describeSlot(o.scheduledFor, ORDER_TIMEZONE)}. Falta que ${o.merchant.name} lo confirme.`;
+      return `${o.merchant.name} ya tiene tu pedido.`;
     case "ACCEPTED":
       return o.scheduledFor
         ? `Pedido programado para ${describeSlot(o.scheduledFor, ORDER_TIMEZONE)}. ${o.merchant.name} ya lo tiene.`

@@ -1,5 +1,5 @@
 import { ApiError, type paths, type PublicProduct } from "@pedilo/api-client";
-import { formatARSWhole, openUntil, parseTime, rankSearchResults } from "@pedilo/domain";
+import { formatARSWhole, leadLabel, openUntil, parseTime, rankSearchResults } from "@pedilo/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -346,7 +346,11 @@ export default function MerchantScreen() {
                     </Text>
                   </View>
                   <View style={[styles.facts, { borderTopColor: t.border }]}>
-                    <Fact icon="clock" label="Entrega estimada" value={deliveryEta ?? "—"} t={t} />
+                    {branch?.scheduling.scheduledOnly ? (
+                      <Fact icon="calendar" label="De anticipación" value={leadLabel(branch.scheduling.leadMinutes)} t={t} />
+                    ) : (
+                      <Fact icon="clock" label="Entrega estimada" value={deliveryEta ?? "—"} t={t} />
+                    )}
                     <Fact icon="delivery" label="Envío" value={!hasDelivery || minFee === null ? "No disponible" : minFee === 0 ? "Gratis" : `Desde ${formatARSWhole(minFee)}`} t={t} />
                     <Fact icon="cart" label="Compra mínima" value={minOrder === null ? "—" : minOrder === 0 ? "Sin mínimo" : formatARSWhole(minOrder)} t={t} />
                   </View>

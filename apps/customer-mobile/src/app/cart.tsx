@@ -6,6 +6,7 @@ import {
   formatARSWhole,
   type LatLng,
   zonesForDropoff,
+  leadLabel,
 } from "@pedilo/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
@@ -69,7 +70,7 @@ const REASON_MESSAGES: Record<string, string> = {
   BRANCH_CLOSED: "El comercio cerró hace un momento. Probá más tarde.",
   MERCHANT_PAUSED: "El comercio pausó los pedidos por un rato. Probá en unos minutos.",
   SCHEDULING_DISABLED: "El comercio dejó de aceptar pedidos programados.",
-  SCHEDULING_ONLY: "Este comercio solo acepta pedidos programados. Elegí una franja.",
+  SCHEDULING_ONLY: "Este comercio trabaja por encargo. Elegí para cuándo lo querés.",
   SLOT_UNAVAILABLE: "Ese horario ya no está disponible. Elegí otro.",
   SLOT_FULL: "Ese horario se llenó. Elegí otro.",
   PAYMENT_METHOD_NOT_AVAILABLE: "El comercio dejó de aceptar ese medio de pago. Elegí otro.",
@@ -710,12 +711,12 @@ export default function CartScreen() {
                     icon={timing === "NOW" ? "bolt" : "calendar"}
                     title={
                       scheduledOnly
-                        ? slot ? describeSlot(slot, branch.timezone) : "Solo programados"
+                        ? slot ? describeSlot(slot, branch.timezone) : "Por encargo"
                         : timing === "NOW" ? "Lo antes posible" : slot ? describeSlot(slot, branch.timezone) : "Programar"
                     }
                     detail={
                       scheduledOnly
-                        ? slot ? "Pedido programado" : "Elegí una franja"
+                        ? slot ? "Pedido por encargo" : "Elegí para cuándo"
                         : timing === "NOW" ? eta : slot ? "Pedido programado" : "Elegí un horario"
                     }
                     detailTone={timing === "LATER" && !slot ? "danger" : undefined}
@@ -738,8 +739,8 @@ export default function CartScreen() {
                           />
                         )}
                         <OptionRow
-                          label={scheduledOnly ? "Elegí una franja" : "Programar"}
-                          detail={scheduledOnly ? "Este comercio solo recibe pedidos programados" : "Elegí día y horario"}
+                          label={scheduledOnly ? "Elegí para cuándo" : "Programar"}
+                          detail={scheduledOnly ? `Con ${leadLabel(branch.scheduling.leadMinutes)} de anticipación como mínimo` : "Elegí día y horario"}
                           selected={timing === "LATER"}
                           onPress={() => setWhen("LATER")}
                         />

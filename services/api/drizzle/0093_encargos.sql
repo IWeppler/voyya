@@ -1,0 +1,3 @@
+ALTER TABLE "branches" DROP CONSTRAINT "branches_scheduling_check";--> statement-breakpoint
+ALTER TABLE "branches" ADD COLUMN "day_capacity" smallint;--> statement-breakpoint
+ALTER TABLE "branches" ADD CONSTRAINT "branches_scheduling_check" CHECK ("branches"."schedule_lead_minutes" BETWEEN 15 AND 10080 AND "branches"."schedule_max_days" BETWEEN 1 AND 14 AND ("branches"."slot_capacity" IS NULL OR "branches"."slot_capacity" >= 1) AND ("branches"."day_capacity" IS NULL OR "branches"."day_capacity" >= 1));

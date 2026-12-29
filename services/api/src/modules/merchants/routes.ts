@@ -1,4 +1,4 @@
-import { DELIVERY_COURIERS, isValidTaxId, MerchantStatus, OnboardingIssue } from "@pedilo/domain";
+import { DELIVERY_COURIERS, isValidTaxId, MerchantStatus, OnboardingIssue, SCHEDULE_LIMITS } from "@pedilo/domain";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
@@ -113,9 +113,10 @@ const openingRangeSchema = z.object({
 const schedulingSchema = z.object({
   enabled: z.boolean().describe("Acepta pedidos programados"),
   scheduledOnly: z.boolean().describe("No acepta pedidos inmediatos; el cliente debe elegir una franja"),
-  leadMinutes: z.number().int().min(15).max(2880).describe("Anticipación mínima en minutos"),
-  maxDays: z.number().int().min(1).max(14).describe("Hasta cuántos días adelante"),
+  leadMinutes: z.number().int().min(SCHEDULE_LIMITS.minLeadMinutes).max(SCHEDULE_LIMITS.maxLeadMinutes).describe("Anticipación mínima en minutos"),
+  maxDays: z.number().int().min(1).max(SCHEDULE_LIMITS.maxDays).describe("Hasta cuántos días adelante"),
   slotCapacity: z.number().int().min(1).max(500).nullable().describe("Pedidos por franja de 30 min; null = sin límite"),
+  dayCapacity: z.number().int().min(1).max(500).nullable().describe("Pedidos programados por día; null = sin límite"),
 });
 
 const zoneSchema = z.object({
@@ -608,6 +609,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
                 .describe("Cerrado ahora: cuándo vuelve a abrir (próximos 7 días); null si está abierto o no abre"),
               schedulingEnabled: z.boolean().describe("Acepta pedidos programados"),
               scheduledOnly: z.boolean().describe("Todas las sucursales activas de esta ciudad requieren pedidos programados"),
+              scheduleLeadMinutes: z.number().int().nullable().describe("Solo por encargo: con cuántos minutos de anticipación; null si también recibe en el momento"),
               isNew: z.boolean().describe("Aprobado en los últimos 5 días: «Nuevo en Voyya»"),
               food: z.boolean().describe("Rubro de comida: entra en «Platos para probar» (ADR 0073)"),
               homemade: z.boolean().describe("«Hecho en casa» (ADR 0073)"),
