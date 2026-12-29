@@ -22,14 +22,3 @@ export function offerTitleAddsInfo(title: string, label: string): boolean {
   const figure = l.match(/\d[\d.]*\s*(%|x\d+)?/)?.[0]?.replace(/\s/g, "");
   return !(figure && t.replace(/\s/g, "").includes(figure));
 }
-
-/** «En todo el menú», «En Muzzarella», «En Muzzarella y Napolitana», «En Muzzarella y 3 productos más». */
-export function offerScope(productNames: string[] | null | undefined): string {
-  if (productNames == null) return "En todo el menú";
-  const [first, second] = productNames;
-  if (!first) return "En productos elegidos";
-  if (productNames.length === 1) return `En ${first}`;
-  if (productNames.length === 2) return `En ${first} y ${second}`;
-  const rest = productNames.length - 1;
-  return `En ${first} y ${rest} productos más`;
-}

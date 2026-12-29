@@ -20,11 +20,12 @@ import { ErrorState } from "@/components/ui";
 import { YourPlaces } from "@/components/your-places";
 import { useAccount, useRequireAccount } from "@/lib/account";
 import { trackOnce, track } from "@/lib/analytics";
-import { trackFeatured, useAccountOrders, useCityBanners, useCityDishes, useCityMerchants, useCityMoment, useCityOffers, useCityPopularProducts, useCityProductIndex, useCustomerFavorites, useHomeCategories, useMerchantCategories, useToggleCustomerFavorite } from "@/lib/api";
+import { trackFeatured, useAccountOrders, useCityBanners, useCityDishes, useCityMerchants, useCityMoment, useCityOffers, useCityPopularProducts, useCityProductIndex, useCustomerFavorites, useHomeCategories, useMerchantCategories, useProductCategories, useToggleCustomerFavorite } from "@/lib/api";
 import { useDeliveryAddress } from "@/lib/addresses";
 import { useCity } from "@/lib/city";
 import { markLaunchReady } from "@/lib/launch";
 import { etaSortKey, PRICE_HINT, PRICE_LABEL } from "@/lib/merchant-labels";
+import { sells, subcategoriesOf } from "@/lib/subcategories";
 import { radius, space, useTheme } from "@/lib/theme";
 
 // ---------------------------------------------------------------------------
@@ -46,6 +47,8 @@ const ALL_SORTS: { id: SortId; label: string }[] = [
 ];
 /** Filas que se dibujan de entrada y cuántas se suman al acercarse al final: la lista no se arma entera. */
 const PAGE = 30;
+/** Hasta acá se considera que está arriba de todo: lo que se suma al inicio no le mueve lo que mira. */
+const AT_TOP = 24;
 
 type Toggle = "deals" | "topRated" | "open" | "freeDelivery" | "pickup";
 const TOGGLES: { id: Toggle; label: string; test: (m: CityMerchant) => boolean }[] = [
@@ -90,6 +93,9 @@ export default function HomeScreen() {
   const selectedRubro = pick?.kind === "rubro" ? homeCategories.data?.find((c) => c.id === pick.id) : undefined;
   const postres = selectedRubro?.slug === "heladerias";
   const rubroId = pick?.kind === "rubro" && !postres ? pick.id : null;
+  // Subcategoría elegida (ADR 0130): vale solo para la categoría en la que se eligió.
+  const [selectedSub, setSub] = useState<{ pick: string; id: string } | null>(null);
+  const productCategories = useProductCategories(selectedRubro !== undefined);
   const [directory, setDirectory] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortId>("suggested");
@@ -127,6 +133,11 @@ export default function HomeScreen() {
   const customerFavorites = useCustomerFavorites(registered);
   const toggleFavorite = useToggleCustomerFavorite();
   const favoriteIds = useMemo(() => new Set(registered ? (customerFavorites.data?.merchantIds ?? []) : []), [registered, customerFavorites.data]);
+  // «Tus lugares» está arriba de la lista: si cambiara al tocar un corazón, empujaría todo lo que se
+  // está mirando. Toma los favoritos nuevos recién cuando la pantalla está arriba de todo.
+  const [atTop, setAtTop] = useState(true);
+  const [placeIds, setPlaceIds] = useState(favoriteIds);
+  if (atTop && placeIds !== favoriteIds) setPlaceIds(favoriteIds);
   // Sin cuenta no hay favoritos: si cierra sesión, el filtro deja de aplicar.
   const favoritesFilter = onlyFavorites && registered;
   const { selected: address } = useDeliveryAddress();
@@ -138,6 +149,13 @@ export default function HomeScreen() {
     const seen = new Set<string>();
     return (accountOrders.data ?? []).filter((o) => COMPLETED.has(o.status) && !seen.has(o.merchantSlug) && seen.add(o.merchantSlug)).slice(0, 8);
   }, [accountOrders.data]);
+
+  const subcategories = useMemo(
+    () => subcategoriesOf(selectedRubro?.slug, productCategories.data ?? [], merchants.data ?? []),
+    [selectedRubro?.slug, productCategories.data, merchants.data],
+  );
+  const sub = selectedSub && selectedSub.pick === pick?.id ? subcategories.find((c) => c.id === selectedSub.id) : undefined;
+  const subId = sub?.id;
 
   const searching = normalizeSearch(query).length > 0;
   const exploring = directory && !searching;
@@ -155,6 +173,7 @@ export default function HomeScreen() {
     const filtered = (merchants.data ?? []).filter(
       (m) =>
         (!favoritesFilter || favoriteIds.has(m.id)) &&
+        (!subId || sells(m, subId)) &&
         (!localType || m.categoryId === localType) &&
         (!price || m.priceLevel === price) &&
         TOGGLES.every((tg) => !toggles.has(tg.id) || tg.test(m)),
@@ -181,7 +200,7 @@ export default function HomeScreen() {
     if (searching || pick === null) return list;
     const rank = (m: CityMerchant) => m.featuredRank ?? Number.MAX_SAFE_INTEGER;
     return [...list].sort((a, b) => rank(a) - rank(b));
-  }, [merchants.data, query, localType, price, toggles, sort, searching, pick, favoritesFilter, favoriteIds, matchingSlugs, categoryById]);
+  }, [merchants.data, query, localType, price, toggles, sort, searching, pick, subId, favoritesFilter, favoriteIds, matchingSlugs, categoryById]);
 
   // Todo lo que sale de los datos del inicio, calculado una vez por cambio de datos y no por cada
   // dibujo de la pantalla (que ocurre al scrollear, al escribir y al contar una vista).
@@ -192,7 +211,7 @@ export default function HomeScreen() {
     const freeDelivery = openMerchants.filter((m) => m.acceptsDelivery && (m.freeDelivery || m.minDeliveryFeeMinor === 0));
     const homemade = openMerchants.filter((m) => m.homemade);
     // Los favoritos van aunque estén cerrados (al final): se buscan por nombre, no para pedir ya.
-    const favorites = all.filter((m) => favoriteIds.has(m.id)).sort((a, b) => Number(b.openNow) - Number(a.openNow));
+    const favorites = all.filter((m) => placeIds.has(m.id)).sort((a, b) => Number(b.openNow) - Number(a.openNow));
     const newcomers = openMerchants.filter((m) => m.isNew);
     // Destacados pagos (ADR 0073), en su orden: ya van arriba en la lista, y ahora también en el inicio.
     const featured = openMerchants.filter((m) => m.featuredRank != null).sort((a, b) => a.featuredRank! - b.featuredRank!);
@@ -213,7 +232,7 @@ export default function HomeScreen() {
     ];
     const discoverTabs = allTabs.filter((tab) => ("products" in tab ? tab.products.length : tab.merchants.length) > 0);
     return { openMerchants, favorites, featured, activeBanners, activeOffers, discoverTabs, merchantBySlug };
-  }, [merchants.data, favoriteIds, banners.data, offers.data, moment.data, popularProducts.data, dishes.data, categoryById]);
+  }, [merchants.data, placeIds, banners.data, offers.data, moment.data, popularProducts.data, dishes.data, categoryById]);
 
   // Estables, para que las filas memoizadas no se redibujen por cosas ajenas.
   const openMerchant = useCallback((slug: string) => router.push({ pathname: "/merchant/[slug]", params: { slug } }), [router]);
@@ -273,7 +292,7 @@ export default function HomeScreen() {
 
   // La lista no se arma entera: se dibujan `PAGE` filas y se suman más al acercarse al final.
   // Al cambiar la búsqueda o los filtros se vuelve a la primera página (la clave cambia y el conteo no vale).
-  const listKey = [query, sort, localType, price, [...toggles].join("+"), pick?.id, favoritesFilter, directory].join("|");
+  const listKey = [query, sort, localType, price, [...toggles].join("+"), pick?.id, subId, favoritesFilter, directory].join("|");
   const [paged, setPaged] = useState({ key: listKey, count: PAGE });
   const visible = paged.key === listKey ? paged.count : PAGE;
   const showMore = () => setPaged({ key: listKey, count: visible + PAGE });
@@ -343,7 +362,7 @@ export default function HomeScreen() {
   const toggles_ = TOGGLES.filter((tg) => tg.id !== "topRated" || anyRated);
   // Pedido terminado sin calificar (el más reciente), para el aviso del inicio.
   const toRate = (accountOrders.data ?? []).find((o) => o.ratableUntil !== null);
-  const listTitle = searching ? (merchants.isPending || merchants.isError ? "Resultados" : results.length + (results.length === 1 ? " resultado" : " resultados")) : (foodTypeName ?? rubroName ?? "Todos los comercios");
+  const listTitle = searching ? (merchants.isPending || merchants.isError ? "Resultados" : results.length + (results.length === 1 ? " resultado" : " resultados")) : (sub?.name ?? foodTypeName ?? rubroName ?? "Todos los comercios");
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: t.background }]}>
@@ -361,6 +380,7 @@ export default function HomeScreen() {
         onScroll={(e) => {
           const y = Math.max(0, e.nativeEvent.contentOffset.y);
           viewport.current.top = y;
+          if (atTop !== y <= AT_TOP) setAtTop(y <= AT_TOP);
           if (isWeb && !directory) {
             const delta = y - searchScrollAnchor.current;
             if (y === 0 || Math.abs(delta) >= 6) {
@@ -483,6 +503,22 @@ export default function HomeScreen() {
                 />
               ))}
             </ScrollView>
+            {selectedRubro && subcategories.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.chips, styles.subcategories]} accessibilityLabel={`Subcategorías de ${rubroName}`}>
+                {subcategories.map((c) => (
+                  <FilterChip
+                    key={c.id}
+                    label={c.name}
+                    selected={subId === c.id}
+                    onPress={() => {
+                      if (subId === c.id) return setSub(null);
+                      track("home_subcategory_selected", { category_slug: selectedRubro.slug, subcategory_slug: c.slug });
+                      setSub({ pick: selectedRubro.id, id: c.id });
+                    }}
+                  />
+                ))}
+              </ScrollView>
+            )}
           </>
         )}
 
@@ -506,7 +542,7 @@ export default function HomeScreen() {
               orders={reorders}
               favorites={favorites}
               bySlug={merchantBySlug}
-              favoriteIds={favoriteIds}
+              favoriteIds={placeIds}
               onOpen={openPlace}
               onSeeFavorites={() => router.push({ pathname: "/favorites" } as never)}
             />
@@ -750,6 +786,7 @@ const styles = StyleSheet.create({
   rateNudgeStar: { fontSize: 32, lineHeight: 38 },
 
 
+  subcategories: { marginTop: space.md, paddingBottom: 0 },
   chips: { gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm },
 
   state: { paddingVertical: space.xl * 2 },

@@ -3,6 +3,7 @@ import { formatARSWhole } from "@pedilo/domain";
 import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { HeartButton } from "@/components/heart-button";
 import { Icon, type IconName } from "@/components/icon";
 import { Photo } from "@/components/photo";
 import { RubroArt } from "@/components/rubro-art";
@@ -129,17 +130,17 @@ export const MerchantRow = memo(function MerchantRow({
           )}
         </View>
       </Pressable>
-      <Pressable
+      <HeartButton
+        favorite={favorite}
         onPress={() => onToggleFavorite(m.id, !favorite)}
         disabled={favoritePending}
-        accessibilityRole="button"
-        accessibilityLabel={favorite ? `Quitar ${m.displayName} de favoritos` : `Guardar ${m.displayName} en favoritos`}
-        accessibilityState={{ selected: favorite, disabled: favoritePending }}
+        label={favorite ? `Quitar ${m.displayName} de favoritos` : `Guardar ${m.displayName} en favoritos`}
+        size={19}
+        color={t.muted}
+        activeColor={t.brandInk}
         hitSlop={10}
-        style={({ pressed }) => [styles.favorite, { backgroundColor: favorite ? t.brandSoft : t.surface, opacity: pressed || favoritePending ? 0.65 : 1 }]}
-      >
-        <Icon name={favorite ? "heartFilled" : "heart"} size={19} color={favorite ? t.brandInk : t.muted} />
-      </Pressable>
+        style={[styles.favorite, { backgroundColor: favorite ? t.brandSoft : t.surface }]}
+      />
     </View>
   );
 });

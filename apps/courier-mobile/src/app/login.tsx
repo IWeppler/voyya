@@ -367,7 +367,7 @@ function CodeStep({
                     },
                   ]}
                 >
-                  <Text style={[styles.digit, { color: t.text }]}>{digit ?? ""}</Text>
+                  <Text maxFontSizeMultiplier={1.4} style={[styles.digit, { color: t.text }]}>{digit ?? ""}</Text>
                   {active && <View style={[styles.caret, { backgroundColor: t.accent }]} />}
                 </View>
               );
@@ -469,8 +469,8 @@ const styles = StyleSheet.create({
   lede: { fontSize: 17, lineHeight: 25, maxWidth: 340 },
   form: { gap: space.lg },
   label: { fontSize: 15, fontWeight: "700" },
-  inputBox: { flexDirection: "row", alignItems: "center", gap: space.md, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: space.lg, height: 60 },
-  input: { flex: 1, fontSize: 18, height: "100%" },
+  inputBox: { flexDirection: "row", alignItems: "center", gap: space.md, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: space.lg, minHeight: 60 },
+  input: { flex: 1, fontSize: 18, alignSelf: "stretch" },
   // En web el navegador dibuja su propio contorno de foco dentro de la caja: el foco ya lo marca la caja.
   noOutline: Platform.select({ web: { outlineWidth: 0 } as object, default: {} }),
   body: { fontSize: 15, lineHeight: 21, fontWeight: "600" },
@@ -480,8 +480,8 @@ const styles = StyleSheet.create({
   digit: { fontFamily: font.display, fontSize: 32, fontWeight: "700", fontVariant: ["tabular-nums"] },
   caret: { position: "absolute", bottom: 12, width: 18, height: 3, borderRadius: 2 },
   hiddenInput: { ...StyleSheet.absoluteFill, opacity: 0, color: "transparent" },
-  button: { height: 58, borderRadius: radius.pill, flexDirection: "row", gap: space.sm, alignItems: "center", justifyContent: "center" },
-  buttonText: { fontSize: 17, fontWeight: "700" },
+  button: { minHeight: 58, paddingVertical: space.sm, paddingHorizontal: space.lg, borderRadius: radius.pill, flexDirection: "row", gap: space.sm, alignItems: "center", justifyContent: "center" },
+  buttonText: { fontSize: 17, fontWeight: "700", flexShrink: 1, textAlign: "center" },
   links: { flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", gap: space.md },
   link: { fontSize: 15, fontWeight: "600", textDecorationLine: "underline", paddingVertical: space.xs },
 });

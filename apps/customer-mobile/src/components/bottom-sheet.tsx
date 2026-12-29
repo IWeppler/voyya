@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { SheetInsets } from "@/components/sheet-insets";
 import { radius, space, useTheme } from "@/lib/theme";
 
 const OPEN_MS = 260;
@@ -13,8 +14,6 @@ const CLOSE_MS = 200;
  * se anima la salida y recién después se desmonta. Sin movimiento si el teléfono pide reducirlo.
  */
 export function BottomSheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
-  const t = useTheme();
-  const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(visible);
   const [height, setHeight] = useState(0);
   const [progress] = useState(() => new Animated.Value(0));
@@ -45,23 +44,29 @@ export function BottomSheet({ visible, onClose, children }: { visible: boolean; 
   const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [height || 1000, 0] });
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <SheetInsets>
       <View style={styles.root}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar" />
         </Animated.View>
-        <Animated.View
-          onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
-          style={[
-            styles.sheet,
-            { backgroundColor: t.background, paddingBottom: Math.max(insets.bottom, space.lg), transform: [{ translateY }] },
-          ]}
-          accessibilityViewIsModal
-        >
-          <View style={[styles.grabber, { backgroundColor: t.border }]} />
-          {children}
+        <Animated.View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={{ transform: [{ translateY }] }} accessibilityViewIsModal>
+          <SheetBody>{children}</SheetBody>
         </Animated.View>
       </View>
+      </SheetInsets>
     </Modal>
+  );
+}
+
+/** Va aparte para leer los márgenes de la ventana del Modal, no los de la pantalla de abajo. */
+function SheetBody({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.sheet, { backgroundColor: t.background, paddingBottom: insets.bottom + space.lg }]}>
+      <View style={[styles.grabber, { backgroundColor: t.border }]} />
+      {children}
+    </View>
   );
 }
 

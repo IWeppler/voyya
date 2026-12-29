@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { createClient, isAuthRetryableFetchError, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as Linking from "expo-linking";
@@ -8,6 +8,8 @@ import { AppState, Platform } from "react-native";
 
 import { kv } from "./storage";
 import { resetAnalytics } from "./analytics";
+import { forgetCopies } from "./saved-copies";
+import { withLimit } from "./with-limit";
 
 /**
  * Cuenta del cliente (Supabase Auth, ADR 0026): Google, Apple o email y contraseña
@@ -58,10 +60,39 @@ supabase?.auth.onAuthStateChange((event) => {
   else if (event === "SIGNED_OUT") setRecoveryPending(false);
 });
 
-/** Token de la sesión para la API (`null` = sin sesión: solo rutas públicas de lectura). */
+/**
+ * Quién entró la última vez. La sesión se renueva cada una hora y para eso hace falta señal: sin
+ * ella, Supabase responde «sin sesión» y la app mostraría que la persona salió (ADR 0127).
+ */
+const LAST_USER_KEY = "pedilo.lastUser";
+type LastUser = Pick<User, "id" | "email" | "phone" | "user_metadata" | "app_metadata">;
+async function lastUser(): Promise<User | null> {
+  try {
+    return JSON.parse((await kv.get(LAST_USER_KEY)) || "null") as User | null;
+  } catch {
+    return null;
+  }
+}
+const rememberUser = ({ id, email, phone, user_metadata, app_metadata }: User) => {
+  const user: LastUser = { id, user_metadata, app_metadata, ...(email && { email }), ...(phone && { phone }) };
+  void kv.set(LAST_USER_KEY, JSON.stringify(user)).catch(() => undefined);
+};
+
+let currentUserId: string | null = null;
+/** De quién es la sesión abierta, aunque todavía no se haya podido renovar. */
+export const signedInUserId = () => currentUserId;
+
+/** Renovar la sesión con mala señal puede tardar medio minuto: el catálogo no espera tanto. */
+const TOKEN_LIMIT_MS = 8_000;
+
+/**
+ * Token de la sesión para la API. `null` = sin sesión, o no se pudo renovar por falta de señal: las
+ * rutas públicas salen igual y las de la cuenta no (ver `api.ts`).
+ */
 export async function currentAccessToken(): Promise<string | null> {
-  const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
-  return data.session?.access_token ?? null;
+  if (!supabase) return null;
+  const result = await withLimit(supabase.auth.getSession(), TOKEN_LIMIT_MS).catch(() => null);
+  return result?.data.session?.access_token ?? null;
 }
 
 export type SignInProvider = "google" | "apple";
@@ -193,18 +224,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase) return;
     let cancelled = false;
-    void supabase.auth.getSession().then(({ data }) => {
+    const enter = (next: User | null) => {
+      currentUserId = next?.id ?? null;
+      analyticsUser.current = currentUserId;
+      setUser(next);
+      setStatus(next ? "signedIn" : "signedOut");
+    };
+    const forget = () => Promise.all([kv.remove(LAST_USER_KEY).catch(() => undefined), forgetCopies()]);
+    void (async () => {
+      // Se entra ya con quien estaba; renovar la sesión puede tardar (o no poder, sin señal).
+      const known = await lastUser();
       if (cancelled) return;
-      setUser(data.session?.user ?? null);
-      analyticsUser.current = data.session?.user.id ?? null;
-      setStatus(data.session ? "signedIn" : "signedOut");
-    });
-    const sub = supabase.auth.onAuthStateChange((_event, session) => {
+      if (known) enter(known);
+      const { data, error } = await supabase.auth.getSession();
+      if (cancelled) return;
+      if (data.session) {
+        rememberUser(data.session.user);
+        enter(data.session.user);
+      } else if (!known || !isAuthRetryableFetchError(error)) {
+        // Sin sesión de verdad (no es falta de señal).
+        if (known) await forget();
+        enter(null);
+      }
+    })();
+    const sub = supabase.auth.onAuthStateChange((event, session) => {
+      // El estado al abrir lo decide `getSession`, que distingue «sin sesión» de «sin señal».
+      if (event === "INITIAL_SESSION") return;
       const nextUser = session?.user.id ?? null;
       if (analyticsUser.current !== nextUser) {
         resetAnalytics();
         queryClient.removeQueries({ queryKey: ["customer"] });
+        // Salió, o entró con otra cuenta: no queda nada de la anterior.
+        if (analyticsUser.current || !nextUser) void forget();
       }
+      if (session) rememberUser(session.user);
+      // Lo de la cuenta que no se pudo traer mientras la sesión estaba vencida.
+      if (event === "TOKEN_REFRESHED") void queryClient.invalidateQueries({ queryKey: ["customer"] });
+      currentUserId = nextUser;
       analyticsUser.current = nextUser;
       setUser(session?.user ?? null);
       setStatus(session ? "signedIn" : "signedOut");
@@ -360,9 +416,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     resetAnalytics();
-    await supabase?.auth.signOut();
+    // Primero la pantalla: sin señal, Supabase tarda medio minuto en rendirse.
+    currentUserId = null;
     setUser(null);
     setStatus("signedOut");
+    await Promise.all([kv.remove(LAST_USER_KEY).catch(() => undefined), forgetCopies()]);
+    const result = await supabase?.auth.signOut();
+    // Sin señal no se puede avisar al servidor, pero de este teléfono sale igual.
+    if (result?.error) await supabase?.auth.signOut({ scope: "local" });
   }, []);
 
   const suggestedName = (user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? "") as string;

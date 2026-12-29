@@ -63,7 +63,7 @@ export function ProductTile({
           </Text>
         )}
       </View>
-      <Text numberOfLines={2} style={[styles.name, { color: t.text }]}>
+      <Text numberOfLines={1} style={[styles.name, { color: t.text }]}>
         {p.name}
       </Text>
       <View style={styles.prices}>

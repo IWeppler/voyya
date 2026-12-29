@@ -52,6 +52,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
+      hitSlop={4}
       style={[styles.chip, { borderColor: selected ? t.primary : t.border, backgroundColor: selected ? t.primary : "transparent" }]}
     >
       <Text style={[styles.chipText, { color: selected ? t.primaryText : t.text }]}>{label}</Text>
@@ -100,7 +101,7 @@ const styles = StyleSheet.create({
   body: { fontSize: 15 },
   badge: { borderRadius: 999, paddingHorizontal: space.sm, paddingVertical: 2, alignSelf: "flex-start" },
   badgeText: { fontSize: 12, fontWeight: "600" },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: space.md, paddingVertical: 6 },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: space.md, paddingVertical: 6, minHeight: 36, justifyContent: "center" },
   chipText: { fontSize: 14, fontWeight: "500" },
   button: { borderWidth: 1, borderRadius: 12, paddingVertical: 14, paddingHorizontal: space.lg, alignItems: "center" },
   buttonText: { fontSize: 16, fontWeight: "600" },

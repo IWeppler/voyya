@@ -213,8 +213,8 @@ const styles = StyleSheet.create({
   check: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },
   box: { width: 26, height: 26, borderWidth: 2, borderRadius: 6, alignItems: "center", justifyContent: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  button: { height: 58, borderRadius: radius.pill, flexDirection: "row", gap: space.sm, alignItems: "center", justifyContent: "center" },
-  buttonText: { fontSize: 17, fontWeight: "700" },
+  button: { minHeight: 58, paddingVertical: space.sm, paddingHorizontal: space.lg, borderRadius: radius.pill, flexDirection: "row", gap: space.sm, alignItems: "center", justifyContent: "center" },
+  buttonText: { fontSize: 17, fontWeight: "700", flexShrink: 1, textAlign: "center" },
   signOut: { alignSelf: "center", paddingVertical: space.xs },
   signOutText: { fontSize: 14, fontWeight: "600", textDecorationLine: "underline" },
 });

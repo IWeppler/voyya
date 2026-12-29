@@ -24,7 +24,7 @@ export default function NotificationsScreen() {
   );
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: t.background }]}>
+    <SafeAreaView edges={["top", "bottom"]} style={[styles.screen, { backgroundColor: t.background }]}>
       <View style={styles.topBar}>
         <Pressable
           accessibilityRole="button"

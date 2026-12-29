@@ -1,5 +1,5 @@
 import { ApiError, type paths, type PublicProduct } from "@pedilo/api-client";
-import { formatARSWhole, leadLabel, openUntil, parseTime, rankSearchResults } from "@pedilo/domain";
+import { formatARSWhole, leadLabel, openUntil, offerScope, parseTime, rankSearchResults } from "@pedilo/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -22,6 +22,7 @@ import { Text, TextInput } from "@/components/text";
 import { CartBar } from "@/components/cart-bar";
 import { Coupon } from "@/components/coupon";
 import { RubroArt } from "@/components/rubro-art";
+import { HeartButton } from "@/components/heart-button";
 import { Photo } from "@/components/photo";
 import { MerchantSkeleton } from "@/components/skeleton";
 import { ProductTile, productPrices } from "@/components/product-tile";
@@ -31,7 +32,7 @@ import { onAnalyticsReady, track } from "@/lib/analytics";
 import { useAccount, useRequireAccount } from "@/lib/account";
 import { useCustomerFavorites, useMerchantCategories, useMerchantMenu, useToggleCustomerFavorite } from "@/lib/api";
 import { storeUrl } from "@/lib/config";
-import { offerScope, offerTitleAddsInfo } from "@/lib/offers";
+import { offerTitleAddsInfo } from "@/lib/offers";
 import { etaLabel } from "@/lib/merchant-labels";
 import { useQuickAdd } from "@/lib/quick-add";
 import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
@@ -230,16 +231,8 @@ export default function MerchantScreen() {
     // Android solo manda el mensaje; en iOS el enlace va aparte y se ve con su vista previa.
     void Share.share(Platform.OS === "ios" ? { message: text, url } : { message: `${text}: ${url}` }, { dialogTitle: `Compartir ${merchant.displayName}` }).catch(() => {});
   };
-  const actions = [
-    {
-      icon: favorite ? "heartFilled" : "heart",
-      color: favorite ? t.accent : t.text,
-      label: favorite ? `Quitar ${merchant.displayName} de favoritos` : `Agregar ${merchant.displayName} a favoritos`,
-      selected: favorite,
-      onPress: onFavorite,
-    },
-    { icon: "share", color: t.text, label: `Compartir ${merchant.displayName}`, selected: undefined, onPress: onShare },
-  ] as const;
+  const favoriteLabel = favorite ? `Quitar ${merchant.displayName} de favoritos` : `Agregar ${merchant.displayName} a favoritos`;
+  const shareLabel = `Compartir ${merchant.displayName}`;
   const openProduct = (p: PublicProduct) => router.push({ pathname: "/product/[slug]/[productId]", params: { slug, productId: p.id } });
   // El «+»: agrega directo si se puede; si no (pide elegir opciones, está cerrado, hay otro pedido), abre la ficha.
   const addOrOpen = (p: PublicProduct) => {
@@ -263,7 +256,7 @@ export default function MerchantScreen() {
         sections={sections}
         keyExtractor={(p) => p.id}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl * 2 }]}
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={32}
@@ -485,19 +478,16 @@ export default function MerchantScreen() {
 
       {!compact && (
         <View style={[styles.floatingActions, { top: insets.top + space.sm }]}>
-          {actions.map((a) => (
-            <Pressable
-              key={a.icon === "share" ? "share" : "favorite"}
-              accessibilityRole="button"
-              accessibilityLabel={a.label}
-              accessibilityState={{ selected: a.selected }}
-              onPress={a.onPress}
-              hitSlop={4}
-              style={({ pressed }) => [styles.floatingAction, { backgroundColor: t.card, opacity: pressed ? 0.7 : 1 }]}
-            >
-              <Icon name={a.icon} size={21} color={a.color} />
-            </Pressable>
-          ))}
+          <HeartButton favorite={favorite} onPress={onFavorite} label={favoriteLabel} color={t.text} activeColor={t.accent} hitSlop={4} style={[styles.floatingAction, { backgroundColor: t.card }]} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={shareLabel}
+            onPress={onShare}
+            hitSlop={4}
+            style={({ pressed }) => [styles.floatingAction, { backgroundColor: t.card, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Icon name="share" size={21} color={t.text} />
+          </Pressable>
         </View>
       )}
 
@@ -511,20 +501,11 @@ export default function MerchantScreen() {
             <Text style={[styles.compactTitle, { color: t.text }]} numberOfLines={1}>
               {merchant.displayName}
             </Text>
-            {actions.map((a) => (
-              <Pressable
-                key={a.icon === "share" ? "share" : "favorite"}
-                accessibilityRole="button"
-                accessibilityLabel={a.label}
-                accessibilityState={{ selected: a.selected }}
-                onPress={a.onPress}
-                hitSlop={4}
-                style={styles.compactBack}
-              >
-                <Icon name={a.icon} size={21} color={a.color} />
-              </Pressable>
-            ))}
-            <Pressable accessibilityRole="button" accessibilityLabel="Buscar en el menú" onPress={openSearch} hitSlop={12} style={styles.compactBack}>
+            <HeartButton favorite={favorite} onPress={onFavorite} label={favoriteLabel} color={t.text} activeColor={t.accent} hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} style={styles.compactBack} />
+            <Pressable accessibilityRole="button" accessibilityLabel={shareLabel} onPress={onShare} hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} style={styles.compactBack}>
+              <Icon name="share" size={21} color={t.text} />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Buscar en el menú" onPress={openSearch} hitSlop={{ top: 6, bottom: 6, left: 4, right: 12 }} style={styles.compactBack}>
               <Icon name="search" size={22} color={t.text} />
             </Pressable>
           </View>
@@ -732,12 +713,12 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 16, height: "100%" },
 
   tabs: { gap: space.sm, paddingHorizontal: space.lg, alignItems: "center" },
-  tab: { borderRadius: radius.pill, paddingHorizontal: space.lg, paddingVertical: 8 },
+  tab: { borderRadius: radius.pill, paddingHorizontal: space.lg, minHeight: 44, justifyContent: "center" },
   tabText: { fontSize: 14, fontWeight: "600" },
 
   compact: { position: "absolute", top: 0, left: 0, right: 0, paddingBottom: space.xs, borderBottomWidth: StyleSheet.hairlineWidth },
   compactBar: { height: BAR_HEIGHT, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg },
-  compactBack: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
+  compactBack: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   compactTitle: { fontFamily: font.display, fontSize: 18, fontWeight: "700", flex: 1 },
 
   sectionHeader: { flexDirection: "row", alignItems: "baseline", gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.xl, paddingBottom: space.xs },

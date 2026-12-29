@@ -28,6 +28,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Text } from "@/components/text";
 import { Icon, type IconName } from "@/components/icon";
 import { ClaimSection } from "@/components/claim-section";
+import { useOffline } from "@/components/connection-banner";
 import { LeakCheckCard } from "@/components/leak-check-card";
 import { OrderCelebration } from "@/components/order-celebration";
 import { RatingCard } from "@/components/rating-card";
@@ -45,7 +46,7 @@ import { useLiveChannel } from "@/lib/live";
 import { openCardPayment } from "@/lib/card-payment";
 import { useChangePayment } from "@/lib/change-payment";
 import { useMyOrders } from "@/lib/my-orders";
-import { registerOrderForPush } from "@/lib/push";
+import { useOrderPush } from "@/lib/push";
 import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
 
 type Status = Order["status"];
@@ -143,9 +144,8 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
   );
   const order = useOrder(id, token, live);
   // Avisos de este pedido al celular (reclamos, ADR 0020). En Expo Go no hace nada.
-  useEffect(() => {
-    if (token) void registerOrderForPush(id, token);
-  }, [id, token]);
+  const push = useOrderPush(id, token);
+  const offline = useOffline();
   usePaidNow(order.data?.status, onPaid);
   const settled = !token || !order.isPending;
   useEffect(() => {
@@ -246,12 +246,25 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
           Este pedido ya había entrado cuando se cortó la conexión, así que no lo repetimos. Si cambiaste algo después, no está incluido.
         </Text>
       )}
-      {!final && <Text style={[styles.autoRefresh, { color: t.muted }]}>Se actualiza solo · deslizá para refrescar</Text>}
+      {!final && (
+        <Text style={[styles.autoRefresh, { color: t.muted }]}>
+          {offline ? "Sin conexión · esto es lo último que supimos" : "Se actualiza solo · deslizá para refrescar"}
+        </Text>
+      )}
     </View>
   );
 
   const bodyBlock = (
     <>
+      {push.denied && !final && (
+        <View style={[styles.pushOff, { backgroundColor: t.surface }]}>
+          <Icon name="bell" size={20} color={t.text} />
+          <Text style={[styles.pushOffText, { color: t.text }]}>Tenés los avisos apagados: no te vamos a avisar cómo va tu pedido.</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Activar los avisos" onPress={push.enable} style={styles.pushOffAction}>
+            <Text style={{ color: t.text, fontSize: 15, fontWeight: "700", textDecorationLine: "underline" }}>Activar</Text>
+          </Pressable>
+        </View>
+      )}
       {o.status === "DELIVERY_FAILED" && <ClaimSection orderId={o.id} token={token} orderStatus={o.status} />}
       {/* Pago con tarjeta pendiente (ADR 0021): el comercio lo recibe cuando se aprueba. */}
       {o.status === "PENDING_PAYMENT" && (
@@ -812,6 +825,9 @@ const styles = StyleSheet.create({
   chatLink: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.lg, padding: space.md },
   unread: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
   unreadText: { /* color: accentText, legible sobre el coral en claro y en oscuro */ fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  pushOff: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.lg, paddingHorizontal: space.md, paddingVertical: space.xs },
+  pushOffText: { flex: 1, fontSize: 14, lineHeight: 19 },
+  pushOffAction: { minHeight: 44, justifyContent: "center", paddingLeft: space.xs },
   detailToggle: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.lg, padding: space.md },
   backButton: { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   topTitle: { fontFamily: font.display, fontSize: 18, fontWeight: "700" },

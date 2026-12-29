@@ -253,6 +253,6 @@ const styles = StyleSheet.create({
   item: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },
   itemLabel: { fontSize: 16, fontWeight: "600" },
   segment: { flexDirection: "row", borderRadius: radius.pill, padding: 3 },
-  segmentItem: { flex: 1, minHeight: 36, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  segmentItem: { flex: 1, minHeight: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   segmentLabel: { fontSize: 14, fontWeight: "700" },
 });
