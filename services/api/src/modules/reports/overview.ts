@@ -1,5 +1,5 @@
 import { OrderStatus } from "@pedilo/domain";
-import { and, count, eq, gte, inArray, lt, min, notExists, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNull, lt, min, notExists, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
 import type { DbOrTx } from "../../db/client";
@@ -10,6 +10,7 @@ import { claims } from "../claims/schema";
 import { courierProfiles } from "../deliveries/schema";
 import { merchants } from "../merchants/schema";
 import { orderEvents, orders } from "../orders/schema";
+import { countHeldPlatformCredits } from "../promotions/credit-review";
 import { promotions } from "../promotions/schema";
 import { adminLiveBoard } from "./live";
 import { addDays, localToday } from "./sales";
@@ -27,6 +28,8 @@ export interface AdminPending {
   claims: number;
   /** Banners e imágenes de ofertas que la IA no resolvió. */
   ads: number;
+  /** Créditos por promos de Voyya en revisión (ADR 0129). */
+  platformCredits: number;
   merchants: number;
   couriers: number;
   total: number;
@@ -44,13 +47,14 @@ export async function adminPending(db: DbOrTx, now = new Date()): Promise<AdminP
         .where(and(eq(imageReviews.subjectId, subjectId), eq(imageReviews.status, "PENDING"), gte(imageReviews.createdAt, new Date(now.getTime() - AUTO_REVIEW_MS)))),
     );
   const one = async (query: Promise<{ n: number }[]>) => (await query)[0]!.n;
-  const [live, escalated, banners, promoImages, newMerchants, newCouriers] = await Promise.all([
+  const [live, escalated, banners, promoImages, newMerchants, newCouriers, platformCredits] = await Promise.all([
     adminLiveBoard(db, now),
     one(db.select({ n: count() }).from(claims).where(eq(claims.status, "ESCALATED"))),
     one(db.select({ n: count() }).from(adBanners).where(and(eq(adBanners.status, "IN_REVIEW"), notWithAi(adBanners.id)))),
     one(db.select({ n: count() }).from(promotions).where(and(eq(promotions.imageStatus, "IN_REVIEW"), notWithAi(promotions.id)))),
     one(db.select({ n: count() }).from(merchants).where(eq(merchants.status, "PENDING_REVIEW"))),
     one(db.select({ n: count() }).from(courierProfiles).where(eq(courierProfiles.status, "PENDING_REVIEW"))),
+    countHeldPlatformCredits(db),
   ]);
   const pending = {
     unseenOrders: live.alertCount,
@@ -58,6 +62,7 @@ export async function adminPending(db: DbOrTx, now = new Date()): Promise<AdminP
     webhookErrors: live.webhookErrors.length,
     claims: escalated,
     ads: banners + promoImages,
+    platformCredits,
     merchants: newMerchants,
     couriers: newCouriers,
   };
@@ -109,7 +114,7 @@ async function dayTotals(db: DbOrTx, date: string, until: Date, timeZone: string
       .innerJoin(orders, eq(orders.id, completed.orderId))
       .where(inArray(orders.status, COMPLETED)),
     db.select({ n: total(subscriptionPayments.amountMinor) }).from(subscriptionPayments).where(within(subscriptionPayments.createdAt)),
-    db.select({ n: total(adCheckouts.amountMinor) }).from(adCheckouts).where(within(adCheckouts.paidAt)),
+    db.select({ n: total(adCheckouts.amountMinor) }).from(adCheckouts).where(and(within(adCheckouts.paidAt), isNull(adCheckouts.refundedAt))),
     db.select({ n: total(commissionEntries.amountMinor) }).from(commissionEntries).where(and(eq(commissionEntries.kind, "AD_FEE"), within(commissionEntries.createdAt))),
   ]);
   const { orders: n, salesMinor, feeMinor } = sales[0]!;

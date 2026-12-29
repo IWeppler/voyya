@@ -19,7 +19,7 @@ import { products } from "../menu/schema";
 import { productIdsOfMerchant } from "../menu/service";
 import { getMerchantAccess } from "../merchants/service";
 import type { EventChannel } from "../../lib/event-channel";
-import { type PromotionImageStatus, type PromotionRow, promotionOfferStats, promotionProducts, promotionRedemptions, promotions } from "./schema";
+import { platformPromotions, type PromotionImageStatus, type PromotionRow, promotionOfferStats, promotionProducts, promotionRedemptions, promotions } from "./schema";
 
 /**
  * Promociones del comercio (SPEC §12.4, ADR 0030).
@@ -221,11 +221,22 @@ const duplicateCode = (err: unknown) => {
   return cause?.code === "23505";
 };
 
+/** Un código que ya usa una promo activa de Voyya le ganaría al del comercio: que elija otro (ADR 0128). */
+async function assertCodeFree(tx: Tx, code: string | null, now = new Date()) {
+  if (!code) return;
+  const [taken] = await tx
+    .select({ id: platformPromotions.id })
+    .from(platformPromotions)
+    .where(and(eq(platformPromotions.code, code), eq(platformPromotions.active, true), or(isNull(platformPromotions.endsAt), gt(platformPromotions.endsAt, now))));
+  if (taken) throw conflict("Ese código ya se usa en una promo de Voyya: elegí otro", { reason: "CODE_TAKEN", field: "code" });
+}
+
 export async function createPromotion(db: Db, merchantId: string, input: PromotionInput, actor: Actor): Promise<PromotionDto> {
   await getMerchantAccess(db, merchantId, actor.userId, { owner: true });
   const { values, productIds } = await validInput(db, merchantId, input);
   try {
     return await db.transaction(async (tx) => {
+      await assertCodeFree(tx, values.code);
       const [row] = await tx.insert(promotions).values({ merchantId, ...values }).returning();
       if (productIds) await tx.insert(promotionProducts).values(productIds.map((productId) => ({ promotionId: row!.id, productId })));
       const dto = toDto(row!, productIds, new Date());
@@ -254,10 +265,12 @@ export async function updatePromotion(db: Db, merchantId: string, promotionId: s
       if (values.maxRedemptions !== null && values.maxRedemptions < current.redemptionsCount) {
         throw badRequest(`Ya se usó ${current.redemptionsCount} veces: el cupo no puede ser menor`, { field: "maxRedemptions" });
       }
+      if (values.code !== current.code) await assertCodeFree(tx, values.code);
+      // Antes de reemplazar los productos: si no, el historial mostraría los nuevos como si fueran los de antes.
+      const before = toDto(current, (await productsOf(tx, [promotionId])).get(promotionId) ?? null, new Date());
       const [row] = await tx.update(promotions).set(values).where(eq(promotions.id, promotionId)).returning();
       await tx.delete(promotionProducts).where(eq(promotionProducts.promotionId, promotionId));
       if (productIds) await tx.insert(promotionProducts).values(productIds.map((productId) => ({ promotionId, productId })));
-      const before = toDto(current, (await productsOf(tx, [promotionId])).get(promotionId) ?? null, new Date());
       const dto = toDto(row!, productIds, new Date());
       await recordAudit(tx, actor, { action: "promotion.update", entityType: "promotion", entityId: promotionId, before, after: dto });
       return dto;
@@ -274,14 +287,25 @@ export async function updatePromotion(db: Db, merchantId: string, promotionId: s
 
 type LiveOffer = { row: PromotionRow; productIds: string[] | null; productNames: string[] | null };
 
-async function liveOffers(db: DbOrTx, merchantIds: string[], now: Date): Promise<LiveOffer[]> {
-  if (merchantIds.length === 0) return [];
+/** Vigentes y con algo para pedir: si todos sus productos están sin stock, no se muestra (ADR 0128). */
+async function visibleOffers(db: DbOrTx, by: { merchantIds: string[] } | { ids: string[] }, now: Date): Promise<LiveOffer[]> {
+  return (await liveOffers(db, by, now)).filter((o) => o.productNames === null || o.productNames.length > 0);
+}
+
+/** Cuáles de esas ofertas se pueden mostrar ahora (los banners que las promocionan). */
+export async function visibleOfferIds(db: DbOrTx, ids: string[], now = new Date()): Promise<Set<string>> {
+  return new Set((await visibleOffers(db, { ids }, now)).map((o) => o.row.id));
+}
+
+async function liveOffers(db: DbOrTx, by: { merchantIds: string[] } | { ids: string[] }, now: Date): Promise<LiveOffer[]> {
+  const target = "ids" in by ? by.ids : by.merchantIds;
+  if (target.length === 0) return [];
   const rows = await db
     .select()
     .from(promotions)
     .where(
       and(
-        inArray(promotions.merchantId, merchantIds),
+        inArray("ids" in by ? promotions.id : promotions.merchantId, target),
         eq(promotions.kind, PromotionKind.OFFER),
         eq(promotions.active, true),
         lte(promotions.startsAt, now),
@@ -295,7 +319,7 @@ async function liveOffers(db: DbOrTx, merchantIds: string[], now: Date): Promise
   const names = new Map(
     ids.length === 0
       ? []
-      : (await db.select({ id: products.id, name: products.name }).from(products).where(and(inArray(products.id, ids), eq(products.active, true)))).map(
+      : (await db.select({ id: products.id, name: products.name }).from(products).where(and(inArray(products.id, ids), eq(products.active, true), eq(products.available, true)))).map(
           (p) => [p.id, p.name] as const,
         ),
   );
@@ -325,7 +349,7 @@ const toPublic = (o: LiveOffer): PublicOfferDto => ({
 
 /** Ofertas vigentes de un comercio (menú público). */
 export async function listPublicOffers(db: DbOrTx, merchantId: string, now = new Date()): Promise<PublicOfferDto[]> {
-  return (await liveOffers(db, [merchantId], now)).map(toPublic);
+  return (await visibleOffers(db, { merchantIds: [merchantId] }, now)).map(toPublic);
 }
 
 /**
@@ -333,7 +357,7 @@ export async function listPublicOffers(db: DbOrTx, merchantId: string, now = new
  * porcentaje, o el mayor monto si no hay porcentajes.
  */
 export async function headlineOffers(db: DbOrTx, merchantIds: string[], now = new Date()): Promise<Map<string, PublicOfferDto>> {
-  const offers = await liveOffers(db, merchantIds, now);
+  const offers = await visibleOffers(db, { merchantIds }, now);
   // Porcentajes y N×M (un 2x1 cuenta como 50%) antes que los montos fijos.
   const score = (p: PromotionRow) =>
     p.discountType === DiscountType.PERCENT
@@ -351,7 +375,7 @@ export async function headlineOffers(db: DbOrTx, merchantIds: string[], now = ne
 
 /** Comercios con envío gratis vigente, sin importar si es su oferta más llamativa (sección del inicio, ADR 0073). */
 export async function merchantsWithFreeDelivery(db: DbOrTx, merchantIds: string[], now = new Date()): Promise<Set<string>> {
-  const offers = await liveOffers(db, merchantIds, now);
+  const offers = await liveOffers(db, { merchantIds }, now);
   return new Set(offers.filter((o) => o.row.discountType === DiscountType.FREE_DELIVERY).map((o) => o.row.merchantId));
 }
 
@@ -441,7 +465,7 @@ export async function resolveOrderPromotion(
   },
 ): Promise<ResolvedPromotion> {
   const now = req.now ?? new Date();
-  const offers = await liveOffers(db, [req.merchantId], now);
+  const offers = await liveOffers(db, { merchantIds: [req.merchantId] }, now);
   // Ofertas con límite por cliente que ya agotó: no cuentan.
   const usable: Array<{ row: PromotionRow; productIds: string[] | null }> = [];
   for (const o of offers) {

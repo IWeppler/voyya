@@ -49,7 +49,7 @@ import { isMerchantBanner } from "../ads/service";
 import { isCampaign } from "../campaigns/service";
 import { type Actor, recordAudit } from "../audit/service";
 import { auditLogs } from "../audit/schema";
-import { accrueOrderCommission, accrueServiceFee, creditPlatformPromotion, currentServiceFee } from "../billing/service";
+import { accrueOrderCommission, accrueServiceFee, currentServiceFee } from "../billing/service";
 import { assertOfflineOrderCredit } from "../billing/settlements";
 import {
   cancelDeliveriesForOrder,
@@ -88,6 +88,7 @@ import {
   resolvePlatformPromotion,
   reversePlatformPromotion,
 } from "../promotions/platform";
+import { settlePlatformCredit } from "../promotions/credit-review";
 import { isMerchantOffer, phoneKey, redeemPromotion, resolveOrderPromotion, reverseOrderPromotion, samePhone } from "../promotions/service";
 import {
   LeakCheckAnswer,
@@ -434,6 +435,8 @@ export interface CreateOrderInput {
   notes?: string | null | undefined;
   /** Cupón del comercio (ADR 0030). Sin cupón, se aplica sola la mejor oferta vigente. */
   couponCode?: string | null | undefined;
+  /** El total que vio el cliente al confirmar: si ahora es más, 409 TOTAL_CHANGED (ADR 0128). */
+  expectedTotalMinor?: number | null | undefined;
   /** Efectivo por defecto. */
   paymentMethod?: "CASH" | "TRANSFER" | "MERCADO_PAGO" | undefined;
   /** Efectivo: con cuánto paga, para el vuelto (ADR 0037). Tiene que cubrir el total. */
@@ -577,7 +580,7 @@ export async function createOrder(
 
   // Promo del comercio (ADR 0030): la mejor oferta o el cupón. Un cupón inválido corta acá. Si el
   // código es de Voyya, el comercio aplica solo su oferta y el cupón va a la promo de Voyya.
-  const platformCode = await isPlatformCouponCode(db, input.couponCode);
+  const platformCode = await isPlatformCouponCode(db, input.couponCode, { merchantId: merchant.id, cityId: branch.cityId }, now);
   const { applied: promo } = await resolveOrderPromotion(db, {
     merchantId: merchant.id,
     customerUserId: opts.customerUserId ?? null,
@@ -608,6 +611,10 @@ export async function createOrder(
   // Tarifa de servicio (ADR 0049): la paga el cliente y es de Voyya. No entra en la comisión.
   const serviceFeeMinor = await currentServiceFee(db, now);
   const totalMinor = subtotalMinor - discountMinor - platformDiscountMinor + deliveryFeeMinor + serviceFeeMinor;
+  // Lo que el cliente vio al confirmar: si ahora sale más (venció la oferta, cambió un precio), que lo sepa antes (ADR 0128).
+  if (input.expectedTotalMinor != null && totalMinor > input.expectedTotalMinor) {
+    throw conflict("El total cambió recién. Revisalo y confirmá de nuevo.", { reason: "TOTAL_CHANGED", totalMinor });
+  }
   // Si los descuentos cubren todo no hay nada que cobrar: entra directo, ya pagado (ADR 0124).
   const free = paymentMethod === PaymentMethod.MERCADO_PAGO && totalMinor <= 0;
   const digital = paymentMethod === PaymentMethod.MERCADO_PAGO && !free;
@@ -845,7 +852,7 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
     if (!reason?.startsWith("COUPON_")) throw err;
     couponError = { reason, message: (err as Error).message };
   };
-  const platformCode = await isPlatformCouponCode(db, input.couponCode);
+  const platformCode = await isPlatformCouponCode(db, input.couponCode, { merchantId: merchant.id, cityId: branch.cityId }, now);
   let resolved;
   try {
     resolved = await resolveOrderPromotion(db, { ...req, couponCode: platformCode ? null : input.couponCode });
@@ -1547,8 +1554,8 @@ async function applyTransition(
   // El pedido no siguió: el uso de la promo vuelve al cupo (ADR 0030).
   if (RELEASES_SLOT.includes(to) && row.promotionId) await reverseOrderPromotion(tx, row.id);
   if (RELEASES_SLOT.includes(to) && row.platformPromotionId) await reversePlatformPromotion(tx, row.id);
-  // Promo de Voyya (ADR 0047): el descuento se le acredita al comercio, pague como pague el cliente.
-  if (to === OrderStatus.PICKED_UP || to === OrderStatus.DELIVERED) await creditPlatformPromotion(tx, updated!);
+  // Promo de Voyya (ADR 0047): el descuento se le acredita al comercio, salvo que haya que revisarlo (ADR 0129).
+  if (to === OrderStatus.PICKED_UP || to === OrderStatus.DELIVERED) await settlePlatformCredit(tx, updated!, at);
   if (refundDigital) {
     for (const listener of paidCancelListeners) await listener(tx, { orderId: row.id, reason: actor.reason ?? `Pedido ${to.toLowerCase()}` });
   }

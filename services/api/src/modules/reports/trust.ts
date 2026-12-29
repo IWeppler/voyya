@@ -7,6 +7,7 @@ import { courierProfiles } from "../deliveries/schema";
 import { branches, merchants } from "../merchants/schema";
 import { orderEvents, orders } from "../orders/schema";
 import { payments } from "../payments/schema";
+import { normalizeAddress } from "../promotions/credit-review";
 import { platformPromotionRedemptions, platformPromotions, promotionRedemptions, promotions } from "../promotions/schema";
 import { localDayBetween } from "./range";
 import { addDays } from "./sales";
@@ -86,13 +87,6 @@ export interface TrustReport {
 /** Un cliente: el usuario con cuenta; sin cuenta (pedidos viejos de invitado), su teléfono. */
 const customerKey = (userId: string | null, phone: string) => userId ?? `tel:${digits(phone)}`;
 const digits = (phone: string) => phone.replace(/\D/g, "").slice(-10);
-const normalizeAddress = (line: string) =>
-  line
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 
 export async function trustReport(db: DbOrTx, { from, to, cityId, timeZone }: Range): Promise<TrustReport> {
   const between = (column: SQL | AnyColumn, a: string, b: string) =>

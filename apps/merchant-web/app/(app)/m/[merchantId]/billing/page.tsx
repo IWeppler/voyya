@@ -27,13 +27,14 @@ export default function BillingPage({ params, searchParams }: Props) {
 async function Billing({ params, searchParams }: { params: Props["params"]; searchParams: Props["searchParams"] }) {
   const { merchantId } = await params;
   const { pago } = await searchParams;
-  const [b, subscription, debt] = await Promise.all([
+  const [b, subscription, debt, credits] = await Promise.all([
     merchantCall((api) => api.GET("/v1/merchants/{merchantId}/billing", { params: { path: { merchantId } } }), { notFoundOn404: true }),
     merchantCall((api) => api.GET("/v1/merchants/{merchantId}/subscription", { params: { path: { merchantId } } }), { notFoundOn404: true }),
     merchantCall(
       (api) => api.GET("/v1/merchants/{merchantId}/debt", { params: { path: { merchantId }, query: { sync: "true" } } }),
       { notFoundOn404: true },
     ),
+    merchantCall((api) => api.GET("/v1/merchants/{merchantId}/platform-credits", { params: { path: { merchantId } } }), { notFoundOn404: true }),
   ]);
   const weekOf = new Map(b.settlements.map((s) => [s.id, s.periodEnd]));
   const returned = typeof pago === "string" ? pago : null;
@@ -105,6 +106,31 @@ async function Billing({ params, searchParams }: { params: Props["params"]; sear
           )}
         </CardContent>
       </Card>
+
+      {(credits.held.orders > 0 || credits.rejected.length > 0) && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Descuentos que pone Voyya</CardTitle>
+            <CardDescription>Algunos pedidos los revisamos antes de acreditártelos.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-2 text-sm">
+            {credits.held.orders > 0 && (
+              <p>
+                En revisión: {formatARS(credits.held.amountMinor)} de {credits.held.orders} {credits.held.orders === 1 ? "pedido" : "pedidos"}. Si está todo bien, se acreditan
+                solos en tu cuenta.
+              </p>
+            )}
+            {credits.rejected.map((r) => (
+              <p key={r.orderId}>
+                <span className="font-medium">
+                  {r.code} · {formatARS(r.amountMinor)} sin acreditar.
+                </span>{" "}
+                {r.note}
+              </p>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

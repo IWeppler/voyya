@@ -739,6 +739,19 @@ export async function merchantIdsSellingCategory(db: DbOrTx, ...categoryIds: str
   return rows.map((r) => r.merchantId);
 }
 
+/** Tipos de producto que vende hoy cada comercio, para las subcategorías del inicio (ADR 0130). */
+export async function productCategoriesByMerchant(db: DbOrTx, merchantIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (merchantIds.length === 0) return out;
+  const rows = await db
+    .selectDistinct({ merchantId: products.merchantId, categoryId: products.categoryId })
+    .from(products)
+    .where(and(inArray(products.merchantId, merchantIds), isNotNull(products.categoryId), eq(products.active, true), eq(products.available, true)))
+    .orderBy(asc(products.merchantId), asc(products.categoryId));
+  for (const { merchantId, categoryId } of rows) out.set(merchantId, [...(out.get(merchantId) ?? []), categoryId!]);
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Inicio de la app: platos y nivel de precio (ADR 0028)
 // ---------------------------------------------------------------------------

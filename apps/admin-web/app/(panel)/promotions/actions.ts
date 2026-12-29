@@ -61,3 +61,15 @@ export async function savePlatformPromotion(id: string | null, _prev: FormState,
   revalidatePath("/promotions");
   redirect("/promotions");
 }
+
+/** Acredita o rechaza los descuentos en revisión de un comercio (ADR 0129). */
+export async function decidePlatformCredits(orderIds: string[], approve: boolean, note: string | null): Promise<FormState> {
+  try {
+    await adminCall((api) => api.POST("/v1/admin/platform-credits/decide", { body: { orderIds, approve, note } }));
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  revalidatePath("/promotions");
+  revalidatePath("/");
+  return { saved: true };
+}

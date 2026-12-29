@@ -5,7 +5,7 @@ import {
   PlatformPromotionKind,
   platformDiscountLabel,
 } from "@pedilo/domain";
-import { and, count, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { badRequest, conflict, notFound } from "../../lib/errors";
@@ -17,7 +17,9 @@ import {
   platformPromotionRedemptions,
   platformPromotions,
 } from "./schema";
+import { isFromMerchant } from "./credit-review";
 import { CouponError, phoneKey, samePhoneOrders } from "./service";
+import { promotions } from "./schema";
 
 /**
  * Promos de Voyya (ADR 0047): bienvenida, envío gratis, cupón de campaña y descuento automático
@@ -108,7 +110,7 @@ export async function listPlatformPromotions(db: Db, now = new Date()): Promise<
     ? await db
         .select({ id: platformPromotionRedemptions.promotionId, total: sql<number>`coalesce(sum(${platformPromotionRedemptions.discountMinor}), 0)::int` })
         .from(platformPromotionRedemptions)
-        .where(and(inArray(platformPromotionRedemptions.promotionId, ids), eq(platformPromotionRedemptions.status, "APPLIED")))
+        .where(and(inArray(platformPromotionRedemptions.promotionId, ids), eq(platformPromotionRedemptions.status, "APPLIED"), or(isNull(platformPromotionRedemptions.creditStatus), ne(platformPromotionRedemptions.creditStatus, "REJECTED"))))
         .groupBy(platformPromotionRedemptions.promotionId)
     : [];
   const fundedBy = new Map(funded.map((f) => [f.id, f.total]));
@@ -233,12 +235,23 @@ async function customerUses(db: DbOrTx, promotionId: string, userId: string | nu
   return row?.n ?? 0;
 }
 
-/** ¿El código es un cupón de Voyya? (los códigos de Voyya le ganan a los del comercio). */
-export async function isPlatformCouponCode(db: DbOrTx, raw: string | null | undefined): Promise<boolean> {
+/**
+ * ¿El código es un cupón de Voyya? Le gana al del comercio solo si sirve ahora y acá: uno apagado,
+ * vencido, agotado o de otros comercios no puede anular el cupón propio (ADR 0128).
+ */
+export async function isPlatformCouponCode(db: DbOrTx, raw: string | null | undefined, at: { merchantId: string; cityId: string }, now = new Date()): Promise<boolean> {
   const code = raw ? normalizeCouponCode(raw) : "";
   if (!code) return false;
-  const [row] = await db.select({ id: platformPromotions.id }).from(platformPromotions).where(eq(platformPromotions.code, code));
-  return !!row;
+  const [row] = await db.select().from(platformPromotions).where(eq(platformPromotions.code, code));
+  if (!row) return false;
+  const { cities, merchants } = await scopesOf(db, [row.id]);
+  const reaches = (row.allCities || (cities.get(row.id) ?? []).includes(at.cityId)) && (row.allMerchants || (merchants.get(row.id) ?? []).includes(at.merchantId));
+  if (isLive(row, now) && reaches) return true;
+  const [own] = await db
+    .select({ id: promotions.id })
+    .from(promotions)
+    .where(and(eq(promotions.merchantId, at.merchantId), eq(promotions.kind, "COUPON"), eq(promotions.code, code)));
+  return !own;
 }
 
 const couponFail = (reason: CouponError, message: string, extra: Record<string, unknown> = {}) => conflict(message, { reason, ...extra });
@@ -261,9 +274,11 @@ export interface PlatformOrderContext {
 /**
  * La promo de Voyya del pedido: con cupón de Voyya, ese (si no sirve, 409 COUPON_*); si no, la
  * automática o de bienvenida que más descuenta entre las que alcanzan a la ciudad y al comercio.
+ * Quien es del comercio no la recibe ahí: el descuento volvería como crédito a su cuenta (ADR 0129).
  */
 export async function resolvePlatformPromotion(db: DbOrTx, ctx: PlatformOrderContext): Promise<OrderPlatformPromotion | null> {
   const now = ctx.now ?? new Date();
+  const ownShop = () => isFromMerchant(db, ctx.merchantId, { userId: ctx.customerUserId, phone: ctx.customerPhone });
   const order = { subtotalMinor: ctx.subtotalMinor, merchantDiscountMinor: ctx.merchantDiscountMinor, deliveryFeeMinor: ctx.deliveryFeeMinor };
   const code = ctx.couponCode ? normalizeCouponCode(ctx.couponCode) : "";
   const toOrder = (p: PlatformPromotionRow, discountMinor: number): OrderPlatformPromotion => ({
@@ -299,6 +314,7 @@ export async function resolvePlatformPromotion(db: DbOrTx, ctx: PlatformOrderCon
     if (!coupon.active || coupon.startsAt > now) throw couponFail(CouponError.COUPON_INVALID, "Ese cupón no existe");
     if (coupon.endsAt && coupon.endsAt <= now) throw couponFail(CouponError.COUPON_EXPIRED, "Ese cupón ya venció");
     if (!reaches(coupon)) throw couponFail(CouponError.COUPON_NOT_APPLICABLE, "Este cupón no vale en este comercio");
+    if (await ownShop()) throw couponFail(CouponError.COUPON_NOT_APPLICABLE, "Los cupones de Voyya no valen en tu propio comercio");
     if (coupon.maxRedemptions !== null && coupon.redemptionsCount >= coupon.maxRedemptions) throw couponFail(CouponError.COUPON_EXHAUSTED, "Ese cupón ya se agotó");
     if (coupon.perCustomerLimit !== null && (await customerUses(db, coupon.id, ctx.customerUserId, ctx.customerPhone)) >= coupon.perCustomerLimit) {
       throw couponFail(CouponError.COUPON_ALREADY_USED, "Ya usaste este cupón");
@@ -321,7 +337,7 @@ export async function resolvePlatformPromotion(db: DbOrTx, ctx: PlatformOrderCon
     if (p.perCustomerLimit !== null && (await customerUses(db, p.id, ctx.customerUserId, ctx.customerPhone)) >= p.perCustomerLimit) continue;
     best = toOrder(p, result.discountMinor);
   }
-  return best;
+  return best && !(await ownShop()) ? best : null;
 }
 
 /** Uso en la transacción del pedido, con cupo atómico (igual que las del comercio). */

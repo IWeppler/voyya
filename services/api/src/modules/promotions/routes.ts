@@ -1,4 +1,4 @@
-import { DiscountType, PlatformBenefit, PlatformPromotionKind, PromotionKind } from "@pedilo/domain";
+import { DiscountType, PLATFORM_CREDIT_REASONS, PlatformBenefit, PlatformPromotionKind, PromotionKind } from "@pedilo/domain";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
@@ -9,6 +9,7 @@ import { readUpload } from "../../lib/uploads";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { imageReviewSchema } from "../ad-review/queue";
 import { approvePromotionImage, listPromotionImages, rejectPromotionImage, removePromotionImage, setPromotionImage } from "./image";
+import { decidePlatformCredits, listHeldPlatformCredits, merchantPlatformCredits } from "./credit-review";
 import { createPlatformPromotion, listPlatformPromotions, updatePlatformPromotion } from "./platform";
 import { createPromotion, listMerchantPromotions, trackOffer, updatePromotion } from "./service";
 
@@ -205,6 +206,7 @@ export const promotionRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
               rejectionReason: z.string().nullable(),
               submittedAt: z.string(),
               label: z.string().describe("El descuento que la app pone encima"),
+              conditions: z.string().describe("Las condiciones, que la app pone debajo del descuento (ADR 0128)"),
               review: imageReviewSchema,
             }),
           ),
@@ -297,6 +299,76 @@ export const promotionRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
       },
     },
     (request) => updatePlatformPromotion(db, request.params.promotionId, request.body, actorOf(request)),
+  );
+
+  app.get(
+    "/admin/platform-credits",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["promotions"],
+        summary: "Créditos por promos de Voyya que esperan una decisión (ADR 0129)",
+        description: "Pedidos completados con una señal de pedido falso. Juntos por comercio, los más viejos primero.",
+        security,
+        response: {
+          200: z.array(
+            z.object({
+              orderId: z.uuid(),
+              code: z.string(),
+              merchant: z.object({ id: z.uuid(), name: z.string() }),
+              customer: z.object({ name: z.string(), phone: z.string() }),
+              address: z.string().nullable(),
+              promotion: z.string(),
+              discountMinor: z.number().int(),
+              totalMinor: z.number().int(),
+              paymentMethod: z.enum(["CASH", "TRANSFER", "MERCADO_PAGO"]),
+              minutes: z.number().int().describe("Entre que se pidió y se completó"),
+              reasons: z.array(z.enum(PLATFORM_CREDIT_REASONS)),
+              completedAt: z.string(),
+            }),
+          ),
+          ...errorResponses,
+        },
+      },
+    },
+    () => listHeldPlatformCredits(db),
+  );
+
+  app.post(
+    "/admin/platform-credits/decide",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["promotions"],
+        summary: "Acreditar o rechazar créditos en revisión",
+        description: "Todos o ninguno: 409 NOT_HELD si alguno ya se decidió. Al rechazar, `note` es obligatoria y la ve el comercio.",
+        security,
+        body: z.object({ orderIds: z.array(z.uuid()).min(1).max(300), approve: z.boolean(), note: z.string().trim().max(300).nullable().optional() }),
+        response: { 200: z.object({ decided: z.number().int() }), ...errorResponses },
+      },
+    },
+    (request) => decidePlatformCredits(db, request.body, actorOf(request)),
+  );
+
+  app.get(
+    "/merchants/:merchantId/platform-credits",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["promotions"],
+        summary: "Descuentos de Voyya en revisión, y los que no se acreditaron en los últimos 30 días",
+        security,
+        params: z.object({ merchantId: z.uuid() }),
+        response: {
+          200: z.object({
+            held: z.object({ orders: z.number().int(), amountMinor: z.number().int() }),
+            rejected: z.array(z.object({ orderId: z.uuid(), code: z.string(), amountMinor: z.number().int(), note: z.string(), at: z.string() })),
+          }),
+          ...errorResponses,
+        },
+      },
+    },
+    (request) => merchantPlatformCredits(db, request.params.merchantId, authOf(request).userId),
   );
 
   app.post(

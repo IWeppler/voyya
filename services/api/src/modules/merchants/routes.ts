@@ -8,7 +8,7 @@ import { readUpload, uploadDescription } from "../../lib/uploads";
 import { idParamsSchema, nameSchema, nonEmptyPatch } from "../../lib/schemas";
 import { listPublicCategories } from "../catalog/service";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
-import { listCityDishes, listCityOrderableProducts, listCityProductIndex, merchantIdsSellingCategory, merchantPriceLevels } from "../menu/service";
+import { listCityDishes, listCityOrderableProducts, listCityProductIndex, merchantIdsSellingCategory, merchantPriceLevels, productCategoriesByMerchant } from "../menu/service";
 import { POPULAR_PRODUCTS, popularCityProductCounts } from "../orders/service";
 import { publicOfferSchema } from "../promotions/routes";
 import { featuredMerchantIdsInCity } from "../ads/featured";
@@ -619,6 +619,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
                 .int()
                 .nullable()
                 .describe("Destacado pago ahora (ADR 0073): va primero en la lista con «Publicidad», en este orden. Null si no. Solo abiertos"),
+              productCategoryIds: z.array(z.uuid()).describe("Tipos de producto que tiene disponibles, para las subcategorías del inicio (ADR 0130)"),
               offer: publicOfferSchema.nullable().describe("Su oferta vigente más llamativa (ADR 0030); null si no tiene"),
               rating: publicRatingSchema,
               priceLevel: z
@@ -653,13 +654,14 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       });
       if (!list) throw notFound("Ciudad");
       const ids = list.map((m) => m.id);
-      const [levels, offers, ratings, freeDelivery, featured] = await Promise.all([
+      const [levels, offers, ratings, freeDelivery, featured, productCategories] = await Promise.all([
         merchantPriceLevels(db, ids),
         headlineOffers(db, ids),
         publicRatings(db, ids),
         merchantsWithFreeDelivery(db, ids),
         // Solo los abiertos: un comercio cerrado no se publicita (ADR 0073).
         featuredMerchantIdsInCity(db, request.params.citySlug, list.filter((m) => m.openNow).map((m) => m.id)),
+        productCategoriesByMerchant(db, ids),
       ]);
       const featuredRank = new Map(featured.map((id, i) => [id, i]));
       return list.map((m) => ({
@@ -669,6 +671,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         rating: ratings.get(m.id) ?? null,
         freeDelivery: freeDelivery.has(m.id),
         featuredRank: featuredRank.get(m.id) ?? null,
+        productCategoryIds: productCategories.get(m.id) ?? [],
       }));
     },
   );

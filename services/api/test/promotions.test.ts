@@ -1,6 +1,8 @@
+import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { orders } from "../src/db/schema";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
 /** Promociones del comercio (ADR 0030): ofertas automáticas y cupones con código. */
@@ -263,6 +265,8 @@ describe("promos de Voyya (ADR 0047)", () => {
     // Segundo pedido: ya no es el primero.
     expect((await quote(customer, [[pizza, 1]])).json()).toMatchObject({ platformDiscountMinor: 0, platformPromotion: null });
 
+    // Con un tiempo de preparación creíble: si no, el crédito queda en revisión (ADR 0129).
+    await ctx.db.update(orders).set({ createdAt: new Date(Date.now() - 20 * 60 * 1000) }).where(eq(orders.id, placed.id));
     for (const to of ["ACCEPTED", "READY", "PICKED_UP"]) expect((await transition(placed.id, to)).statusCode).toBe(200);
     // Al completarse se acredita el descuento de $1.000 financiado por VoyYa.
     expect((await balance()) - before).toBe(-100_000);

@@ -126,6 +126,9 @@ async function Ads({ merchantId }: { merchantId: string }) {
                     {b.impressions > 0 && ` (${((b.clicks / b.impressions) * 100).toFixed(1)}%)`}
                   </p>
                 )}
+                {b.offerOff && (
+                  <p className="text-destructive">No se está mostrando: la oferta que promociona está pausada, terminó o no tiene productos disponibles. El tiempo sigue corriendo.</p>
+                )}
                 {b.status === "REJECTED" && b.rejectionReason && <p className="text-destructive">Motivo: {b.rejectionReason}</p>}
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   {b.phase === "AWAITING_PAYMENT" && (

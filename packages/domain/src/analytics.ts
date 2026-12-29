@@ -43,6 +43,8 @@ export interface AnalyticsEvents {
   home_block_viewed: { block: "categories" | "your_places" | "featured" };
   /** Eligió una categoría del inicio (no cuenta soltarla ni «Todo»). */
   home_category_selected: { kind: "food" | "rubro"; category_slug: string };
+  /** Eligió una subcategoría dentro de una categoría del inicio (ADR 0130). */
+  home_subcategory_selected: { category_slug: string; subcategory_slug: string };
   /** Abrió un comercio desde «Tus lugares»: repitiendo un pedido o desde sus favoritos. */
   your_place_opened: { merchant_slug: string; source: "reorder" | "favorite" };
   /** Abrió la carta de un comercio. */

@@ -85,6 +85,12 @@ async function PendingSection() {
     { n: pending.blockedRefunds, href: "/live", text: plural(pending.blockedRefunds, "reembolso trabado", "reembolsos trabados"), hint: "Un cliente espera su plata" },
     { n: pending.claims, href: "/claims", text: plural(pending.claims, "reclamo por decidir", "reclamos por decidir"), hint: "El cliente y el comercio no se pusieron de acuerdo" },
     { n: pending.webhookErrors, href: "/live", text: plural(pending.webhookErrors, "aviso de Mercado Pago con error", "avisos de Mercado Pago con error"), hint: "Puede haber un pago sin registrar" },
+    {
+      n: pending.platformCredits,
+      href: "/promotions",
+      text: plural(pending.platformCredits, "crédito por revisar", "créditos por revisar"),
+      hint: "Pedidos raros con promos que paga Voyya",
+    },
   ].filter((r) => r.n > 0);
 
   if (urgent.length + pending.merchants + pending.couriers + banners.length + images.length === 0) {
@@ -117,7 +123,7 @@ async function PendingSection() {
           {images.map((p) => (
             <Card key={p.promotionId}>
               <CardContent className="grid gap-3 text-sm">
-                <PromoPreview imageUrl={p.imageUrl} title={p.title} label={p.label} merchantName={p.merchant.name} />
+                <PromoPreview imageUrl={p.imageUrl} title={p.title} label={p.label} conditions={p.conditions} merchantName={p.merchant.name} />
                 <div>
                   <p className="font-medium">{p.merchant.name}</p>
                   <p className="text-muted-foreground">Imagen de la oferta «{p.title}»</p>
@@ -198,7 +204,7 @@ async function PublishedSection() {
         merchantName: p.merchant.name,
         what: `Oferta «${p.title}»`,
         at: p.review?.reviewedAt ?? p.submittedAt,
-        preview: <PromoPreview imageUrl={p.imageUrl} title={p.title} label={p.label} merchantName={p.merchant.name} />,
+        preview: <PromoPreview imageUrl={p.imageUrl} title={p.title} label={p.label} conditions={p.conditions} merchantName={p.merchant.name} />,
       })),
   ]
     .filter((i) => i.at >= since)

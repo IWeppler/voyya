@@ -100,6 +100,13 @@ describe("tipos de comida (ADR 0027)", () => {
     expect(all.map((c) => c.name)).toEqual(expect.arrayContaining(["Empanadas", "Cervezas"]));
   });
 
+  it("cada comercio dice qué tipos de producto tiene disponibles, sin los pausados (ADR 0130)", async () => {
+    const list = (await req("GET", "/v1/public/cities/tostado/merchants")).json() as Array<{ id: string; productCategoryIds: string[] }>;
+    const of = (id: string) => list.find((m) => m.id === id)!.productCategoryIds;
+    expect(of(merchantId).sort()).toEqual([ids.hamburguesas, ids.cervezas].sort());
+    expect(of(otherMerchantId)).toEqual([ids.pizzas]);
+  });
+
   it("el admin la saca o la mueve; los rubros comparten el orden del inicio", async () => {
     expect((await req("PATCH", `/v1/admin/categories/${ids.pizzas}`, { token: admin, payload: { featuredOrder: 5 } })).statusCode).toBe(200);
     let featured = (await req("GET", "/v1/categories?kind=PRODUCT&featured=true")).json() as Array<{ name: string }>;

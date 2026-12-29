@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- las fotos las sirve la API */
-import { formatARSWhole } from "@pedilo/domain";
+import { formatARSWhole, offerConditions } from "@pedilo/domain";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -171,7 +171,7 @@ export default async function MerchantPage({ params }: PageProps<"/tostado/[come
             <span className="label">{o.label}</span>
             <span className="row-text">
               <strong>{o.title}</strong>
-              {o.productNames && <span className="meta">En {o.productNames.join(", ")}</span>}
+              <span className="meta">{offerConditions(o)}</span>
             </span>
           </div>
         ))}

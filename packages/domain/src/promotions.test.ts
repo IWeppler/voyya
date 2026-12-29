@@ -6,6 +6,7 @@ import {
   evaluatePlatformPromotion,
   evaluatePromotion,
   normalizeCouponCode,
+  offerConditions,
   offerUnitPrice,
   platformDiscountLabel,
   type PromotionRule,
@@ -121,5 +122,13 @@ describe("promos de Voyya", () => {
     expect(evaluatePlatformPromotion(rule, { ...order, deliveryFeeMinor: 0 })).toEqual({ ok: false, reason: "NO_DELIVERY_FEE" });
     expect(evaluatePlatformPromotion(rule, { ...order, subtotalMinor: 400_000 })).toEqual({ ok: false, reason: "MIN_NOT_MET" });
     expect(platformDiscountLabel(rule)).toBe("Envío gratis");
+  });
+});
+
+describe("condiciones de una oferta (ADR 0128)", () => {
+  it("la plata primero y siempre a qué aplica", () => {
+    expect(offerConditions({ minSubtotalMinor: 0, maxDiscountMinor: null, productNames: null })).toBe("En todo el menú");
+    const text = offerConditions({ minSubtotalMinor: 1_500_000, maxDiscountMinor: 300_000, productNames: ["Muzzarella", "Napolitana", "Fugazza"] }).replace(/\s/g, " ");
+    expect(text).toMatch(/^Desde \$ ?15\.000 · Tope \$ ?3\.000 · En Muzzarella y 2 productos más$/);
   });
 });

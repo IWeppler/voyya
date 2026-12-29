@@ -1,4 +1,5 @@
-import { formatARS } from "@pedilo/domain";
+import { formatARS, PLATFORM_CREDIT_REASON_LABELS } from "@pedilo/domain";
+import { formatDateTime } from "@pedilo/web-utils";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -9,6 +10,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { adminCall } from "@/lib/api";
+
+import { CreditButtons } from "./credit-buttons";
 
 const KIND_LABEL = { AUTO: "Automática", WELCOME: "Bienvenida", COUPON: "Cupón" } as const;
 
@@ -24,6 +27,9 @@ export default function PlatformPromotionsPage() {
           </Link>
         }
       />
+      <Suspense fallback={null}>
+        <HeldCredits />
+      </Suspense>
       <Card>
         <CardContent>
           <Suspense fallback={<TableSkeleton />}>
@@ -32,6 +38,64 @@ export default function PlatformPromotionsPage() {
         </CardContent>
       </Card>
     </>
+  );
+}
+
+const PAYMENT = { CASH: "Efectivo", TRANSFER: "Transferencia", MERCADO_PAGO: "Mercado Pago" } as const;
+
+/** Descuentos que pagaría Voyya en pedidos con señales raras: no se acreditan hasta decidir (ADR 0129). */
+async function HeldCredits() {
+  const held = await adminCall((api) => api.GET("/v1/admin/platform-credits"));
+  if (held.length === 0) return null;
+  const byMerchant = Map.groupBy(held, (h) => h.merchant.id);
+  return (
+    <section aria-labelledby="held-title" className="grid gap-3">
+      <div>
+        <h2 id="held-title" className="font-medium">
+          Créditos por revisar
+        </h2>
+        <p className="max-w-[75ch] text-sm text-pretty text-muted-foreground">
+          Pedidos completados que podrían no ser reales. No se le acreditan al comercio hasta que decidas. Una señal no es una prueba: ante la duda, llamá al cliente.
+        </p>
+      </div>
+      {[...byMerchant.values()].map((orders) => (
+        <Card key={orders[0]!.merchant.id}>
+          <CardContent className="grid gap-3 text-sm">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <Link href={`/merchants/${orders[0]!.merchant.id}`} className="font-medium underline-offset-2 hover:underline">
+                  {orders[0]!.merchant.name}
+                </Link>
+                <p className="text-muted-foreground">
+                  {orders.length} {orders.length === 1 ? "pedido" : "pedidos"} · {formatARS(orders.reduce((sum, o) => sum + o.discountMinor, 0))}
+                </p>
+              </div>
+              {orders.length > 1 && <CreditButtons all orderIds={orders.map((o) => o.orderId)} />}
+            </div>
+            <ul className="divide-y rounded-lg border">
+              {orders.map((o) => (
+                <li key={o.orderId} className="flex flex-wrap items-start justify-between gap-3 p-3">
+                  <div className="grid gap-0.5">
+                    <p className="font-medium">
+                      {o.code} · {formatARS(o.discountMinor)} de «{o.promotion}»
+                    </p>
+                    <p className="text-destructive">{o.reasons.map((r) => PLATFORM_CREDIT_REASON_LABELS[r]).join(" · ")}</p>
+                    <p className="text-muted-foreground">
+                      {o.customer.name} · {o.customer.phone}
+                      {o.address && ` · ${o.address}`}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {formatDateTime(o.completedAt)} · completado en {o.minutes} min · {PAYMENT[o.paymentMethod]} · pagó {formatARS(o.totalMinor)}
+                    </p>
+                  </div>
+                  <CreditButtons orderIds={[o.orderId]} />
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ))}
+    </section>
   );
 }
 

@@ -1,9 +1,11 @@
 "use client";
 
-import { formKey, type FormState, initialFormState, minorToPesosInput } from "@pedilo/web-utils";
+import { formatARSWhole } from "@pedilo/domain";
+import { formKey, type FormState, initialFormState, minorToPesosInput, parsePesosToMinor } from "@pedilo/web-utils";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
-import { useActionState, useState } from "react";
+import { type ComponentProps, useActionState, useState, useTransition } from "react";
 
 import { FormField, fieldA11y } from "@/components/form-field";
 import { SubmitButton } from "@/components/submit-button";
@@ -29,11 +31,17 @@ export interface PromotionValues {
   active: boolean;
 }
 
+/** Next conserva las pantallas visitadas con lo que tenían escrito: cada visita arranca de cero. */
+export function PromotionForm(props: ComponentProps<typeof Form>) {
+  const { bfcacheId } = useRouter();
+  return <Form key={bfcacheId} {...props} />;
+}
+
 /**
  * Oferta automática o cupón con código (ADR 0030). Lo paga el comercio: la comisión se calcula
  * sobre lo que cobrás después del descuento.
  */
-export function PromotionForm({
+function Form({
   action,
   kind,
   promotion,
@@ -46,7 +54,11 @@ export function PromotionForm({
   products: Array<{ id: string; name: string }>;
   cancelHref: string;
 }) {
+  const router = useRouter();
+  const [leaving, startLeaving] = useTransition();
   const [state, formAction] = useActionState(async (prev: FormState, formData: FormData) => {
+    // Ya se guardó y está volviendo a la lista: otro toque no la crea dos veces.
+    if (leaving) return prev;
     const result = await action(prev, formData);
     if (result.saved) {
       posthog.capture("promotion_saved", {
@@ -56,6 +68,7 @@ export function PromotionForm({
         scope: String(formData.get("scope")).toLowerCase(),
         active: formData.has("active"),
       });
+      startLeaving(() => router.push(cancelHref));
     }
     return result;
   }, initialFormState);
@@ -66,6 +79,11 @@ export function PromotionForm({
     (v?.discountType as PromotionValues["discountType"]) ?? promotion?.discountType ?? "PERCENT",
   );
   const [scope, setScope] = useState<"ALL" | "PRODUCTS">((v?.scope as "ALL" | "PRODUCTS") ?? (promotion?.productIds ? "PRODUCTS" : "ALL"));
+  // Un monto fijo sin un mínimo mayor deja gratis los pedidos chicos: se avisa mientras lo carga (ADR 0128).
+  const [amount, setAmount] = useState(v?.amount ?? (promotion?.discountType === "FIXED" ? minorToPesosInput(promotion.value) : ""));
+  const [minSubtotal, setMinSubtotal] = useState(v?.minSubtotal ?? (promotion?.minSubtotalMinor ? minorToPesosInput(promotion.minSubtotalMinor) : ""));
+  const amountMinor = parsePesosToMinor(amount) || 0;
+  const givesAway = discountType === "FIXED" && amountMinor > 0 && (parsePesosToMinor(minSubtotal) || 0) <= amountMinor;
   const coupon = kind === "COUPON";
   const freeDelivery = discountType === "FREE_DELIVERY";
   const selected = new Set(promotion?.productIds ?? []);
@@ -179,7 +197,8 @@ export function PromotionForm({
             <Input
               {...fieldA11y("amount", err.amount)}
               inputMode="decimal"
-              defaultValue={value("amount", promotion?.discountType === "FIXED" ? minorToPesosInput(promotion.value) : "")}
+              defaultValue={amount}
+              onChange={(e) => setAmount(e.target.value)}
               className="w-36"
             />
           </FormField>
@@ -227,10 +246,18 @@ export function PromotionForm({
           {...fieldA11y("minSubtotal", err.minSubtotal, true)}
           inputMode="decimal"
           placeholder="$"
-          defaultValue={value("minSubtotal", promotion?.minSubtotalMinor ? minorToPesosInput(promotion.minSubtotalMinor) : "")}
+          defaultValue={minSubtotal}
+          onChange={(e) => setMinSubtotal(e.target.value)}
           className="w-36"
         />
       </FormField>
+      {givesAway && (
+        <Alert role="status">
+          <AlertDescription>
+            Así, un pedido de hasta {formatARSWhole(amountMinor)} sale gratis. Si no es lo que querés, poné un pedido mínimo más alto que el descuento.
+          </AlertDescription>
+        </Alert>
+      )}
 
       <div className="flex flex-wrap gap-4">
         <FormField id="startsAt" label="Desde" error={err.startsAt} hint="Vacío = desde ahora.">

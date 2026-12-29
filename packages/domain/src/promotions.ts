@@ -203,12 +203,32 @@ export function platformDiscountLabel(rule: Pick<PlatformPromotionRule, "benefit
   return rule.benefit === PlatformBenefit.PERCENT ? `${rule.value}% off` : `${formatARSWhole(rule.value)} off`;
 }
 
+/** «En todo el menú», «En Muzzarella», «En Muzzarella y Napolitana», «En Muzzarella y 3 productos más». */
+export function offerScope(productNames: readonly string[] | null | undefined): string {
+  if (productNames == null) return "En todo el menú";
+  const [first, second] = productNames;
+  if (!first) return "En productos elegidos";
+  if (productNames.length === 1) return `En ${first}`;
+  if (productNames.length === 2) return `En ${first} y ${second}`;
+  return `En ${first} y ${productNames.length - 1} productos más`;
+}
+
+/** Las condiciones en plata: «Desde $ 15.000 · Tope $ 3.000»; null si no tiene. Van en toda tarjeta de oferta (ADR 0128). */
+export function offerTerms(o: { minSubtotalMinor: number; maxDiscountMinor?: number | null }): string | null {
+  const terms = [o.minSubtotalMinor > 0 ? `Desde ${formatARSWhole(o.minSubtotalMinor)}` : null, o.maxDiscountMinor ? `Tope ${formatARSWhole(o.maxDiscountMinor)}` : null].filter(Boolean);
+  return terms.length > 0 ? terms.join(" · ") : null;
+}
+
+/** Todo en una línea; la plata primero, que es lo que no se puede cortar. */
+export const offerConditions = (o: { minSubtotalMinor: number; maxDiscountMinor?: number | null; productNames?: readonly string[] | null }): string =>
+  [offerTerms(o), offerScope(o.productNames)].filter(Boolean).join(" · ");
+
 /**
  * Imagen propia de una oferta en el inicio de la app (ADR 0103): 2:1. La franja de abajo
- * (`textZone`, fracción del alto) la tapa la app con el descuento y el nombre del comercio; el
+ * (`textZone`, fracción del alto) la tapa la app con el descuento, sus condiciones y el nombre del comercio; el
  * resto es del comercio. La usan la app y la vista previa del panel, para que coincidan.
  */
-export const PROMO_IMAGE = { aspect: 2, textZone: 0.4, minWidth: 720, minHeight: 360, recommendedWidth: 1080, recommendedHeight: 540, maxBytes: 2 * 1024 * 1024 } as const;
+export const PROMO_IMAGE = { aspect: 2, textZone: 0.45, minWidth: 720, minHeight: 360, recommendedWidth: 1080, recommendedHeight: 540, maxBytes: 2 * 1024 * 1024 } as const;
 
 /** Lo que dice la revisión de la imagen, para el comercio y el admin. */
 export const PROMO_IMAGE_STATUS_LABELS = { IN_REVIEW: "En revisión", APPROVED: "Aprobada", REJECTED: "Rechazada" } as const;

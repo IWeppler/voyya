@@ -8,7 +8,7 @@ import { errorResponses, errorResponseSchema, notFound } from "../../lib/errors"
 import { readUpload } from "../../lib/uploads";
 import { imageReviewSchema } from "../ad-review/queue";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
-import { getMerchantAccess } from "../merchants/service";
+import { getMerchantAccess, merchantHiddenReason } from "../merchants/service";
 import type { PaymentsContext } from "../payments/service";
 import { buyFeatured, cancelFeatured, createFeatured, listFeatured, listMerchantFeatured, trackFeatured } from "./featured";
 import { canPayOnline, createBannerCheckout, createFeaturedCheckout, getBannerStatus, getFeaturedStatus } from "./payments";
@@ -65,6 +65,7 @@ const bannerSchema = z.object({
   priceMinor: z.number().int().describe("El del paquete al enviarlo"),
   dueMinor: z.number().int().describe("Lo que falta pagar para publicarlo (ADR 0105)"),
   paused: z.boolean(),
+  offerOff: z.boolean().describe("En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos disponibles (ADR 0128)"),
   impressions: z.number().int(),
   webImpressions: z.number().int().describe("De esas vistas, las de la web"),
   webClicks: z.number().int().describe("De esos toques, los de la web"),
@@ -129,6 +130,7 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; payments: PaymentsContex
             recommendedHeight: z.number().int(),
             maxBytes: z.number().int(),
             packages: z.array(packageSchema).describe("Del más corto al más largo; un lugar sin paquetes no está a la venta"),
+            blockedReason: z.string().nullable().describe("Por qué no puede hacer publicidad ahora: la app no muestra su comercio (ADR 0128)"),
             payOnline: z.boolean().describe("true: se paga con Mercado Pago antes de publicarse; false: va a la liquidación semanal"),
           }),
           ...errorResponses,
@@ -144,6 +146,7 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; payments: PaymentsContex
         recommendedHeight: BANNER.height,
         maxBytes: BANNER.maxBytes,
         packages: (await getAdSettings(db)).packages,
+        blockedReason: await merchantHiddenReason(db, request.params.merchantId),
         payOnline: canPayOnline(payments),
       };
     },

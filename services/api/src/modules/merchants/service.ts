@@ -1191,6 +1191,26 @@ export async function merchantListedCondition(db: DbOrTx): Promise<SQL> {
   )!;
 }
 
+/**
+ * Por qué el comercio no aparece en la app, o null si aparece: no se le cobra publicidad que nadie
+ * va a ver (ADR 0128). Son las condiciones de `merchantListedCondition`; con `cityId`, además una
+ * sucursal activa en esa ciudad.
+ */
+export async function merchantHiddenReason(db: DbOrTx, merchantId: string, cityId?: string): Promise<string | null> {
+  const [m] = await db.select().from(merchants).where(eq(merchants.id, merchantId));
+  if (!m) throw notFound("Comercio");
+  if (m.status !== MerchantStatus.APPROVED) return "Tu comercio todavía no está publicado en la app.";
+  if (m.billingPausedAt) return "Tu comercio no aparece en la app por un pago pendiente. Ponete al día y después hacé tu publicidad.";
+  const [listed] = await db.select({ id: merchants.id }).from(merchants).where(and(eq(merchants.id, merchantId), await merchantListedCondition(db)));
+  if (!listed) return "Tu comercio no aparece en la app hasta que conectes Mercado Pago.";
+  const [branch] = await db
+    .select({ id: branches.id })
+    .from(branches)
+    .where(and(eq(branches.merchantId, merchantId), eq(branches.active, true), cityId ? eq(branches.cityId, cityId) : undefined))
+    .limit(1);
+  return branch ? null : cityId ? "No tenés una sucursal activa en esa ciudad." : "No tenés ninguna sucursal activa.";
+}
+
 /** El admin deja (o no) que el comercio aparezca en la app sin Mercado Pago. */
 export async function setCardPaymentExempt(db: Db, merchantId: string, exempt: boolean, actor: Actor): Promise<AdminMerchantDetailDto> {
   await db.transaction(async (tx) => {

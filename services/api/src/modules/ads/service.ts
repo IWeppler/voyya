@@ -6,12 +6,14 @@ import { badRequest, conflict, notFound } from "../../lib/errors";
 import { BANNER, media, mediaBytes, mediaPath, mediaUrl, processBanner } from "../../lib/media";
 import { currentReviews, enqueueImageReview, type ImageReviewDto } from "../ad-review/queue";
 import { type Actor, type MaybeActor, recordAudit } from "../audit/service";
-import { chargeAdFee } from "../billing/service";
+import { adjustForAd, chargeAdFee } from "../billing/service";
 import { findActiveCityBySlug } from "../geography/service";
-import { getMerchantAccess, getMerchantNames, listApprovedMerchantsInCity, merchantCityIds } from "../merchants/service";
+import { getMerchantAccess, getMerchantNames, listApprovedMerchantsInCity, merchantCityIds, merchantHiddenReason } from "../merchants/service";
 import { enqueueAdNotification } from "../notifications/service";
+import { visibleOfferIds } from "../promotions/service";
 import type { EventChannel } from "../../lib/event-channel";
 import { type AdBannerRow, AdBannerStatus, adBannerEvents, adBanners, adBannerStats, adPackages, adSettings } from "./schema";
+import { nextFreeStart, peakOverlap } from "./slots";
 import { bannerProducts, resolveSubject, subjectImagePath } from "./subjects";
 
 /**
@@ -54,6 +56,8 @@ export interface BannerDto {
   /** Lo que falta pagar para publicarlo. */
   dueMinor: number;
   paused: boolean;
+  /** En fecha pero sin mostrarse: la oferta que promociona está pausada, terminó o no tiene productos (ADR 0128). */
+  offerOff: boolean;
   impressions: number;
   /** La parte de vistas y toques que vino de la web (ADR 0108). */
   webImpressions: number;
@@ -101,7 +105,7 @@ function phaseOf(b: AdBannerRow, now: Date): BannerPhase {
 async function toDtos(db: DbOrTx, rows: AdBannerRow[], now = new Date()): Promise<AdminBannerDto[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
-  const [names, events, stats, reviews] = await Promise.all([
+  const [names, events, stats, reviews, offersOn] = await Promise.all([
     getMerchantNames(db, [...new Set(rows.map((r) => r.merchantId))]),
     db.select().from(adBannerEvents).where(inArray(adBannerEvents.bannerId, ids)).orderBy(asc(adBannerEvents.createdAt)),
     db
@@ -116,6 +120,7 @@ async function toDtos(db: DbOrTx, rows: AdBannerRow[], now = new Date()): Promis
       .where(inArray(adBannerStats.bannerId, ids))
       .groupBy(adBannerStats.bannerId),
     currentReviews(db, rows),
+    visibleOfferIds(db, rows.flatMap((r) => r.promotionId ?? []), now),
   ]);
   const statsBy = new Map(stats.map((s) => [s.bannerId, s]));
   return rows.map((b) => ({
@@ -136,6 +141,7 @@ async function toDtos(db: DbOrTx, rows: AdBannerRow[], now = new Date()): Promis
     priceMinor: b.priceMinor,
     dueMinor: dueOf(b),
     paused: b.pausedAt !== null,
+    offerOff: phaseOf(b, now) === "LIVE" && b.target === AdTarget.OFFER && !offersOn.has(b.promotionId ?? ""),
     impressions: statsBy.get(b.id)?.impressions ?? 0,
     webImpressions: statsBy.get(b.id)?.webImpressions ?? 0,
     webClicks: statsBy.get(b.id)?.webClicks ?? 0,
@@ -369,6 +375,12 @@ export async function setBannerImageFromSubject(db: Db, merchantId: string, bann
   return setBannerImage(db, merchantId, bannerId, bytes, focus, actor);
 }
 
+/** No se cobra publicidad de un comercio que la app no muestra (ADR 0128). */
+export async function assertMerchantVisible(db: DbOrTx, merchantId: string, cityId: string): Promise<void> {
+  const reason = await merchantHiddenReason(db, merchantId, cityId);
+  if (reason) throw conflict(reason, { reason: "MERCHANT_HIDDEN" });
+}
+
 /** Enviar a revisión (borrador o rechazado). Se cotiza con el precio de hoy, y solo si hay lugar. */
 export async function submitBanner(db: Db, merchantId: string, bannerId: string, actor: Actor): Promise<BannerDto> {
   await getMerchantAccess(db, merchantId, actor.userId, { owner: true });
@@ -377,6 +389,7 @@ export async function submitBanner(db: Db, merchantId: string, bannerId: string,
     assertEditable(b);
     if (!b.imagePath) throw badRequest("Subí la imagen del banner antes de enviarlo", { field: "file" });
     const now = new Date();
+    await assertMerchantVisible(tx, merchantId, b.cityId);
     await assertOfferStillOn(tx, b, now);
     const priceMinor = await priceOf(tx, AdPlacement.BANNER, hoursOf(b.startsAt, b.endsAt));
     await assertSlot(tx, b, now);
@@ -442,32 +455,34 @@ const whenFormat = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argenti
 /** «23 de diciembre, 18:40», hora de Argentina. */
 export const shortWhen = (d: Date) => whenFormat.format(d);
 
-/** Cupo por ciudad: banners aprobados que se superponen en fechas. Lo serializa el bloqueo de la ciudad. */
+/** Cupo por ciudad: cuántos banners aprobados coinciden en un mismo momento. Lo serializa el bloqueo de la ciudad. */
 export async function assertSlot(tx: DbOrTx, b: AdBannerRow, now = new Date()): Promise<void> {
   const { maxBannersPerCity } = await getAdSettings(tx);
-  const { startsAt, endsAt } = datesFrom(b, now);
+  const wanted = datesFrom(b, now);
   await tx.execute(sql`SELECT id FROM cities WHERE id = ${b.cityId} FOR UPDATE`);
-  const overlapping = await tx
-    .select({ endsAt: adBanners.endsAt })
+  const taken = await tx
+    .select({ startsAt: adBanners.startsAt, endsAt: adBanners.endsAt })
     .from(adBanners)
-    .where(and(eq(adBanners.cityId, b.cityId), eq(adBanners.status, AdBannerStatus.APPROVED), lte(adBanners.startsAt, endsAt), gt(adBanners.endsAt, startsAt)));
-  if (overlapping.length >= maxBannersPerCity) {
-    const free = overlapping.map((o) => o.endsAt.getTime()).sort((a, z) => a - z)[overlapping.length - maxBannersPerCity]!;
-    throw conflict(`No queda lugar para otro banner en esas fechas. Se libera uno el ${shortWhen(new Date(free))}.`, { reason: "NO_SLOTS" });
+    .where(and(eq(adBanners.cityId, b.cityId), eq(adBanners.status, AdBannerStatus.APPROVED), gt(adBanners.endsAt, wanted.startsAt)));
+  if (peakOverlap(taken, wanted) >= maxBannersPerCity) {
+    throw conflict(`No queda lugar para otro banner en esas fechas. Se libera uno el ${shortWhen(nextFreeStart(taken, wanted, maxBannersPerCity))}.`, { reason: "NO_SLOTS" });
   }
 }
 
 /**
  * Sale publicado. Si no lo aprobó un admin recién, le avisa: es su momento de bajarlo. `b` es la
- * fila bloqueada.
+ * fila bloqueada. Si había pagado más de lo que sale ahora (lo corrigió con un paquete más barato), la
+ * diferencia va a favor en su liquidación (ADR 0128).
  */
 export async function publishBanner(tx: DbOrTx, b: AdBannerRow, paidMinor: number, byAdmin: boolean, now = new Date()): Promise<AdBannerRow> {
+  const left = Math.max(0, paidMinor - b.priceMinor);
+  if (left > 0) await adjustForAd(tx, b.merchantId, -left, `Pago de más por el banner «${b.title}»`, null);
   const [row] = await tx
     .update(adBanners)
-    .set({ status: AdBannerStatus.APPROVED, rejectionReason: null, paidMinor, ...datesFrom(b, now), approvedAt: now, updatedAt: now })
+    .set({ status: AdBannerStatus.APPROVED, rejectionReason: null, paidMinor: paidMinor - left, ...datesFrom(b, now), approvedAt: now, updatedAt: now })
     .where(eq(adBanners.id, b.id))
     .returning();
-  await notifyMerchant(tx, row!, "Tu banner está publicado", row!.startsAt > now ? "Sale solo en la fecha que elegiste." : "Ya se ve en el inicio de la app.");
+  await notifyMerchant(tx, row!, "Tu banner está publicado", `${row!.startsAt > now ? "Sale solo en la fecha que elegiste." : "Ya se ve en el inicio de la app."}${left > 0 ? ` Te quedaron ${formatARSWhole(left)} a favor en tu liquidación.` : ""}`);
   if (!byAdmin) {
     const name = (await getMerchantNames(tx, [b.merchantId])).get(b.merchantId) ?? "Un comercio";
     const imageUrl = mediaUrl(b.imagePath);
@@ -517,6 +532,7 @@ export async function approveBanner(
       await notifyMerchant(tx, row!, "Tu banner está aprobado", `Pagá ${formatARSWhole(due)} y sale publicado al instante.`);
       return bannerDto(tx, row!);
     }
+    if (due > 0) await assertMerchantVisible(tx, b.merchantId, b.cityId);
     await chargeAdFee(tx, b.merchantId, due, `Banner «${b.title}» (${adDurationLabel(hoursOf(b.startsAt, b.endsAt))}, ${formatARSWhole(due)})`, actor.userId);
     return bannerDto(tx, await publishBanner(tx, b, b.paidMinor + due, actor.userId !== null, now));
   });
@@ -570,8 +586,10 @@ export async function listCityBanners(db: Db, citySlug: string, now = new Date()
   // Solo de comercios aprobados (uno suspendido deja de mostrarse).
   const merchants = await listApprovedMerchantsInCity(db, citySlug, { merchantIds: [...new Set(rows.map((r) => r.merchantId))], now });
   const bySlug = new Map((merchants ?? []).map((m) => [m.id, m]));
-  const opens = await bannerProducts(db, rows);
+  const [opens, offersOn] = await Promise.all([bannerProducts(db, rows), visibleOfferIds(db, rows.flatMap((b) => b.promotionId ?? []), now)]);
   return rows.flatMap((b) => {
+    // Una oferta pausada, terminada o sin productos no se promociona: el cliente no la encontraría (ADR 0128).
+    if (b.target === AdTarget.OFFER && !offersOn.has(b.promotionId ?? "")) return [];
     const m = bySlug.get(b.merchantId);
     // Un comercio cerrado no se publicita (ADR 0073).
     return m && m.openNow && b.imagePath ? [{ id: b.id, imageUrl: mediaUrl(b.imagePath)!, title: b.title, merchant: { slug: m.slug, name: m.displayName }, productId: opens.get(b.id) ?? null }] : [];
