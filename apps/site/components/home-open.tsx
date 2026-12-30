@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- las fotos las sirve la API */
-import { formatARSWhole, offerConditions } from "@pedilo/domain";
+import { formatARSWhole, offerConditions, thumbnailUrl } from "@pedilo/domain";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -140,7 +140,7 @@ function Moment({ moment }: { moment: NonNullable<Awaited<ReturnType<typeof getM
           {moment.products.slice(0, 8).map((p) => (
             <li key={p.productId}>
               <Link href={`/tostado/${p.merchant.slug}#p-${p.productId}`}>
-                {p.imageUrl && <img src={p.imageUrl} alt="" loading="lazy" />}
+                {p.imageUrl && <img src={thumbnailUrl(p.imageUrl)} alt="" loading="lazy" />}
                 <strong>{p.name}</strong>
                 <span className="price">{formatARSWhole(p.fromPriceMinor)}</span>
                 <span className="meta">{p.merchant.name}</span>

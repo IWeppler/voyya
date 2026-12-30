@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
-import posthog from "posthog-js";
+import { posthog } from "@/lib/posthog";
 
 /**
  * Sentry en el navegador (ADR 0061). Sin `NEXT_PUBLIC_SENTRY_DSN` no hace nada.
@@ -12,7 +12,7 @@ const host = process.env.NEXT_PUBLIC_POSTHOG_HOST?.trim();
 let posthogInitialized = false;
 
 if (token && host) {
-  posthog.init(token, {
+  void posthog.init(token, {
     api_host: host,
     defaults: "2026-08-30",
     capture_exceptions: true,
@@ -33,12 +33,25 @@ Sentry.init({
   environment,
   // Local, todas las trazas; en producción, una de cada diez.
   tracesSampleRate: environment === "production" ? 0.1 : 1.0,
-  integrations: [Sentry.replayIntegration({ maskAllText: true, maskAllInputs: true, blockAllMedia: true })],
   // Replay del 10% de las sesiones y de todas las que tienen un error.
   replaysSessionSampleRate: 0.1,
   replaysOnErrorSampleRate: 1.0,
   dataCollection: { userInfo: false },
 });
+
+/**
+ * El grabador pesa decenas de KB y no hace falta para mostrar la pantalla: se suma cuando la página
+ * terminó de cargar. Un error de antes llega igual a Sentry, sin grabación.
+ */
+function startReplay() {
+  void import("@/lib/sentry-replay")
+    .then(({ replayIntegration }) => Sentry.addIntegration(replayIntegration({ maskAllText: true, maskAllInputs: true, blockAllMedia: true })))
+    .catch(() => undefined);
+}
+if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
+  if (document.readyState === "complete") startReplay();
+  else window.addEventListener("load", startReplay, { once: true });
+}
 
 export function onRouterTransitionStart(
   ...args: Parameters<typeof Sentry.captureRouterTransitionStart>
@@ -46,6 +59,6 @@ export function onRouterTransitionStart(
   Sentry.captureRouterTransitionStart(...args);
 
   if (posthogInitialized) {
-    posthog.capture("$pageview");
+    void posthog.capture("$pageview");
   }
 }

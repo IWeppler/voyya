@@ -3,7 +3,7 @@
 import type { OrderStatus } from "@pedilo/api-client";
 import { type FulfillmentType, type MerchantOrderAction, orderStatusAfterAction } from "@pedilo/domain";
 import { MoreH as Ellipsis, Loader as LoaderCircle } from "reicon-react";
-import posthog from "posthog-js";
+import { posthog } from "@/lib/posthog";
 import { type ReactNode, useState } from "react";
 
 import { Button } from "@/components/ui/button";

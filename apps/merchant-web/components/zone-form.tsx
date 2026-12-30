@@ -3,7 +3,7 @@
 import type { DeliveryZone } from "@pedilo/api-client";
 import { formKey, type FormState, initialFormState, minorToPesosInput } from "@pedilo/web-utils";
 import Link from "next/link";
-import posthog from "posthog-js";
+import { posthog } from "@/lib/posthog";
 import { useActionState } from "react";
 
 import { FormField, fieldA11y } from "@/components/form-field";

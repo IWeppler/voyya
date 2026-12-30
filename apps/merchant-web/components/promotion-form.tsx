@@ -4,7 +4,7 @@ import { formatARSWhole } from "@pedilo/domain";
 import { formKey, type FormState, initialFormState, minorToPesosInput, parsePesosToMinor } from "@pedilo/web-utils";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import posthog from "posthog-js";
+import { posthog } from "@/lib/posthog";
 import { type ComponentProps, useActionState, useState, useTransition } from "react";
 
 import { FormField, fieldA11y } from "@/components/form-field";

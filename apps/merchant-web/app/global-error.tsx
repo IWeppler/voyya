@@ -1,7 +1,7 @@
 "use client";
 
 import * as Sentry from "@sentry/nextjs";
-import posthog from "posthog-js";
+import { posthog } from "@/lib/posthog";
 import { useEffect } from "react";
 
 /** Error que rompió hasta el layout raíz: se manda a Sentry (ADR 0061) y se ofrece recargar. */

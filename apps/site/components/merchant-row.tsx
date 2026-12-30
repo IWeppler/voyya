@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- las fotos las sirve la API, ya achicadas */
 import type { CityMerchant } from "@pedilo/api-client";
+import { thumbnailUrl } from "@pedilo/domain";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -7,7 +8,7 @@ import { rubroArt } from "@/lib/art";
 import { closedLabel, deliveryLabel, etaLabel, ratingLabel } from "@/lib/format";
 
 export function Photo({ url, rubro }: { url: string | null; rubro: string | undefined }) {
-  return url ? <img src={url} alt="" loading="lazy" className="photo" /> : <Image src={rubroArt(rubro)} alt="" sizes="120px" className="art" />;
+  return url ? <img src={thumbnailUrl(url)} alt="" loading="lazy" className="photo" /> : <Image src={rubroArt(rubro)} alt="" sizes="120px" className="art" />;
 }
 
 /** Fila de la lista, como en la app: foto de 88 px, nombre, calificación, demora, envío y si abre. */

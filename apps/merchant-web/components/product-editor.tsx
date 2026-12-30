@@ -4,7 +4,7 @@ import type { MenuProduct, MenuSection, ProductBody } from "@pedilo/api-client";
 import { type FormState, initialFormState, minorToPesosInput, parsePesosToMinor } from "@pedilo/web-utils";
 import { ChevronDown, ImagePlus, Plus, Trash6 as Trash2 } from "reicon-react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import { posthog } from "@/lib/posthog";
 import { startTransition, useActionState, useRef, useState } from "react";
 
 import { CatalogPicker, type KnownProduct, type SearchFn } from "@/components/catalog-picker";

@@ -14,7 +14,7 @@ import {
 } from "@pedilo/web-utils";
 import { Download, DocumentText2 as FileSpreadsheet, Upload } from "reicon-react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import { posthog } from "@/lib/posthog";
 import { useMemo, useState, useTransition } from "react";
 
 import { NativeSelect } from "@/components/native-select";

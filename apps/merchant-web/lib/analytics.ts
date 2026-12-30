@@ -2,14 +2,14 @@
 
 import { AnalyticsSession, type AnalyticsEventName, type AnalyticsEvents } from "@pedilo/domain";
 import { isSetupSlug } from "@pedilo/web-utils";
-import posthog from "posthog-js";
+import { posthog } from "@/lib/posthog";
 
 let initialized = false;
 export function initializeAnalytics(): void {
   const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
   if (initialized || !key) return;
   initialized = true;
-  posthog.init(key, {
+  void posthog.init(key, {
     api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com",
     opt_out_capturing_by_default: true, autocapture: false, capture_pageview: false,
     capture_pageleave: false, disable_session_recording: true, disable_surveys: true,
@@ -28,11 +28,11 @@ export function initializeAnalytics(): void {
 }
 
 export const analyticsSession = new AnalyticsSession(process.env.NEXT_PUBLIC_POSTHOG_KEY ? {
-  optIn: () => { posthog.opt_in_capturing({ captureEventName: false }); },
-  optOut: () => { posthog.opt_out_capturing(); },
-  identify: (id) => { posthog.identify(id); },
-  reset: () => { posthog.reset(); },
-  capture: (event, properties) => { posthog.capture(event, properties); },
+  optIn: () => posthog.optIn(),
+  optOut: () => posthog.optOut(),
+  identify: (id) => posthog.identify(id),
+  reset: () => posthog.reset(),
+  capture: (event, properties) => { void posthog.capture(event, properties); },
 } : null, "merchant");
 
 export function track<E extends AnalyticsEventName>(event: E, properties: AnalyticsEvents[E]): void {

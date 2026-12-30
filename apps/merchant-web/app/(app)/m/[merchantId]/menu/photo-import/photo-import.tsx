@@ -12,7 +12,7 @@ import {
 } from "@pedilo/web-utils";
 import { Camera, Loader as Loader2, Scan as ScanText, X } from "reicon-react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import { posthog } from "@/lib/posthog";
 import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
