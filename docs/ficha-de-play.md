@@ -41,7 +41,7 @@ PAGÁS COMO TE QUEDE CÓMODO
 Efectivo, transferencia o Mercado Pago, según lo que acepte cada comercio. Ves el total antes de confirmar.
 
 SEGUÍ TU PEDIDO
-Te avisamos cuando el comercio lo acepta, cuando está listo para retirar o cuando sale para tu casa. Si lo lleva un repartidor de Voyya, ves en el mapa por dónde viene.
+Te avisamos cuando el comercio lo acepta, cuando está listo para retirar o cuando sale para tu casa. Si lo lleva un repartidor de Voyya, podés ver por dónde viene.
 
 HABLÁ SIN DAR TU TELÉFONO
 Escribile al comercio o al repartidor desde el pedido. Podés denunciar o bloquear una conversación.
@@ -121,7 +121,7 @@ Antes de sacarlas: batería cargada, sin notificaciones, modo claro, y comercios
 | 1 | Inicio con comercios abiertos | Oferta con lo que se cobra |
 | 2 | Menú de un comercio | Envío en curso |
 | 3 | Carrito con las formas de pago | Aviso de ubicación |
-| 4 | Seguimiento con el mapa | Chat con el cliente |
+| 4 | Seguimiento del pedido | Chat con el cliente |
 | 5 | Chat con el comercio | Ganancias |
 
 ## Contenido de la app

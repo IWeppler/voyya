@@ -3,17 +3,24 @@ import { Platform, Pressable, StyleSheet, View } from "react-native";
 import MapView, { PROVIDER_GOOGLE } from "react-native-maps";
 
 import { MapPin } from "@/components/map-pin";
+import { PinRow } from "@/components/pin-row";
 import { Text } from "@/components/text";
+import { mapsEnabled } from "@/lib/config";
 import { radius, space, useTheme } from "@/lib/theme";
 
 /** Zoom de cuadra, como el selector. */
 const DELTA = 0.003;
 
+/** Con los mapas apagados (ADR 0131), el punto se muestra como una fila. */
+export function PinPreview({ pin, onPress }: { pin: LatLng; onPress: () => void }) {
+  return mapsEnabled ? <PinMap pin={pin} onPress={onPress} /> : <PinRow onPress={onPress} />;
+}
+
 /**
  * El punto de entrega ya marcado, en un mapa chico y quieto: se ve de un vistazo si quedó en la
  * casa. Tocarlo abre el selector para corregirlo. En Android usa el modo liviano (una imagen).
  */
-export function PinPreview({ pin, onPress }: { pin: LatLng; onPress: () => void }) {
+function PinMap({ pin, onPress }: { pin: LatLng; onPress: () => void }) {
   const t = useTheme();
   return (
     <Pressable

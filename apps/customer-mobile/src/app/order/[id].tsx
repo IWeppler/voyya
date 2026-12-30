@@ -13,7 +13,7 @@ import * as Clipboard from "expo-clipboard";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -39,7 +39,7 @@ import { describeSlot } from "@/components/slot-picker";
 import { Badge, Button, ErrorState, Loading } from "@/components/ui";
 import { useAccount } from "@/lib/account";
 import { api, useAccountOrders, useOrder } from "@/lib/api";
-import { API_URL } from "@/lib/config";
+import { API_URL, mapsEnabled } from "@/lib/config";
 import { useReorder } from "@/lib/reorder";
 import { googleMapsUrl, locationAgeLabel } from "@/lib/courier-location";
 import { useLiveChannel } from "@/lib/live";
@@ -203,10 +203,10 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
   const courier = o.tracking?.courier ?? null;
   const courierLocation = o.tracking?.courierLocation ?? null;
 
-  // Mapa arriba (ADR 0057): el local, la casa y el repartidor. En web o sin ubicaciones, sin mapa.
+  // Mapa arriba (ADR 0057): el local, la casa y el repartidor. Con los mapas apagados (ADR 0131) o sin ubicaciones, sin mapa.
   const mapStore = o.branchLocation;
   const mapHome = o.fulfillmentType === "DELIVERY" ? (o.delivery?.location ?? null) : null;
-  const showMap = Platform.OS !== "web" && !failed && (mapStore !== null || mapHome !== null);
+  const showMap = mapsEnabled && !failed && (mapStore !== null || mapHome !== null);
 
   // Retiro listo: la franja es «ya»; se dice en el mensaje, no como horario.
   const eta = o.eta && o.eta.from !== o.eta.to ? o.eta : null;
@@ -301,12 +301,12 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
               </View>
             </View>
           )}
-          {courier && courierLocation && Platform.OS === "web" && (
+          {courier && courierLocation && !mapsEnabled && (
             <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(googleMapsUrl(courierLocation))}>
               <Text style={[styles.infoTitle, { color: t.primary }]}>Ver dónde está {courier.name} en el mapa</Text>
             </Pressable>
           )}
-          {courier && courierLocation && Platform.OS !== "web" && (
+          {courier && courierLocation && mapsEnabled && (
             <Text style={[styles.meta, { color: t.muted }]}>Ubicación en el mapa {locationAgeLabel(courierLocation.recordedAt)}</Text>
           )}
           {courier && !courierLocation && CUSTOMER_TRACKING_STATUSES.includes(o.tracking.status as DeliveryStatus) && (

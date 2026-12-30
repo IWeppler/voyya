@@ -33,6 +33,7 @@ import { afterPlacing, CardRejected, createCheckoutPayment, EarlierOrderFinished
 import { useDeliveryAddress } from "@/lib/addresses";
 import { useRequireAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth";
+import { mapsEnabled } from "@/lib/config";
 import { positionIfAllowed } from "@/lib/current-position";
 import { etaLabel } from "@/lib/merchant-labels";
 import { useMyOrders } from "@/lib/my-orders";
@@ -65,6 +66,10 @@ const newCheckoutPayment = () =>
     onCardUsed: () => setEnteredCard(null),
   });
 
+const NEEDS_PIN = mapsEnabled
+  ? "Marcá tu dirección en el mapa para calcular el envío."
+  : "Marcá la ubicación de tu dirección para calcular el envío.";
+
 /** Mensajes para los errores de negocio de POST /v1/public/orders (ADR 0007). */
 const REASON_MESSAGES: Record<string, string> = {
   BRANCH_CLOSED: "El comercio cerró hace un momento. Probá más tarde.",
@@ -87,7 +92,7 @@ const REASON_MESSAGES: Record<string, string> = {
   COUPON_NOT_APPLICABLE: "Este cupón no aplica a los productos de tu pedido.",
   PICKUP_NOT_AVAILABLE: "El comercio no acepta retiro en el local.",
   DELIVERY_NOT_AVAILABLE: "El comercio no hace envíos.",
-  LOCATION_REQUIRED: "Marcá tu dirección en el mapa para calcular el envío.",
+  LOCATION_REQUIRED: NEEDS_PIN,
   OUT_OF_ZONE: "Tu dirección queda fuera de la zona de envío del comercio.",
   WRONG_ZONE: "Tu dirección queda en otra zona de envío. Revisá el costo y confirmá de nuevo.",
   AGE_CONFIRMATION_REQUIRED: "Confirmá que sos mayor de 18 para pedir estos productos.",
@@ -465,7 +470,7 @@ export default function CartScreen() {
         : recipientInvalid
           ? "Completá el nombre y un teléfono válido de quien recibe."
         : needsPin
-          ? "Marcá tu dirección en el mapa para calcular el envío."
+          ? NEEDS_PIN
           : outOfZone
             ? "Tu dirección queda fuera de la zona de envío."
             : belowMinimum && zone
@@ -643,11 +648,11 @@ export default function CartScreen() {
                 {needsPin && address && (
                   <DetailRow
                     icon="delivery"
-                    title="Marcá tu casa en el mapa"
+                    title={mapsEnabled ? "Marcá tu casa en el mapa" : "Marcá la ubicación de tu casa"}
                     detail="Lo necesitamos para calcular el envío"
                     detailTone="danger"
                     action="Marcar"
-                    actionLabel="Marcar la dirección en el mapa"
+                    actionLabel={mapsEnabled ? "Marcar la dirección en el mapa" : "Marcar la ubicación de la dirección"}
                     onAction={() => router.push({ pathname: "/address-edit", params: { id: address.id } })}
                   />
                 )}
