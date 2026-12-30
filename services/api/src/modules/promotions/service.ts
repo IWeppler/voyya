@@ -467,10 +467,10 @@ export async function resolveOrderPromotion(
   const now = req.now ?? new Date();
   const offers = await liveOffers(db, { merchantIds: [req.merchantId] }, now);
   // Ofertas con límite por cliente que ya agotó: no cuentan.
-  const usable: Array<{ row: PromotionRow; productIds: string[] | null }> = [];
-  for (const o of offers) {
-    if (o.row.perCustomerLimit === null || (await customerUses(db, o.row.id, req.customerUserId, req.customerPhone)) < o.row.perCustomerLimit) usable.push(o);
-  }
+  const available = await Promise.all(
+    offers.map(async ({ row }) => row.perCustomerLimit === null || (await customerUses(db, row.id, req.customerUserId, req.customerPhone)) < row.perCustomerLimit),
+  );
+  const usable = offers.filter((_, i) => available[i]);
   const best = bestPromotion(
     usable.map((o) => ({ ...toRule(o.row, o.productIds), source: o.row })),
     req.lines,
