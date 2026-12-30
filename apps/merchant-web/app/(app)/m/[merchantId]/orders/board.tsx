@@ -107,7 +107,7 @@ export function OrderBoard({ orders }: { orders: BoardOrder[] }) {
           <section key={col.key} aria-label={col.title} className="grid grid-cols-1 gap-2.5">
             {/* Fijo al scrollear: en una columna larga se sigue sabiendo dónde estás. En una
                 sola columna lo reemplazan las pestañas. */}
-            <h2 className="sticky top-14 z-10 hidden items-center gap-2 bg-background/95 py-1.5 text-sm font-semibold backdrop-blur @3xl:flex">
+            <h2 className="sticky top-[calc(3.5rem+var(--strip,0px))] z-10 hidden items-center gap-2 bg-background/95 py-1.5 text-sm font-semibold backdrop-blur @3xl:flex">
               <span className={cn("size-2.5 rounded-full", TONE[col.tones.at(-1)!].dot)} aria-hidden />
               {col.title}
               <span className="font-normal text-muted-foreground tabular-nums">{lists[i]!.length}</span>

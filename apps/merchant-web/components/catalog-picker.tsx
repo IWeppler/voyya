@@ -5,6 +5,7 @@ import { Loader as Loader2, BoxSearch as PackageSearch, Search } from "reicon-re
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export type SearchFn = (q: string) => Promise<{ items: MasterCatalogItem[] } | { error: string }>;
@@ -30,6 +31,7 @@ export function CatalogPicker({
   onMissingCode,
   known,
   menuHref,
+  drinksOnly,
 }: {
   search: SearchFn;
   onPick: (item: MasterCatalogItem) => void;
@@ -38,7 +40,10 @@ export function CatalogPicker({
   known: KnownProduct[];
   /** `/m/{id}/menu`: para abrir el producto que ya tiene. */
   menuHref: string;
+  /** Comida: del catálogo solo le sirven las bebidas, así que el buscador no se pone adelante (ADR 0133). */
+  drinksOnly: boolean;
 }) {
+  const [open, setOpen] = useState(!drinksOnly);
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<MasterCatalogItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -97,10 +102,17 @@ export function CatalogPicker({
 
   const knownFor = (item: MasterCatalogItem) => known.find((k) => k.barcode && sameCode(k.barcode, item.barcode));
 
+  if (!open) {
+    return (
+      <Button type="button" variant="outline" className="justify-self-start" onClick={() => setOpen(true)}>
+        <Search aria-hidden /> ¿Es una bebida? Buscala en el catálogo
+      </Button>
+    );
+  }
   return (
     <div className="grid gap-2">
       <label htmlFor="catalog-search" className="text-sm font-medium">
-        Buscar en el catálogo de Voyya
+        {drinksOnly ? "Buscar una bebida" : "Buscar en el catálogo de Voyya"}
       </label>
       <div className="relative max-w-xl">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -109,7 +121,7 @@ export function CatalogPicker({
           value={query}
           autoFocus
           autoComplete="off"
-          placeholder="Nombre o código de barras (podés escanearlo)"
+          placeholder={drinksOnly ? "Coca-Cola 1,5 L, cerveza Quilmes…" : "Nombre o código de barras (podés escanearlo)"}
           className="pl-8"
           aria-describedby="catalog-search-hint"
           onChange={(e) => {

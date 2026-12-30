@@ -72,6 +72,13 @@ export interface MenuProblem {
 const validPrice = (n: number) => Number.isSafeInteger(n) && n >= 0 && n <= MenuLimits.MAX_PRICE_MINOR;
 const norm = (s: string) => s.trim().toLocaleLowerCase("es");
 
+/**
+ * Cargado sin precio (ADR 0133): no se puede vender ni se muestra hasta que lo tenga. Con variantes u
+ * opciones, $0 es un precio de verdad: el total sale de lo que se elige.
+ */
+export const needsPrice = (p: { priceMinor: number; variants: readonly unknown[]; modifierGroups: readonly unknown[] }): boolean =>
+  p.priceMinor === 0 && p.variants.length === 0 && p.modifierGroups.length === 0;
+
 /** Reglas de un producto completo. Lista vacía = válido. */
 export function validateMenuProduct(doc: MenuProductDoc): MenuProblem[] {
   const problems: MenuProblem[] = [];

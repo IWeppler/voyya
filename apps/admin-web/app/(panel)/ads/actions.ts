@@ -34,6 +34,18 @@ export async function rejectBanner(bannerId: string, reason: string): Promise<Fo
   return { saved: true };
 }
 
+/** Llegó la transferencia: la publicidad sale como si la hubieran pagado con Mercado Pago (ADR 0132). */
+export async function confirmTransfer(kind: "banner" | "featured", id: string): Promise<FormState> {
+  try {
+    if (kind === "banner") await adminCall((api) => api.POST("/v1/admin/banners/{bannerId}/confirm-transfer", { params: { path: { bannerId: id } } }));
+    else await adminCall((api) => api.POST("/v1/admin/featured/{id}/confirm-transfer", { params: { path: { id } } }));
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  refreshAds();
+  return { saved: true };
+}
+
 /** Moderación de la imagen propia de una oferta (ADR 0103). No se cobra: solo se aprueba o se rechaza. */
 export async function approvePromoImage(promotionId: string): Promise<FormState> {
   try {

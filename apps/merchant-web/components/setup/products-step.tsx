@@ -28,6 +28,9 @@ export interface SetupProduct {
 /** Foto, nombre, precio y tipo: lo mínimo para vender y que lo encuentren. El resto se completa después en el catálogo. */
 export function ProductsStep({
   products,
+  unpriced,
+  starterHref,
+  catalogHref,
   productTypes,
   add,
   remove,
@@ -38,6 +41,11 @@ export function ProductsStep({
   nextHref,
 }: {
   products: SetupProduct[];
+  /** Cargados sin precio (ADR 0133): no se ven hasta que lo tengan. */
+  unpriced: number;
+  /** Armar el catálogo con propuestas, si hay algo para ofrecerle. */
+  starterHref: string | null;
+  catalogHref: string;
   productTypes: ProductType[];
   add: (prev: FormState, formData: FormData) => Promise<FormState>;
   remove: (productId: string) => Promise<string | null>;
@@ -87,6 +95,25 @@ export function ProductsStep({
 
   return (
     <>
+      {starterHref && products.length === 0 && unpriced === 0 && (
+        <div className="grid justify-items-start gap-3 rounded-2xl border p-4 sm:p-5">
+          <div className="grid gap-1">
+            <h2 className="font-semibold">Empezá con el catálogo casi armado</h2>
+            <p className="text-sm text-pretty text-muted-foreground">Elegí qué vendés y te proponemos los productos.</p>
+          </div>
+          <Link href={starterHref} className={buttonVariants({ size: "lg" })}>
+            Armar mi catálogo
+          </Link>
+        </div>
+      )}
+      {unpriced > 0 && (
+        <p className="rounded-xl bg-muted px-4 py-3 text-sm text-pretty">
+          {unpriced === 1 ? "Hay 1 producto sin precio: todavía no se ve." : `Hay ${unpriced} productos sin precio: todavía no se ven.`}{" "}
+          <Link href={catalogHref} className="font-medium underline underline-offset-4">
+            Poner precios
+          </Link>
+        </p>
+      )}
       <form
         ref={form}
         // onSubmit + startTransition: si algo falla, React no borra lo escrito.
@@ -160,13 +187,21 @@ export function ProductsStep({
             />
           </FormField>
         )}
-        <Button type="submit" variant={products.length > 0 ? "outline" : "default"} size="lg" disabled={pending || preparing} className="justify-self-start">
+        <Button type="submit" variant={products.length > 0 || starterHref ? "outline" : "default"} size="lg" disabled={pending || preparing} className="justify-self-start">
           {pending ? "Agregando…" : "Agregar producto"}
         </Button>
       </form>
 
       <p className="text-sm text-muted-foreground">
         ¿Tenés muchos?{" "}
+        {starterHref && (products.length > 0 || unpriced > 0) && (
+          <>
+            <Link href={starterHref} className="font-medium text-foreground underline underline-offset-4">
+              Que te propongamos más
+            </Link>
+            .{" "}
+          </>
+        )}
         {photoImportHref && (
           <>
             <Link href={photoImportHref} className="font-medium text-foreground underline underline-offset-4">

@@ -11,13 +11,13 @@ import { type ComponentProps, type DragEvent, useActionState, useEffect, useRef,
 import { AdCropFrame, type Focus } from "@/components/ad-crop-frame";
 import { AdPhonePreview } from "@/components/ad-phone-preview";
 import { AdSubjectPicker, choiceCard, sameSubject } from "@/components/ad-subject-picker";
+import { DateTimePicker } from "@/components/date-time-picker";
 import { FormField, fieldA11y } from "@/components/form-field";
 import { NativeSelect } from "@/components/native-select";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { isoToLocalInput, localInputToIso } from "@/lib/datetime";
 import { MenuImageError, shrinkPhoto } from "@/lib/menu-images";
 import { cn } from "@/lib/utils";
@@ -28,7 +28,7 @@ export interface AdSpecs {
   recommendedWidth: number;
   recommendedHeight: number;
   packages: AdPackage[];
-  /** Se paga con Mercado Pago antes de salir; si no, va a la liquidación semanal (ADR 0105). */
+  /** Se paga (con Mercado Pago o transferencia) antes de salir; si no, va a la liquidación semanal (ADR 0105). */
   payOnline: boolean;
 }
 
@@ -77,6 +77,7 @@ export function AdEditor(props: ComponentProps<typeof Editor>) {
 function Editor({
   action,
   banner,
+  featuredAgain,
   subjects,
   cities,
   specs,
@@ -85,6 +86,8 @@ function Editor({
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   banner?: Banner;
+  /** Repetir un destacado que terminó. */
+  featuredAgain?: { hours: number | null; cityId: string | null };
   subjects: AdSubject[];
   cities: Array<{ id: string; name: string }>;
   specs: AdSpecs;
@@ -94,7 +97,7 @@ function Editor({
   const [state, formAction] = useActionState(action, initialFormState);
   const err = state.fieldErrors ?? {};
   const form = useRef<HTMLFormElement>(null);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(featuredAgain ? 1 : 0);
   const [stepError, setStepError] = useState<string | null>(null);
 
   // 1. Qué
@@ -106,10 +109,12 @@ function Editor({
   // 2. Dónde y cuánto
   const packagesOf = (p: AdPlacement) => specs.packages.filter((x) => x.placement === p);
   const places = PLACES.filter((p) => packagesOf(p.placement).length > 0 && (!banner || p.placement === AdPlacement.BANNER));
-  const [placement, setPlacement] = useState<AdPlacement>(places[0]?.placement ?? AdPlacement.BANNER);
+  const [placement, setPlacement] = useState<AdPlacement>(
+    (featuredAgain && places.find((p) => p.placement === AdPlacement.FEATURED)?.placement) ?? places[0]?.placement ?? AdPlacement.BANNER,
+  );
   const packages = packagesOf(placement);
-  const [chosenHours, setHours] = useState<number | null>(banner?.hours ?? null);
-  const [cityId, setCityId] = useState(banner?.cityId ?? cities[0]?.id ?? "");
+  const [chosenHours, setHours] = useState<number | null>(banner?.hours ?? featuredAgain?.hours ?? null);
+  const [cityId, setCityId] = useState(banner?.cityId ?? featuredAgain?.cityId ?? cities[0]?.id ?? "");
   const [now] = useState(() => Date.now());
   const [later, setLater] = useState(() => banner !== undefined && new Date(banner.startsAt).getTime() > now);
   const [startsAt, setStartsAt] = useState(() => isoToLocalInput(later ? banner!.startsAt : new Date(now).toISOString()));
@@ -431,14 +436,7 @@ function Editor({
             </div>
             {later && (
               <FormField id="startsAt" label="Desde" error={err.startsAt}>
-                <Input
-                  {...fieldA11y("startsAt", err.startsAt)}
-                  type="datetime-local"
-                  min={isoToLocalInput(new Date(now).toISOString())}
-                  value={startsAt}
-                  onChange={(e) => setStartsAt(e.target.value)}
-                  className="sm:max-w-xs"
-                />
+                <DateTimePicker {...fieldA11y("startsAt", err.startsAt)} min={isoToLocalInput(new Date(now).toISOString())} value={startsAt} onChange={setStartsAt} />
               </FormField>
             )}
             <p className="text-sm text-pretty text-muted-foreground" suppressHydrationWarning>
@@ -559,8 +557,8 @@ function Editor({
                 </SubmitButton>
               </>
             ) : (
-              <SubmitButton key="buy" pendingText={online ? "Abriendo Mercado Pago…" : "Destacando…"}>
-                {online ? `Pagar ${price} con Mercado Pago` : "Destacar mi comercio"}
+              <SubmitButton key="buy" pendingText={online ? "Un momento…" : "Destacando…"}>
+                {online ? `Ir a pagar ${price}` : "Destacar mi comercio"}
               </SubmitButton>
             )}
             <Link href={`/m/${merchantId}/banners`} className={cn(buttonVariants({ variant: "ghost" }), "ml-auto", step === 2 && "max-sm:hidden")}>
@@ -571,10 +569,10 @@ function Editor({
             <p className="text-sm text-pretty text-muted-foreground">
               {isBanner
                 ? specs.payOnline
-                  ? "Revisamos la imagen en segundos. Después pagás con Mercado Pago y sale publicado."
+                  ? "Revisamos la imagen en segundos. Después pagás con Mercado Pago o transferencia y sale publicado."
                   : "Revisamos la imagen y sale publicado. Se suma a tu liquidación semanal."
                 : specs.payOnline
-                  ? "Apenas se acredita el pago, tu comercio pasa a los primeros lugares."
+                  ? "Pagás con Mercado Pago o transferencia, y tu comercio pasa a los primeros lugares."
                   : "Se suma a tu liquidación semanal."}
             </p>
           )}
@@ -582,7 +580,7 @@ function Editor({
       </div>
 
       {/* En el celular solo ayuda a elegir el lugar: con la imagen ya está el recorte, grande. */}
-      <aside className={cn("grid justify-items-center gap-3 lg:sticky lg:top-20", step !== 1 && "max-lg:hidden")} aria-label="Vista previa">
+      <aside className={cn("grid justify-items-center gap-3 lg:sticky lg:top-[calc(5rem+var(--strip,0px))]", step !== 1 && "max-lg:hidden")} aria-label="Vista previa">
         <p className="text-sm font-medium">Así lo ve el cliente</p>
         <AdPhonePreview placement={placement} merchantName={merchantName} imageUrl={shownUrl} focus={picture ? focus : null} />
         <p className="max-w-[28ch] text-center text-xs text-pretty text-muted-foreground">

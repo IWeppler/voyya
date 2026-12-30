@@ -15,7 +15,7 @@ import {
 import { Download, DocumentText2 as FileSpreadsheet, Upload } from "reicon-react";
 import Link from "next/link";
 import { posthog } from "@/lib/posthog";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 
 import { NativeSelect } from "@/components/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -40,7 +40,16 @@ const ACTION_LABEL = {
  * Importar el catálogo desde una planilla (ADR 0041): subir CSV o Excel → elegir qué columna es
  * cada dato → vista previa con lo que va a pasar en cada fila → importar.
  */
-export function ImportWizard({ merchantId }: { merchantId: string }) {
+export function ImportWizard({
+  merchantId,
+  onDirty,
+  onDone,
+}: {
+  merchantId: string;
+  /** En el modal del catálogo: avisa si cerrar perdería algo, y cierra al terminar. */
+  onDirty?: (dirty: boolean) => void;
+  onDone?: () => void;
+}) {
   const [fileName, setFileName] = useState<string | null>(null);
   const [table, setTable] = useState<Cell[][] | null>(null);
   const [hasHeader, setHasHeader] = useState(true);
@@ -50,6 +59,9 @@ export function ImportWizard({ merchantId }: { merchantId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [pending, startTransition] = useTransition();
+
+  const dirty = pending || (fileName !== null && done === null);
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
 
   const columns = useMemo(() => {
     if (!table) return [];
@@ -164,9 +176,13 @@ export function ImportWizard({ merchantId }: { merchantId: string }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          <Link href={`/m/${merchantId}/menu`} className={buttonVariants()}>
-            Ver el catálogo
-          </Link>
+          {onDone ? (
+            <Button onClick={onDone}>Ver el catálogo</Button>
+          ) : (
+            <Link href={`/m/${merchantId}/menu`} className={buttonVariants()}>
+              Ver el catálogo
+            </Link>
+          )}
           <Button variant="outline" onClick={reset}>
             Importar otra planilla
           </Button>

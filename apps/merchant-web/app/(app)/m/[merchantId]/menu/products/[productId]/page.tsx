@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { needsPrice } from "@pedilo/domain";
 import { Suspense } from "react";
 
 import { ImageUpload } from "@/components/image-upload";
@@ -52,7 +53,7 @@ async function EditProduct({ params, searchParams }: Pick<Props, "params" | "sea
       productTypes={productTypes}
       product={product}
       cancelHref={`/m/${merchantId}/menu`}
-        comboChoices={menu.products.filter((p) => p.active && p.comboItems.length === 0).map((p) => ({ id: p.id, name: p.name }))}
+        comboChoices={menu.products.filter((p) => p.active && !needsPrice(p) && p.comboItems.length === 0).map((p) => ({ id: p.id, name: p.name }))}
       />
     </>
   );

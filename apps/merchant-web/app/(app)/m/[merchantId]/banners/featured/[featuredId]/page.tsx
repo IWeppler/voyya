@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
+import { TransferButton } from "@/components/transfer-details";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { merchantCall } from "@/lib/api";
@@ -44,7 +45,7 @@ async function Status({ params, searchParams }: Props) {
   const [title, text] = confirming
     ? ["Confirmando tu pago…", "Apenas Mercado Pago lo acredite, tu comercio pasa a los primeros lugares."]
     : {
-        AWAITING_PAYMENT: ["Falta el pago", "Apenas se acredita, tu comercio pasa a los primeros lugares."],
+        AWAITING_PAYMENT: ["Falta el pago", "Con Mercado Pago pasa a los primeros lugares al instante. Con transferencia, cuando la recibimos."],
         LIVE: ["¡Tu comercio está destacado!", `Aparece entre los primeros de la lista hasta el ${formatDateTime(f.endsAt)}.`],
         SCHEDULED: ["¡Listo! Tu destacado está programado", `Sale solo el ${formatDateTime(f.startsAt)}.`],
         ENDED: ["Ya terminó", `Estuvo destacado hasta el ${formatDateTime(f.endsAt)}.`],
@@ -67,7 +68,12 @@ async function Status({ params, searchParams }: Props) {
           {adDurationLabel(f.hours)} · {formatARS(f.priceMinor)}
         </p>
         <div className="flex flex-wrap items-start gap-2">
-          {waiting && !confirming && <PayButton featured merchantId={merchantId} id={featuredId} label={`Pagar ${formatARS(f.priceMinor)} con Mercado Pago`} />}
+          {waiting && !confirming && (
+            <>
+              <PayButton featured merchantId={merchantId} id={featuredId} label={`Pagar ${formatARS(f.priceMinor)} con Mercado Pago`} />
+              <TransferButton amountMinor={f.priceMinor} concept="el destacado de mi comercio" after="Cuando lo recibimos, tu comercio pasa a los primeros lugares y te avisamos." />
+            </>
+          )}
           <Link href={`/m/${merchantId}/banners`} className={buttonVariants({ variant: "outline" })}>
             Ver mi publicidad
           </Link>

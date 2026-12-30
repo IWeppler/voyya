@@ -11,7 +11,7 @@ import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { getMerchantAccess, merchantHiddenReason } from "../merchants/service";
 import type { PaymentsContext } from "../payments/service";
 import { buyFeatured, cancelFeatured, createFeatured, listFeatured, listMerchantFeatured, trackFeatured } from "./featured";
-import { canPayOnline, createBannerCheckout, createFeaturedCheckout, getBannerStatus, getFeaturedStatus } from "./payments";
+import { canPayOnline, confirmBannerTransfer, confirmFeaturedTransfer, createBannerCheckout, createFeaturedCheckout, getBannerStatus, getFeaturedStatus } from "./payments";
 import { AdBannerStatus } from "./schema";
 import {
   approveBanner,
@@ -22,6 +22,7 @@ import {
   listCityBanners,
   listMerchantBanners,
   rejectBanner,
+  repeatBanner,
   setBannerImage,
   setBannerImageFromSubject,
   setBannerPaused,
@@ -314,6 +315,22 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; payments: PaymentsContex
   );
 
   app.post(
+    "/merchants/:merchantId/banners/:bannerId/repeat",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["ads"],
+        summary: "Volver a publicar un banner que terminó",
+        description: "Solo el dueño. Crea un borrador con lo mismo (imagen incluida) para revisarlo y enviarlo. 409 NOT_ENDED.",
+        security,
+        params: bannerParams,
+        response: { 201: bannerSchema, ...errorResponses },
+      },
+    },
+    async (request, reply) => reply.code(201).send(await repeatBanner(db, request.params.merchantId, request.params.bannerId, actorOf(request))),
+  );
+
+  app.post(
     "/merchants/:merchantId/banners/:bannerId/pause",
     {
       onRequest: requireAuth,
@@ -437,7 +454,7 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; payments: PaymentsContex
     "/admin/featured",
     {
       onRequest: requireAdmin,
-      schema: { tags: ["ads"], summary: "Comercios destacados: vigentes, programados y anteriores", security, response: { 200: z.array(featuredSchema), ...errorResponses } },
+      schema: { tags: ["ads"], summary: "Comercios destacados: sin pagar, vigentes, programados y anteriores", security, response: { 200: z.array(featuredSchema), ...errorResponses } },
     },
     () => listFeatured(db),
   );
@@ -473,7 +490,39 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; payments: PaymentsContex
     (request) => cancelFeatured(db, request.params.id, actorOf(request)),
   );
 
+  app.post(
+    "/admin/featured/:id/confirm-transfer",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["ads"],
+        summary: "Confirmar que se recibió la transferencia de un destacado",
+        description: "Sale publicado, como si hubiera pagado con Mercado Pago. 409 NOT_AWAITING_PAYMENT.",
+        security,
+        params: z.object({ id: z.uuid() }),
+        response: { 200: featuredSchema, ...errorResponses },
+      },
+    },
+    (request) => confirmFeaturedTransfer(db, request.params.id, actorOf(request)),
+  );
+
   // --- Moderación ---
+
+  app.post(
+    "/admin/banners/:bannerId/confirm-transfer",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["ads"],
+        summary: "Confirmar que se recibió la transferencia de un banner",
+        description: "Sale publicado, como si hubiera pagado con Mercado Pago. 409 NOT_AWAITING_PAYMENT.",
+        security,
+        params: z.object({ bannerId: z.uuid() }),
+        response: { 200: bannerSchema, ...errorResponses },
+      },
+    },
+    (request) => confirmBannerTransfer(db, request.params.bannerId, actorOf(request)),
+  );
 
   app.get(
     "/admin/banners",

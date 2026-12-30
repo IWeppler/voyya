@@ -61,7 +61,10 @@ export default function PrivacyPage() {
         <h3 className="font-semibold">Si tenés un comercio</h3>
         <List>
           <li>Datos del comercio y de contacto, CUIT o DNI, dirección, menú, ventas y datos de cobro.</li>
-          <li>Si cargás el menú con una foto de tu carta, la imagen la lee un servicio de inteligencia artificial (OpenAI).</li>
+          <li>
+            Si cargás el menú con una foto de tu carta, la imagen la lee un servicio de inteligencia artificial (OpenAI). Si nos pedís que te
+            propongamos productos, ese servicio recibe tu rubro, lo que nos contás que vendés y los nombres de los que ya cargaste.
+          </li>
         </List>
         <h3 className="font-semibold">Si completás un formulario en nuestra web</h3>
         <List>
@@ -99,7 +102,7 @@ export default function PrivacyPage() {
           <li>
             Proveedores que usamos para funcionar: Supabase (cuentas, base de datos y archivos), Fly.io y Vercel
             (servidores), Mercado Pago (pagos), Expo, Apple y Google (notificaciones, ingreso y mapas), Resend (emails),
-            Twilio (código de ingreso por WhatsApp o SMS), OpenAI (lectura de cartas),
+            Twilio (código de ingreso por WhatsApp o SMS), OpenAI (lectura de cartas y propuestas de productos),
             Photon y OpenStreetMap (búsqueda de direcciones y mapa del panel del comercio), PostHog (datos de uso) y Sentry (errores).
           </li>
           <li>Si alguien denuncia un chat, el equipo de Voyya lee esa conversación para decidir qué hacer.</li>

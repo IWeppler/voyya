@@ -100,7 +100,7 @@ export default function TermsPage() {
         <List>
           <li>Cargá información verdadera y mantené al día precios, horarios y disponibilidad.</li>
           <li>Tenés que contar con las habilitaciones que exija tu actividad y cumplir las normas de higiene y de defensa del consumidor.</li>
-          <li>La cuota y los demás cargos se ven en tu panel. Si hay un pago atrasado, el comercio se puede pausar.</li>
+          <li>Los cargos se ven en tu panel. Si hay un pago atrasado, el comercio se puede pausar.</li>
           <li>Usá los datos de los clientes solo para cumplir sus pedidos.</li>
         </List>
       </Section>

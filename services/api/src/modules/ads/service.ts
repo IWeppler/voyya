@@ -165,7 +165,7 @@ export async function loadBanner(db: DbOrTx, merchantId: string, bannerId: strin
   return row;
 }
 
-const bannerDto = async (db: DbOrTx, row: AdBannerRow) => (await toDtos(db, [row]))[0]!;
+export const bannerDto = async (db: DbOrTx, row: AdBannerRow) => (await toDtos(db, [row]))[0]!;
 
 // ---------------------------------------------------------------------------
 // Comercio
@@ -305,6 +305,55 @@ export async function createBanner(db: Db, merchantId: string, input: BannerInpu
     await recordAudit(tx, actor, { action: "ad_banner.create", entityType: "ad_banner", entityId: row!.id, after: values });
     return bannerDto(tx, row!);
   });
+}
+
+/**
+ * Volver a publicar uno que terminó (ADR 0132): un borrador nuevo con lo mismo —qué promociona, la
+ * ciudad, la duración y la imagen—, para revisarlo y enviarlo. El terminado queda con sus números. Si
+ * ya había un borrador igual sin enviar, sigue con ese.
+ */
+export async function repeatBanner(db: Db, merchantId: string, bannerId: string, actor: Actor, now = new Date()): Promise<BannerDto> {
+  await getMerchantAccess(db, merchantId, actor.userId, { owner: true });
+  const old = await loadBanner(db, merchantId, bannerId);
+  if (phaseOf(old, now) !== "ENDED") throw conflict("Solo se vuelve a publicar una publicidad que terminó", { reason: "NOT_ENDED" });
+  const bytes = old.imagePath ? await mediaBytes(old.imagePath).catch(() => null) : null;
+  // Una copia: cambiar la imagen del borrador borra la suya, no la del anterior.
+  const imagePath = bytes ? mediaPath(merchantId, "banner") : null;
+  if (bytes) await media.put(imagePath!, bytes, "image/webp");
+  const dropCopy = async () => {
+    if (imagePath) await media.remove(imagePath).catch(() => undefined);
+  };
+  try {
+    const { row, created } = await db.transaction(async (tx) => {
+      await loadBanner(tx, merchantId, bannerId, true);
+      const drafts = await tx
+        .select()
+        .from(adBanners)
+        .where(and(eq(adBanners.merchantId, merchantId), eq(adBanners.status, AdBannerStatus.DRAFT), eq(adBanners.cityId, old.cityId), eq(adBanners.target, old.target)));
+      const same = drafts.find((d) => d.productId === old.productId && d.promotionId === old.promotionId && d.title === old.title && d.imagePath);
+      if (same) return { row: same, created: false };
+      const values = {
+        merchantId,
+        cityId: old.cityId,
+        target: old.target,
+        productId: old.productId,
+        promotionId: old.promotionId,
+        title: old.title,
+        priceMinor: old.priceMinor,
+        imagePath,
+        ...adDates({ hours: hoursOf(old.startsAt, old.endsAt) }, now),
+      };
+      const [inserted] = await tx.insert(adBanners).values(values).returning();
+      await tx.insert(adBannerEvents).values({ bannerId: inserted!.id, action: "CREATED", actorUserId: actor.userId });
+      await recordAudit(tx, actor, { action: "ad_banner.repeat", entityType: "ad_banner", entityId: inserted!.id, after: { ...values, from: bannerId } });
+      return { row: inserted!, created: true };
+    });
+    if (!created) await dropCopy();
+    return bannerDto(db, row);
+  } catch (err) {
+    await dropCopy();
+    throw err;
+  }
 }
 
 /** Cambiar uno que esperaba el pago lo vuelve borrador: hay que enviarlo de nuevo. */

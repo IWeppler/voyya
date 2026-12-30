@@ -3,20 +3,21 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, gt } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
-import { conflict, serviceUnavailable } from "../../lib/errors";
+import { conflict, notFound, serviceUnavailable } from "../../lib/errors";
 import { formatARSWhole } from "@pedilo/domain";
-import { recordAudit } from "../audit/service";
+import { type Actor, recordAudit } from "../audit/service";
 import { adjustForAd } from "../billing/service";
 import { getMerchantAccess } from "../merchants/service";
 import { enqueueAdminAlert, enqueueAdNotification } from "../notifications/service";
 import type { ProviderPayment } from "../payments/gateway";
 import type { PaymentsContext } from "../payments/service";
-import { activateFeatured, assertFeaturedSlot, type FeaturedDto, featuredPath, getMerchantFeatured, loadFeatured } from "./featured";
+import { activateFeatured, assertFeaturedSlot, type FeaturedDto, featuredDto, featuredPath, getMerchantFeatured, loadFeatured } from "./featured";
 import { adBannerEvents, adBanners, AdBannerStatus, adCheckouts, featuredPlacements } from "./schema";
-import { assertMerchantVisible, assertOfferStillOn, assertSlot, type BannerDto, bannerPath, dueOf, getMerchantBanner, loadBanner, publishBanner } from "./service";
+import { assertMerchantVisible, assertOfferStillOn, assertSlot, type BannerDto, bannerDto, bannerPath, dueOf, getMerchantBanner, loadBanner, publishBanner } from "./service";
 
 /**
- * Pago de la publicidad con Mercado Pago, en la cuenta de Voyya (ADR 0105 y 0106). Un destacado se
+ * Pago de la publicidad, en la cuenta de Voyya: con Mercado Pago (ADR 0105 y 0106) o por
+ * transferencia, que confirma el admin (ADR 0132). Un destacado se
  * paga al elegirlo: no lleva imagen que revisar. Un banner se paga con la imagen ya
  * aprobada, y al acreditarse el banner se publica solo: lo confirma el webhook o, si no llegó, la
  * pantalla del comercio al volver de pagar.
@@ -141,42 +142,92 @@ export async function applyAdPayment(db: Db, provider: ProviderPayment, now = ne
     if (Math.round(provider.transactionAmount * 100) !== checkout.amountMinor) return "El monto del pago no coincide con el cobro";
 
     await tx.update(adCheckouts).set({ status: "APPROVED", providerPaymentId: provider.id, paidAt: now }).where(eq(adCheckouts.id, checkout.id));
-    const credit = async (merchantId: string, creditMinor: number, what: string) => {
-      await adjustForAd(tx, merchantId, -creditMinor, `Pago de más por ${what}`, checkout.createdBy);
-      await tx.update(adCheckouts).set({ creditedMinor: creditMinor }).where(eq(adCheckouts.id, checkout.id));
-    };
-
-    if (checkout.featuredId) {
-      const [f] = await tx.select().from(featuredPlacements).where(eq(featuredPlacements.id, checkout.featuredId)).for("update");
-      const waiting = f!.status === "AWAITING_PAYMENT";
-      if (waiting) await activateFeatured(tx, f!, now);
-      else await credit(f!.merchantId, checkout.amountMinor, "el destacado");
-      await recordAudit(tx, { userId: checkout.createdBy, requestId: "mp-ads" }, {
-        action: "featured.paid",
-        entityType: "featured_placement",
-        entityId: f!.id,
-        after: { paymentId: provider.id, amountMinor: checkout.amountMinor, creditMinor: waiting ? 0 : checkout.amountMinor },
-      });
-      return null;
-    }
-
-    const [row] = await tx.select().from(adBanners).where(eq(adBanners.id, checkout.bannerId!)).for("update");
-    const b = row!;
-    const applied = Math.min(checkout.amountMinor, dueOf(b));
-    const creditMinor = checkout.amountMinor - applied;
-    const paidMinor = b.paidMinor + applied;
-    await tx.insert(adBannerEvents).values({ bannerId: b.id, action: "PAID", actorUserId: checkout.createdBy });
-    if (creditMinor > 0) await credit(b.merchantId, creditMinor, `el banner «${b.title}»`);
-    await recordAudit(tx, { userId: checkout.createdBy, requestId: "mp-ads" }, {
-      action: "ad_banner.paid",
-      entityType: "ad_banner",
-      entityId: b.id,
-      after: { paymentId: provider.id, amountMinor: checkout.amountMinor, creditMinor },
-    });
-    if (b.status === AdBannerStatus.AWAITING_PAYMENT && paidMinor >= b.priceMinor) await publishBanner(tx, b, paidMinor, false, now);
-    else await tx.update(adBanners).set({ paidMinor, updatedAt: now }).where(eq(adBanners.id, b.id));
+    await settleAd(tx, checkout, { userId: checkout.createdBy, requestId: "mp-ads" }, { paymentId: provider.id, byAdmin: false }, now);
     return null;
   });
+}
+
+/** Entró la plata de un cobro: publica lo que esperaba el pago y, lo que sobra, va a favor en la liquidación. */
+async function settleAd(
+  tx: DbOrTx,
+  checkout: typeof adCheckouts.$inferSelect,
+  actor: Actor,
+  payment: { paymentId: string; byAdmin: boolean },
+  now: Date,
+): Promise<void> {
+  const { paymentId } = payment;
+  const credit = async (merchantId: string, creditMinor: number, what: string) => {
+    await adjustForAd(tx, merchantId, -creditMinor, `Pago de más por ${what}`, checkout.createdBy);
+    await tx.update(adCheckouts).set({ creditedMinor: creditMinor }).where(eq(adCheckouts.id, checkout.id));
+  };
+
+  if (checkout.featuredId) {
+    const [f] = await tx.select().from(featuredPlacements).where(eq(featuredPlacements.id, checkout.featuredId)).for("update");
+    const waiting = f!.status === "AWAITING_PAYMENT";
+    if (waiting) await activateFeatured(tx, f!, now);
+    else await credit(f!.merchantId, checkout.amountMinor, "el destacado");
+    await recordAudit(tx, actor, {
+      action: "featured.paid",
+      entityType: "featured_placement",
+      entityId: f!.id,
+      after: { paymentId, amountMinor: checkout.amountMinor, creditMinor: waiting ? 0 : checkout.amountMinor },
+    });
+    return;
+  }
+
+  const [row] = await tx.select().from(adBanners).where(eq(adBanners.id, checkout.bannerId!)).for("update");
+  const b = row!;
+  const applied = Math.min(checkout.amountMinor, dueOf(b));
+  const creditMinor = checkout.amountMinor - applied;
+  const paidMinor = b.paidMinor + applied;
+  await tx.insert(adBannerEvents).values({ bannerId: b.id, action: "PAID", actorUserId: actor.userId });
+  if (creditMinor > 0) await credit(b.merchantId, creditMinor, `el banner «${b.title}»`);
+  await recordAudit(tx, actor, {
+    action: "ad_banner.paid",
+    entityType: "ad_banner",
+    entityId: b.id,
+    after: { paymentId, amountMinor: checkout.amountMinor, creditMinor },
+  });
+  if (b.status === AdBannerStatus.AWAITING_PAYMENT && paidMinor >= b.priceMinor) await publishBanner(tx, b, paidMinor, payment.byAdmin, now);
+  else await tx.update(adBanners).set({ paidMinor, updatedAt: now }).where(eq(adBanners.id, b.id));
+}
+
+/** Lo que guarda `checkoutUrl` en un cobro por transferencia: no hay link de Mercado Pago. */
+const TRANSFER = "transfer";
+const paidAlready = () => conflict("Esta publicidad no tiene un pago pendiente", { reason: "NOT_AWAITING_PAYMENT" });
+
+/**
+ * El admin recibió la transferencia de un banner aprobado (ADR 0132): se publica como si hubiera pagado
+ * con Mercado Pago. La plata ya entró, así que sale aunque el cupo se haya llenado mientras tanto.
+ */
+export async function confirmBannerTransfer(db: Db, bannerId: string, actor: Actor, now = new Date()): Promise<BannerDto> {
+  return db.transaction(async (tx) => {
+    // Bloqueado: confirmarlo dos veces no lo cobra dos veces.
+    const [b] = await tx.select().from(adBanners).where(eq(adBanners.id, bannerId)).for("update");
+    if (!b) throw notFound("Banner");
+    if (b.status !== AdBannerStatus.AWAITING_PAYMENT) throw paidAlready();
+    await transferFor(tx, { bannerId, amountMinor: dueOf(b) }, actor, now);
+    return bannerDto(tx, (await tx.select().from(adBanners).where(eq(adBanners.id, bannerId)))[0]!);
+  });
+}
+
+/** Lo mismo para un destacado. */
+export async function confirmFeaturedTransfer(db: Db, featuredId: string, actor: Actor, now = new Date()): Promise<FeaturedDto> {
+  return db.transaction(async (tx) => {
+    const [f] = await tx.select().from(featuredPlacements).where(eq(featuredPlacements.id, featuredId)).for("update");
+    if (!f) throw notFound("Destacado");
+    if (f.status !== "AWAITING_PAYMENT") throw paidAlready();
+    await transferFor(tx, { featuredId, amountMinor: f.priceMinor }, actor, now);
+    return featuredDto(tx, (await tx.select().from(featuredPlacements).where(eq(featuredPlacements.id, featuredId)))[0]!);
+  });
+}
+
+async function transferFor(tx: DbOrTx, s: { bannerId?: string; featuredId?: string; amountMinor: number }, actor: Actor, now: Date): Promise<void> {
+  const [checkout] = await tx
+    .insert(adCheckouts)
+    .values({ ...s, status: "APPROVED", checkoutUrl: TRANSFER, createdBy: actor.userId, createdAt: now, paidAt: now })
+    .returning();
+  await settleAd(tx, checkout!, actor, { paymentId: TRANSFER, byAdmin: true }, now);
 }
 
 const REVERSED = ["refunded", "charged_back"];

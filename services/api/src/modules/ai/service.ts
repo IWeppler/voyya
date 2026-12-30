@@ -52,14 +52,15 @@ export async function aiUnitsLeft(db: DbOrTx, merchantId: string, feature: AiFea
  */
 export async function reserveAiUsage(
   tx: Tx,
-  input: { merchantId: string; feature: AiFeature; units: number; perDay: number; timeZone: string; actorUserId: string | null },
+  input: { merchantId: string; feature: AiFeature; units: number; perDay: number; timeZone: string; actorUserId: string | null; nouns?: readonly [one: string, many: string] },
 ): Promise<{ id: string; left: number }> {
+  const [one, many] = input.nouns ?? ["lectura", "lecturas"];
   const left = await aiUnitsLeft(tx, input.merchantId, input.feature, input.perDay, input.timeZone);
   if (left < input.units) {
     throw tooManyRequests(
       left === 0
-        ? "Ya usaste todas las lecturas de hoy. Mañana se renuevan."
-        : `Hoy ${left === 1 ? "te queda 1 lectura" : `te quedan ${left} lecturas`} y esta usa ${input.units}.`,
+        ? `Ya usaste todas las ${many} de hoy. Mañana se renuevan.`
+        : `Hoy ${left === 1 ? `te queda 1 ${one}` : `te quedan ${left} ${many}`} y esta usa ${input.units}.`,
       { reason: "AI_DAILY_LIMIT", left },
     );
   }

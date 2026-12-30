@@ -18,8 +18,11 @@ import { adDates, assertMerchantVisible, getAdSettings, hoursOf, priceOf, shortW
  * comercio y sale al acreditarse el pago, o lo carga el admin y se cobra en la liquidación.
  */
 
-/** Uno sin pagar se deja de mostrar cuando venció su link. */
-const UNPAID_MS = 24 * 60 * 60 * 1000;
+/** Uno sin pagar se deja de mostrar a los 3 días: da tiempo a confirmar una transferencia (ADR 0132). */
+const UNPAID_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** Los que salieron o van a salir, y los que todavía esperan el pago. */
+const notAbandoned = (now: Date) => or(eq(featuredPlacements.status, "ACTIVE"), gt(featuredPlacements.createdAt, new Date(now.getTime() - UNPAID_MS)));
 
 export type FeaturedPhase = "AWAITING_PAYMENT" | "SCHEDULED" | "LIVE" | "ENDED" | "CANCELLED";
 
@@ -49,6 +52,8 @@ function phaseOf(row: FeaturedPlacementRow, now: Date): FeaturedPhase {
   if (row.endsAt <= now) return "ENDED";
   return row.startsAt <= now ? "LIVE" : "SCHEDULED";
 }
+
+export const featuredDto = async (db: DbOrTx, row: FeaturedPlacementRow): Promise<FeaturedDto> => (await toDtos(db, [row]))[0]!;
 
 async function toDtos(db: DbOrTx, rows: FeaturedPlacementRow[], now = new Date()): Promise<FeaturedDto[]> {
   const names = await getMerchantNames(db, [...new Set(rows.map((r) => r.merchantId))]);
@@ -129,15 +134,15 @@ export async function trackFeatured(
     });
 }
 
-/** Los últimos, los vigentes y programados primero. Los que no se pagaron no están. */
-export async function listFeatured(db: Db): Promise<FeaturedDto[]> {
+/** Los últimos: primero los que esperan el pago (el admin confirma las transferencias), después los vigentes. */
+export async function listFeatured(db: Db, now = new Date()): Promise<FeaturedDto[]> {
   const rows = await db
     .select()
     .from(featuredPlacements)
-    .where(eq(featuredPlacements.status, "ACTIVE"))
+    .where(notAbandoned(now))
     .orderBy(desc(featuredPlacements.endsAt))
     .limit(100);
-  const order: Record<FeaturedPhase, number> = { AWAITING_PAYMENT: 0, LIVE: 0, SCHEDULED: 1, ENDED: 2, CANCELLED: 3 };
+  const order: Record<FeaturedPhase, number> = { AWAITING_PAYMENT: 0, LIVE: 1, SCHEDULED: 2, ENDED: 3, CANCELLED: 4 };
   return (await toDtos(db, rows)).sort((a, b) => order[a.phase] - order[b.phase]);
 }
 
@@ -230,12 +235,7 @@ export async function listMerchantFeatured(db: Db, merchantId: string, userId: s
   const rows = await db
     .select()
     .from(featuredPlacements)
-    .where(
-      and(
-        eq(featuredPlacements.merchantId, merchantId),
-        or(eq(featuredPlacements.status, "ACTIVE"), gt(featuredPlacements.createdAt, new Date(now.getTime() - UNPAID_MS))),
-      ),
-    )
+    .where(and(eq(featuredPlacements.merchantId, merchantId), notAbandoned(now)))
     .orderBy(desc(featuredPlacements.createdAt))
     .limit(50);
   return toDtos(db, rows, now);

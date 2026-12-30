@@ -89,6 +89,8 @@ export type MenuModifierGroup = MenuProduct["modifierGroups"][number];
 /** Ficha del catálogo maestro (ADR 0042). */
 export type MenuPhotoStatus = JsonOf<paths["/v1/merchants/{merchantId}/menu/photo-import"]["get"]["responses"][200]>;
 export type MenuPhotoReading = JsonOf<paths["/v1/merchants/{merchantId}/menu/photo-import"]["post"]["responses"][200]>;
+export type MenuStarterStatus = JsonOf<paths["/v1/merchants/{merchantId}/menu/starter"]["get"]["responses"][200]>;
+export type StarterRow = JsonOf<paths["/v1/merchants/{merchantId}/menu/starter/catalog"]["get"]["responses"][200]>["rows"][number];
 export type MasterCatalogItem = JsonOf<paths["/v1/merchants/{merchantId}/master-catalog/search"]["get"]["responses"][200]>["items"][number];
 export type MenuModifier = MenuModifierGroup["modifiers"][number];
 export type ProductBody = JsonOf<

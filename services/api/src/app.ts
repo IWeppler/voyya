@@ -48,6 +48,8 @@ import { placesRoutes } from "./modules/places/routes";
 import { aiRoutes } from "./modules/ai/routes";
 import type { MenuReader } from "./modules/menu-photo/reader";
 import { menuPhotoRoutes } from "./modules/menu-photo/routes";
+import { menuStarterRoutes } from "./modules/menu-starter/routes";
+import type { MenuWriter } from "./modules/menu-starter/writer";
 import { menuRoutes } from "./modules/menu/routes";
 import { merchantRoutes } from "./modules/merchants/routes";
 import { notificationRoutes } from "./modules/notifications/routes";
@@ -82,6 +84,8 @@ export interface AppDeps {
   places?: PlacesProvider | null;
   /** Lector de cartas con IA (ADR 0075). Ausente = la lectura responde 503. Los tests pasan uno falso. */
   menuReader?: MenuReader | null;
+  /** Propuestas de platos con IA (ADR 0133). Ausente = responden 503. Los tests pasan uno falso. */
+  menuWriter?: MenuWriter | null;
   /** Actualizaciones en vivo (SSE, ADR 0059). Ausente = sus rutas responden 503 y las apps consultan solas. */
   live?: LiveHub | null;
 }
@@ -103,7 +107,7 @@ export const loggedRequest = (request: FastifyRequest) => ({
  * Construye la app sin abrir puertos. `server.ts` la pone a escuchar;
  * los tests la usan con `app.inject()`.
  */
-export async function buildApp({ config, db, tokenVerifier, payments = null, accountDeletion, masterCatalog = null, places = null, menuReader = null, live = null }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ config, db, tokenVerifier, payments = null, accountDeletion, masterCatalog = null, places = null, menuReader = null, menuWriter = null, live = null }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.logLevel === "silent" ? false : { level: config.logLevel, serializers: { req: loggedRequest } },
     // Correlation ID: se respeta el x-request-id entrante o se genera uno (SPEC §16).
@@ -215,6 +219,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
   const { timeZone } = config.settlement ?? DEFAULT_SETTLEMENT_CONFIG;
   await app.register(aiRoutes, { prefix: "/v1", db, timeZone });
   await app.register(menuPhotoRoutes, { prefix: "/v1", db, reader: menuReader, catalog: masterCatalog, timeZone });
+  await app.register(menuStarterRoutes, { prefix: "/v1", db, writer: menuWriter, catalog: masterCatalog, timeZone });
   await app.register(placesRoutes, { prefix: "/v1", db, places });
   // Reparto → pedidos: eventos en la misma transacción (SPEC §9.0, ADR 0014).
   onDeliveryStatusChange(applyDeliveryEvent);

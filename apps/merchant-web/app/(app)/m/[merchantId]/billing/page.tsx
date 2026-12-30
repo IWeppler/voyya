@@ -1,14 +1,14 @@
 import { formatARS, SETTLEMENT_STATUS_LABELS } from "@pedilo/domain";
-import { COMMISSION_ENTRY_LABELS, formatDateTime, formatDay, formatMonth } from "@pedilo/web-utils";
+import { COMMISSION_ENTRY_LABELS, formatDateTime } from "@pedilo/web-utils";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { TableSkeleton } from "@/components/table-skeleton";
+import { TransferButton, TransferDetails } from "@/components/transfer-details";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { merchantCall } from "@/lib/api";
 
@@ -27,27 +27,22 @@ export default function BillingPage({ params, searchParams }: Props) {
 async function Billing({ params, searchParams }: { params: Props["params"]; searchParams: Props["searchParams"] }) {
   const { merchantId } = await params;
   const { pago } = await searchParams;
-  const [b, subscription, debt, credits] = await Promise.all([
+  const [b, debt, credits] = await Promise.all([
     merchantCall((api) => api.GET("/v1/merchants/{merchantId}/billing", { params: { path: { merchantId } } }), { notFoundOn404: true }),
-    merchantCall((api) => api.GET("/v1/merchants/{merchantId}/subscription", { params: { path: { merchantId } } }), { notFoundOn404: true }),
     merchantCall(
       (api) => api.GET("/v1/merchants/{merchantId}/debt", { params: { path: { merchantId }, query: { sync: "true" } } }),
       { notFoundOn404: true },
     ),
     merchantCall((api) => api.GET("/v1/merchants/{merchantId}/platform-credits", { params: { path: { merchantId } } }), { notFoundOn404: true }),
   ]);
-  const weekOf = new Map(b.settlements.map((s) => [s.id, s.periodEnd]));
+  const transfer = { amountMinor: debt.totalMinor, concept: "la deuda de mi comercio", after: "Cuando lo recibimos, registramos el pago y tu cuenta queda al día." };
   const returned = typeof pago === "string" ? pago : null;
   return (
     <>
       <PageHeader
-        title="Suscripción y liquidaciones"
+        title="Pagos y liquidaciones"
         description="Lo pendiente de pago, las liquidaciones semanales y los movimientos de tu cuenta."
-        actions={
-          <Link href={`/m/${merchantId}`} className={buttonVariants({ variant: "outline" })}>
-            Volver a Mi comercio
-          </Link>
-        }
+        back={{ href: `/m/${merchantId}`, label: "Volver a Mi comercio" }}
       />
 
       {returned === "error" && (
@@ -68,10 +63,7 @@ async function Billing({ params, searchParams }: { params: Props["params"]; sear
       <Card>
         <CardHeader>
           <CardTitle>Pendiente de pago</CardTitle>
-          <CardDescription>
-            La cuota del mes y las liquidaciones, en un solo pago. Se salda primero lo más viejo.
-            {subscription.amountMinor !== null && ` Tu suscripción es de ${formatARS(subscription.amountMinor)} por mes.`}
-          </CardDescription>
+          {debt.totalMinor > 0 && <CardDescription>Todo lo que debés, en un solo pago. Se salda primero lo más viejo.</CardDescription>}
         </CardHeader>
         <CardContent className="grid gap-4">
           {debt.totalMinor === 0 ? (
@@ -79,28 +71,18 @@ async function Billing({ params, searchParams }: { params: Props["params"]; sear
           ) : (
             <>
               <p className="text-3xl font-semibold text-destructive tabular-nums">{formatARS(debt.totalMinor)}</p>
-              <ul className="grid gap-1 text-sm">
-                {debt.items.map((item) => (
-                  <li key={item.month ?? item.settlementId} className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">
-                      {item.month ? (
-                        `Cuota de ${formatMonth(item.month)}`
-                      ) : (
-                        <Link href={`/m/${merchantId}/billing/settlements/${item.settlementId}`} className="underline underline-offset-2">
-                          Liquidación hasta el {formatDay(weekOf.get(item.settlementId!) ?? item.startsAt)}
-                        </Link>
-                      )}
-                    </span>
-                    <span className="tabular-nums">{formatARS(item.outstandingMinor)}</span>
-                  </li>
-                ))}
-              </ul>
               {debt.checkoutAvailable ? (
-                <form action={payDebt.bind(null, merchantId)}>
-                  <SubmitButton pendingText="Abriendo Mercado Pago…">Pagar {formatARS(debt.totalMinor)} con Mercado Pago</SubmitButton>
-                </form>
+                <div className="flex flex-wrap gap-2">
+                  <form action={payDebt.bind(null, merchantId)}>
+                    <SubmitButton pendingText="Abriendo Mercado Pago…">Pagar con Mercado Pago</SubmitButton>
+                  </form>
+                  <TransferButton {...transfer} />
+                </div>
               ) : (
-                <p className="text-sm text-muted-foreground">Por ahora el pago se coordina con el equipo de VoyYa.</p>
+                <div className="grid max-w-md gap-3">
+                  <p className="font-medium">Pagalo con una transferencia</p>
+                  <TransferDetails {...transfer} />
+                </div>
               )}
             </>
           )}

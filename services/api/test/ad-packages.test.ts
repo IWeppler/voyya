@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { commissionEntries, featuredPlacements, products } from "../src/db/schema";
+import { adBanners, adCheckouts, commissionEntries, featuredPlacements, products } from "../src/db/schema";
 import { createSecretBox } from "../src/lib/secret-box";
 import { applyAdPayment } from "../src/modules/ads/payments";
 import type { PaymentGateway, ProviderPayment } from "../src/modules/payments/gateway";
@@ -159,7 +159,8 @@ describe("publicidad por paquetes (ADR 0106)", () => {
     expect(first).toMatchObject({ phase: "AWAITING_PAYMENT", hours: 24, priceMinor: 100_000 });
     expect((await buy()).json().id).toBe(first.id); // volver a elegirlo no lo duplica
     expect(await ranks()).toEqual([]);
-    expect((await req("GET", "/v1/admin/featured", { token: admin })).json()).toEqual([]);
+    // El admin lo ve esperando el pago, por si llega una transferencia.
+    expect((await req("GET", "/v1/admin/featured", { token: admin })).json()).toMatchObject([{ id: first.id, phase: "AWAITING_PAYMENT" }]);
 
     expect((await mine("POST", `/featured/${first.id}/checkout`)).json()).toMatchObject({ amountMinor: 100_000 });
     const payment = { id: "p-2", status: "approved", externalReference: refs.at(-1), transactionAmount: 1_000 } as ProviderPayment;
@@ -176,5 +177,42 @@ describe("publicidad por paquetes (ADR 0106)", () => {
     expect((await buy(1)).statusCode).toBe(201);
     await ctx.db.update(featuredPlacements).set({ status: "ACTIVE" }).where(eq(featuredPlacements.merchantId, ids[1]!));
     expect((await buy(2)).json().error).toMatchObject({ message: expect.stringContaining("Se libera uno el"), details: { reason: "NO_SLOTS" } });
+  });
+
+  it("transferencia (ADR 0132): el admin la confirma una sola vez y la publicidad sale; cuenta como cobrada", async () => {
+    const paidByTransfer = () => ctx.db.select().from(adCheckouts).where(eq(adCheckouts.checkoutUrl, "transfer"));
+    const { id } = (await mine("POST", "/banners", { cityId, hours: 24, target: "PRODUCT", targetId: productId })).json();
+    const confirm = (token = admin) => req("POST", `/v1/admin/banners/${id}/confirm-transfer`, { token });
+    await mine("PUT", `/banners/${id}/image/from-subject`, {});
+    expect((await confirm()).json().error.details.reason).toBe("NOT_AWAITING_PAYMENT"); // todavía es un borrador
+    await mine("POST", `/banners/${id}/submit`);
+    await req("POST", `/v1/admin/banners/${id}/approve`, { token: admin });
+    expect((await confirm(owner)).statusCode).toBe(403);
+    expect((await confirm()).json()).toMatchObject({ phase: "LIVE", dueMinor: 0 });
+    expect((await confirm()).statusCode).toBe(409);
+    expect(await paidByTransfer()).toMatchObject([{ bannerId: id, amountMinor: 250_000, status: "APPROVED", creditedMinor: 0 }]);
+
+    await ctx.db.update(featuredPlacements).set({ endsAt: new Date(Date.now() - 1000), startsAt: new Date(Date.now() - DAY) }).where(eq(featuredPlacements.status, "ACTIVE"));
+    const f = (await mine("POST", "/featured", { cityId, hours: 24 }, 2)).json();
+    const confirmFeatured = () => req("POST", `/v1/admin/featured/${f.id}/confirm-transfer`, { token: admin });
+    expect((await confirmFeatured()).json()).toMatchObject({ phase: "LIVE" });
+    expect((await confirmFeatured()).statusCode).toBe(409);
+    expect(await paidByTransfer()).toHaveLength(2);
+    expect(await ctx.db.select().from(commissionEntries).where(eq(commissionEntries.kind, "AD_FEE"))).toEqual([]);
+  });
+
+  it("volver a publicar uno terminado: borrador nuevo con su imagen, sin duplicarlo ni tocar el anterior", async () => {
+    const live = ((await mine("GET", "/banners")).json() as Array<{ id: string; phase: string; imageUrl: string }>).find((b) => b.phase === "LIVE")!;
+    const repeat = () => mine("POST", `/banners/${live.id}/repeat`);
+    expect((await repeat()).json().error.details.reason).toBe("NOT_ENDED");
+    await ctx.db.update(adBanners).set({ startsAt: new Date(Date.now() - DAY - 1000), endsAt: new Date(Date.now() - 1000) }).where(eq(adBanners.id, live.id));
+    const again = await repeat();
+    expect(again.statusCode, again.body).toBe(201);
+    const draft = again.json();
+    expect(draft).toMatchObject({ phase: "DRAFT", hours: 24, target: "PRODUCT", targetId: productId, title: "Muzzarella", dueMinor: 250_000 });
+    expect(draft.imageUrl).toBeTruthy();
+    expect(draft.imageUrl).not.toBe(live.imageUrl);
+    expect((await repeat()).json().id).toBe(draft.id);
+    expect((await mine("POST", `/banners/${draft.id}/submit`)).statusCode).toBe(200);
   });
 });

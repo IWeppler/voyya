@@ -1,13 +1,18 @@
+import { isAlcoholicProduct, isDrinkKind, packagedKind } from "@pedilo/domain";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { Db } from "../../db/client";
 import { badRequest, errorResponses, errorResponseSchema, notFound, serviceUnavailable } from "../../lib/errors";
+import { CategoryKind } from "../catalog/schema";
+import { listPublicCategories } from "../catalog/service";
 import { authOf, requireAuth } from "../identity/auth-plugin";
+import { drinksOnly } from "../menu-starter/service";
 import { productSchema } from "../menu/routes";
+import { referencePricesFor } from "../reference-prices/service";
 import { setProductImage } from "../menu/service";
-import { getMerchantAccess } from "../merchants/service";
-import { looksLikeBarcode, type MasterCatalog, MasterCatalogError } from "./client";
+import { getMerchantAccess, getMerchantCommissionCategory } from "../merchants/service";
+import { looksLikeBarcode, type MasterCatalog, MasterCatalogError, type MasterItem } from "./client";
 
 const masterItemSchema = z.object({
   gtin14: z.string(),
@@ -20,6 +25,9 @@ const masterItemSchema = z.object({
     .string()
     .nullable()
     .describe("Foto sugerida, en el servidor de la cadena: solo para mostrar en el panel. Para usarla, `PUT …/image/from-catalog`"),
+  categoryId: z.uuid().nullable().describe("Tipo de producto sugerido por el nombre (ADR 0133)"),
+  ageRestricted: z.boolean().describe("Lleva alcohol: solo para mayores (ADR 0037)"),
+  referencePriceMinor: z.number().int().nullable().describe("Precio típico en supermercados (ADR 0134)"),
 });
 
 const merchantParams = z.object({ merchantId: z.uuid() });
@@ -28,6 +36,8 @@ const security = [{ bearerAuth: [] }];
 const responses = { ...errorResponses, 503: errorResponseSchema };
 
 const SEARCH_LIMIT = 20;
+/** Lo máximo que devuelve el catálogo: después se queda con las bebidas. */
+const DRINK_SEARCH_LIMIT = 50;
 
 /** Catálogo maestro (ADR 0042). Sin `catalog` configurado, las rutas responden 503. */
 export const masterCatalogRoutes: FastifyPluginAsyncZod<{ db: Db; catalog: MasterCatalog | null }> = async (app, { db, catalog }) => {
@@ -51,7 +61,9 @@ export const masterCatalogRoutes: FastifyPluginAsyncZod<{ db: Db; catalog: Maste
       schema: {
         tags: ["menu"],
         summary: "Buscar en el catálogo de productos (por nombre o código de barras)",
-        description: `Con 8 a 14 dígitos busca el código exacto; si no, por texto (hasta ${SEARCH_LIMIT}). Lo puede usar cualquier miembro del comercio.`,
+        description:
+          `Con 8 a 14 dígitos busca el código exacto; si no, por texto (hasta ${SEARCH_LIMIT}). Lo puede usar cualquier miembro del comercio. ` +
+          "En comida y emprendedores la búsqueda por texto trae solo bebidas (ADR 0133).",
         security,
         params: merchantParams,
         querystring: z.object({ q: z.string().trim().min(2).max(100) }),
@@ -62,11 +74,30 @@ export const masterCatalogRoutes: FastifyPluginAsyncZod<{ db: Db; catalog: Maste
       const source = requireCatalog();
       await getMerchantAccess(db, request.params.merchantId, authOf(request).userId);
       const q = request.query.q;
+      const [category, types] = await Promise.all([
+        getMerchantCommissionCategory(db, request.params.merchantId),
+        listPublicCategories(db, CategoryKind.PRODUCT),
+      ]);
+      const typeId = new Map(types.map((t) => [t.slug, t.id]));
+      const describe = async (items: MasterItem[]) => {
+        const prices = await referencePricesFor(db, items.map((i) => i.barcode));
+        return {
+          items: items.map((item) => ({
+            ...item,
+            categoryId: typeId.get(packagedKind(item.name) ?? "") ?? null,
+            ageRestricted: isAlcoholicProduct(item.name),
+            referencePriceMinor: prices.get(item.barcode) ?? null,
+          })),
+        };
+      };
+      // Un código escaneado es ese producto, sea lo que sea.
       if (looksLikeBarcode(q)) {
         const item = await upstream(source.byCode(q));
-        return { items: item ? [item] : [] };
+        return describe(item ? [item] : []);
       }
-      return { items: await upstream(source.search(q, SEARCH_LIMIT)) };
+      if (!drinksOnly(category)) return describe(await upstream(source.search(q, SEARCH_LIMIT)));
+      const found = await upstream(source.search(q, DRINK_SEARCH_LIMIT));
+      return describe(found.filter((i) => isDrinkKind(packagedKind(i.name))).slice(0, SEARCH_LIMIT));
     },
   );
 

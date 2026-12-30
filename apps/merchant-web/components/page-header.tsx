@@ -1,7 +1,11 @@
 "use client";
 
+import { ArrowLeft } from "reicon-react";
+import Link from "next/link";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+
+import { buttonVariants } from "@/components/ui/button";
 
 /** Id del lugar en el navbar del panel donde va el título de cada página. */
 export const NAVBAR_TITLE_ID = "navbar-title";
@@ -14,10 +18,13 @@ export const NAVBAR_TITLE_ID = "navbar-title";
 export function PageHeader({
   title,
   description,
+  back,
   actions,
 }: {
   title: string;
   description?: ReactNode;
+  /** Botón para volver, a la izquierda y arriba de la descripción. */
+  back?: { href: string; label: string };
   actions?: ReactNode;
 }) {
   // El lugar del navbar existe solo en el navegador; en el servidor se renderiza sin él.
@@ -34,9 +41,14 @@ export function PageHeader({
     <>
       {inNavbar &&
         createPortal(<h1 className="truncate text-base font-semibold tracking-tight">{title}</h1>, slot)}
-      {(!inNavbar || description || actions) && (
+      {(!inNavbar || description || back || actions) && (
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="grid gap-1">
+          <div className="grid justify-items-start gap-1">
+            {back && (
+              <Link href={back.href} className={buttonVariants({ variant: "outline", className: "mb-2" })}>
+                <ArrowLeft aria-hidden /> {back.label}
+              </Link>
+            )}
             {!inNavbar && heading}
             {description && <div className="text-sm text-muted-foreground">{description}</div>}
           </div>

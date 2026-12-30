@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
+import { TransferButton } from "@/components/transfer-details";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,6 +13,7 @@ import { merchantCall } from "@/lib/api";
 
 import { BannerButtons } from "./banner-buttons";
 import { PayButton } from "./pay-button";
+import { RepeatButton } from "./repeat-button";
 
 type Props = PageProps<"/m/[merchantId]/banners">;
 
@@ -92,8 +94,16 @@ async function Ads({ merchantId }: { merchantId: string }) {
                 </p>
               )}
               {f.phase === "AWAITING_PAYMENT" && (
+                <div className="mt-1 flex flex-wrap items-start gap-2">
+                  <PayButton size="sm" featured merchantId={merchantId} id={f.id} label={`Pagar ${formatARS(f.priceMinor)} con Mercado Pago`} />
+                  <TransferButton size="sm" amountMinor={f.priceMinor} concept="el destacado de mi comercio" after="Cuando lo recibimos, tu comercio pasa a los primeros lugares." />
+                </div>
+              )}
+              {(f.phase === "ENDED" || f.phase === "CANCELLED") && (
                 <div className="mt-1">
-                  <PayButton size="sm" featured merchantId={merchantId} id={f.id} label={`Pagar ${formatARS(f.priceMinor)}`} />
+                  <Link href={`/m/${merchantId}/banners/new?lugar=destacado&horas=${f.hours}&ciudad=${f.cityId}`} className={buttonVariants({ size: "sm" })}>
+                    Volver a destacar
+                  </Link>
                 </div>
               )}
             </CardContent>
@@ -132,8 +142,12 @@ async function Ads({ merchantId }: { merchantId: string }) {
                 {b.status === "REJECTED" && b.rejectionReason && <p className="text-destructive">Motivo: {b.rejectionReason}</p>}
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   {b.phase === "AWAITING_PAYMENT" && (
-                    <PayButton size="sm" merchantId={merchantId} id={b.id} label={`Pagar ${formatARS(b.dueMinor)}`} />
+                    <>
+                      <PayButton size="sm" merchantId={merchantId} id={b.id} label={`Pagar ${formatARS(b.dueMinor)} con Mercado Pago`} />
+                      <TransferButton size="sm" amountMinor={b.dueMinor} concept={`el banner «${b.title}»`} after="Cuando lo recibimos, sale publicado." />
+                    </>
                   )}
+                  {b.phase === "ENDED" && <RepeatButton merchantId={merchantId} bannerId={b.id} />}
                   {b.phase === "IN_REVIEW" && (
                     <Link href={`/m/${merchantId}/banners/${b.id}/status`} className={buttonVariants({ variant: "outline", size: "sm" })}>
                       Ver cómo va

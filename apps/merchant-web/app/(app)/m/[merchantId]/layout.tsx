@@ -38,7 +38,7 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
             </Suspense>
           </SidebarFrame>
 
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col has-data-strip:[--strip:2.75rem]">
             <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-4">
               <SidebarToggle />
               <div id={NAVBAR_TITLE_ID} className="min-w-0 flex-1" />
@@ -49,14 +49,14 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
               <AlertsToggle />
               <NotificationBell />
             </header>
+            <Suspense fallback={null}>
+              <Billing params={params} />
+            </Suspense>
             <main data-panel="true" className="group/panel mx-auto grid w-full grid-cols-1 max-w-[90rem] content-start gap-6 px-4 py-6 has-[[data-wide]]:max-w-[120rem] md:px-8 has-[[data-wide]]:md:px-5">
               <SessionNotice />
               <AlertBanner />
               <Suspense fallback={null}>
                 <Strikes params={params} />
-              </Suspense>
-              <Suspense fallback={null}>
-                <Billing params={params} />
               </Suspense>
               {children}
             </main>

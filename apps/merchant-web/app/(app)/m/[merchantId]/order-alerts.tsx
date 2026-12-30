@@ -532,7 +532,7 @@ export function SessionNotice() {
   return (
     <div
       role="alert"
-      className="sticky top-16 z-40 flex flex-wrap items-center gap-3 rounded-lg bg-destructive px-4 py-3 text-white"
+      className="sticky top-[calc(4rem+var(--strip,0px))] z-40 flex flex-wrap items-center gap-3 rounded-lg bg-destructive px-4 py-3 text-white"
     >
       <CloudOff className="size-5 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1 basis-56">

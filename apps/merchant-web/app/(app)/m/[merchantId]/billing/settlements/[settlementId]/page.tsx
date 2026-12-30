@@ -1,11 +1,10 @@
 import { formatARS, SETTLEMENT_STATUS_LABELS } from "@pedilo/domain";
 import { COMMISSION_ENTRY_LABELS, formatDateTime, SETTLEMENT_PAYMENT_METHOD_LABELS } from "@pedilo/web-utils";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
-import { buttonVariants } from "@/components/ui/button";
+import { TransferButton } from "@/components/transfer-details";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { merchantCall } from "@/lib/api";
 
@@ -33,11 +32,7 @@ async function Settlement({ params }: { params: Props["params"] }) {
       <PageHeader
         title={`Liquidación hasta ${formatDateTime(s.periodEnd)}`}
         description={`${SETTLEMENT_STATUS_LABELS[s.status]} · vence ${formatDateTime(s.dueAt)}`}
-        actions={
-          <Link href={`/m/${merchantId}/billing`} className={buttonVariants({ variant: "outline" })}>
-            Volver
-          </Link>
-        }
+        back={{ href: `/m/${merchantId}/billing`, label: "Volver a Pagos y liquidaciones" }}
       />
 
       <Card>
@@ -46,9 +41,9 @@ async function Settlement({ params }: { params: Props["params"] }) {
           <Row label="Pagado" value={formatARS(s.paidMinor)} />
           <Row label="Pendiente" value={formatARS(s.outstandingMinor)} strong />
           {s.outstandingMinor > 0 && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Para pagar, transferí a la cuenta de Voyya y avisanos el número de operación: lo registramos acá.
-            </p>
+            <div className="mt-4">
+              <TransferButton amountMinor={s.outstandingMinor} concept={`Liquidación hasta ${formatDateTime(s.periodEnd)}`} after="Cuando lo recibimos, lo registramos acá." />
+            </div>
           )}
         </CardContent>
       </Card>

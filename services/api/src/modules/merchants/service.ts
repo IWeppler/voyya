@@ -1131,6 +1131,12 @@ export async function getMerchantCommissionCategory(db: DbOrTx, merchantId: stri
   return row?.categoryId ? (await getCategory(db, row.categoryId)).commissionCategory : null;
 }
 
+/** Nombre del rubro («Heladerías»), o null si no eligió. */
+export async function getMerchantRubro(db: DbOrTx, merchantId: string): Promise<string | null> {
+  const [row] = await db.select({ categoryId: merchants.categoryId }).from(merchants).where(eq(merchants.id, merchantId));
+  return row?.categoryId ? (await getCategory(db, row.categoryId)).name : null;
+}
+
 /** Ciudades donde el comercio tiene sucursales (para los banners, ADR 0048). */
 export async function merchantCityIds(db: DbOrTx, merchantId: string): Promise<string[]> {
   const rows = await db.selectDistinct({ cityId: branches.cityId }).from(branches).where(eq(branches.merchantId, merchantId));

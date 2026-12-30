@@ -46,7 +46,18 @@ const signatureOf = (rows: PhotoRow[]) => JSON.stringify(photoImportRows(rows));
  * Cargar el menú desde fotos de la carta (ADR 0075): elegir fotos o un PDF → la IA arma las filas →
  * el comercio las revisa con la misma vista previa que la planilla → confirma. Nada se publica antes.
  */
-export function PhotoImport({ merchantId, status }: { merchantId: string; status: MenuPhotoStatus }) {
+export function PhotoImport({
+  merchantId,
+  status,
+  onDirty,
+  onDone,
+}: {
+  merchantId: string;
+  status: MenuPhotoStatus;
+  /** En el modal del catálogo: avisa si cerrar perdería algo, y cierra al terminar. */
+  onDirty?: (dirty: boolean) => void;
+  onDone?: () => void;
+}) {
   const [pages, setPages] = useState<Page[]>([]);
   const [readsLeft, setReadsLeft] = useState(status.readsLeft);
   const [rows, setRows] = useState<PhotoRow[] | null>(null);
@@ -55,6 +66,9 @@ export function PhotoImport({ merchantId, status }: { merchantId: string; status
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<ImportResult | null>(null);
   const [photos, setPhotos] = useState<{ done: number; total: number } | null>(null);
+
+  const dirty = busy !== null || photos !== null || (pages.length > 0 && done === null);
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Solo vale la última vista previa: las anteriores pueden llegar tarde.
@@ -177,13 +191,17 @@ export function PhotoImport({ merchantId, status }: { merchantId: string; status
           {photos && (
             <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" aria-hidden /> Poniendo las fotos del catálogo: {photos.done} de {photos.total}. No cierres esta
-              página.
+              ventana.
             </p>
           )}
           <div>
-            <Link href={`/m/${merchantId}/menu`} className={buttonVariants()}>
-              Ver el catálogo
-            </Link>
+            {onDone ? (
+              <Button onClick={onDone}>Ver el catálogo</Button>
+            ) : (
+              <Link href={`/m/${merchantId}/menu`} className={buttonVariants()}>
+                Ver el catálogo
+              </Link>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -197,8 +215,8 @@ export function PhotoImport({ merchantId, status }: { merchantId: string; status
         <CardHeader>
           <CardTitle>1. Subí tu carta</CardTitle>
           <CardDescription>
-            Hasta {status.maxImages} fotos, o un PDF de hasta {status.maxImages} páginas. De frente, con buena luz y que se lean los precios. Las
-            lee un servicio de inteligencia artificial (OpenAI) y no las guardamos.
+            Hasta {status.maxImages} fotos, o un PDF de hasta {status.maxImages} páginas. De frente, con buena luz y que se lean los
+            precios.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
@@ -271,7 +289,7 @@ export function PhotoImport({ merchantId, status }: { merchantId: string; status
           </p>
           {busy === "reading" && (
             <p role="status" className="flex items-center gap-2 text-sm">
-              <Loader2 className="size-4 animate-spin" aria-hidden /> Leyendo la carta. Puede tardar más de un minuto; no cierres esta página.
+              <Loader2 className="size-4 animate-spin" aria-hidden /> Leyendo la carta. Puede tardar más de un minuto; no cierres esta ventana.
             </p>
           )}
         </CardContent>

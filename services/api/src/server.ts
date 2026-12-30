@@ -27,6 +27,8 @@ import { createOpenAiAdReviewer } from "./modules/ad-review/openai-reviewer";
 import { processImageReviews } from "./modules/ad-review/worker";
 import { canPayOnline } from "./modules/ads/payments";
 import { createOpenAiMenuReader } from "./modules/menu-photo/openai-reader";
+import { createOpenAiMenuWriter } from "./modules/menu-starter/openai-writer";
+import { fillCatalogPhotos } from "./modules/menu/catalog-photos";
 import { createPhotonPlaces } from "./modules/places/photon";
 
 const config = loadConfig();
@@ -61,6 +63,7 @@ const app = await buildApp({
   masterCatalog: config.masterCatalog ? createSupabaseMasterCatalog(config.masterCatalog) : null,
   places: config.places ? createPhotonPlaces(config.places.photonUrl) : null,
   menuReader: config.openai ? createOpenAiMenuReader(config.openai) : null,
+  menuWriter: config.openai ? createOpenAiMenuWriter(config.openai) : null,
   live,
   accountDeletion: {
     authInSupabase: config.auth.mode === "supabase",
@@ -163,6 +166,12 @@ const workers = workersOff ? [] : [
   // una búsqueda cada 30 horas lo mantiene prendido aunque ningún comercio cargue productos.
   ...(masterCatalog
     ? [
+        startIntervalWorker({
+          name: "catalog-photos",
+          intervalMs: 10_000,
+          log: app.log,
+          run: () => fillCatalogPhotos(db, masterCatalog, (err, productId) => app.log.warn({ err, productId }, "no se pudo traer la foto del catálogo")),
+        }),
         startIntervalWorker({
           name: "master-catalog-keepalive",
           intervalMs: 30 * 60 * 60 * 1000,

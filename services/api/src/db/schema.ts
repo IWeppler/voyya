@@ -23,4 +23,5 @@ export * from "../modules/chat/schema";
 export * from "../modules/ai/schema";
 export * from "../modules/interest/schema";
 export * from "../modules/campaigns/schema";
+export * from "../modules/reference-prices/schema";
 export * from "../modules/site-info/schema";
