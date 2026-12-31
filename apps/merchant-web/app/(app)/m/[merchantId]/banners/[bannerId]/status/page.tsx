@@ -7,6 +7,7 @@ import { type ReactNode, Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
+import { TransferButton } from "@/components/transfer-details";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { merchantCall } from "@/lib/api";
@@ -70,10 +71,11 @@ async function Status({ params, searchParams }: Pick<Props, "params" | "searchPa
           ? { title: "Confirmando tu pago…", text: "Apenas Mercado Pago lo acredite, sale publicado solo.", busy: true, actions: list, refreshMs: 4_000 }
           : {
               title: "Tu imagen está aprobada",
-              text: "Pagalo y sale publicado al instante.",
+              text: "Con Mercado Pago sale publicado al instante. Con transferencia, cuando la recibimos.",
               actions: (
                 <>
                   <PayButton merchantId={merchantId} id={bannerId} label={`Pagar ${formatARS(banner.dueMinor)} con Mercado Pago`} />
+                  <TransferButton amountMinor={banner.dueMinor} concept={`el banner «${banner.title}»`} after="Cuando lo recibimos, sale publicado y te avisamos." />
                   {edit}
                 </>
               ),

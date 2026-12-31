@@ -11,6 +11,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { merchantCall } from "@/lib/api";
 
+import { PromotionToggle } from "./promotion-toggle";
+
 type Props = PageProps<"/m/[merchantId]/promotions">;
 
 export default function PromotionsPage({ params }: Props) {
@@ -85,6 +87,9 @@ async function Promotions({ params }: { params: Props["params"] }) {
                   <TableHead className="hidden md:table-cell">Vigencia</TableHead>
                   <TableHead>Usos</TableHead>
                   <TableHead>Estado</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Acciones</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -106,7 +111,7 @@ async function Promotions({ params }: { params: Props["params"] }) {
                       <TableCell className="whitespace-nowrap">{p.label}</TableCell>
                       <TableCell className="hidden text-sm md:table-cell">
                         {formatDateTime(p.startsAt)}
-                        {p.endsAt ? ` → ${formatDateTime(p.endsAt)}` : " → sin fin"}
+                        {p.endsAt ? ` → ${formatDateTime(p.endsAt)}` : " → hasta que la pauses"}
                       </TableCell>
                       <TableCell className="tabular-nums">
                         {p.redemptionsCount}
@@ -114,6 +119,9 @@ async function Promotions({ params }: { params: Props["params"] }) {
                       </TableCell>
                       <TableCell>
                         <Badge variant={state.tone}>{state.label}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <PromotionToggle merchantId={merchantId} promotionId={p.id} title={p.title} state={p.state} />
                       </TableCell>
                     </TableRow>
                   );

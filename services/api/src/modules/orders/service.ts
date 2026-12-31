@@ -825,7 +825,12 @@ export interface OrderQuote {
  * el pedido, sin crearlo. Un cupón que no sirve no corta la cotización: vuelve en `couponError`.
  */
 export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer">, customerUserId: string, now = new Date()): Promise<OrderQuote> {
-  const merchant = await findApprovedMerchantBySlug(db, input.merchantSlug, now);
+  // Se cotiza con cada cambio del carrito: lo que no depende de otra respuesta se pide junto.
+  const [merchant, [profile], serviceFeeMinor] = await Promise.all([
+    findApprovedMerchantBySlug(db, input.merchantSlug, now),
+    db.select({ phone: customerProfiles.phone }).from(customerProfiles).where(eq(customerProfiles.userId, customerUserId)),
+    currentServiceFee(db, now),
+  ]);
   if (!merchant) throw notFound("Comercio");
   const branch = merchant.branches.find((b) => b.id === input.branchId);
   if (!branch) throw badRequest("Sucursal inválida", { field: "branchId" });
@@ -833,11 +838,14 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
     throw conflict("Este comercio solo acepta pedidos programados. Elegí una franja.", { reason: "SCHEDULING_ONLY" });
   }
   const zone = input.fulfillmentType === FulfillmentType.DELIVERY ? branch.zones.find((z) => z.id === input.deliveryZoneId) : undefined;
-  const lines = await priceLines(db, merchant.id, input.items);
+  const customerPhone = profile?.phone ?? null;
+  const [lines, platformCode, firstOrder] = await Promise.all([
+    priceLines(db, merchant.id, input.items),
+    isPlatformCouponCode(db, input.couponCode, { merchantId: merchant.id, cityId: branch.cityId }, now),
+    isFirstOrder(db, customerUserId, customerPhone),
+  ]);
   const subtotalMinor = lines.reduce((sum, l) => sum + l.totalMinor, 0);
   const deliveryFeeMinor = zone?.feeMinor ?? 0;
-  const [profile] = await db.select({ phone: customerProfiles.phone }).from(customerProfiles).where(eq(customerProfiles.userId, customerUserId));
-  const customerPhone = profile?.phone ?? null;
   const req = {
     merchantId: merchant.id,
     customerUserId,
@@ -852,7 +860,6 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
     if (!reason?.startsWith("COUPON_")) throw err;
     couponError = { reason, message: (err as Error).message };
   };
-  const platformCode = await isPlatformCouponCode(db, input.couponCode, { merchantId: merchant.id, cityId: branch.cityId }, now);
   let resolved;
   try {
     resolved = await resolveOrderPromotion(db, { ...req, couponCode: platformCode ? null : input.couponCode });
@@ -868,7 +875,7 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
     cityId: branch.cityId,
     customerUserId,
     customerPhone,
-    firstOrder: await isFirstOrder(db, customerUserId, customerPhone),
+    firstOrder,
     subtotalMinor,
     merchantDiscountMinor: merchantSplit.productsMinor,
     deliveryFeeMinor: deliveryFeeMinor - merchantSplit.deliveryMinor,
@@ -882,7 +889,6 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
     platformPromo = await resolvePlatformPromotion(db, platformReq);
   }
   const platformDiscountMinor = platformPromo?.discountMinor ?? 0;
-  const serviceFeeMinor = await currentServiceFee(db, now);
   return {
     subtotalMinor,
     discountMinor,

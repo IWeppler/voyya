@@ -12,7 +12,7 @@ endpoints públicos de la API, sin iniciar sesión.
 
 ## Decisión
 
-- **La web pública es la app en el navegador**, en `voyya.com.ar` (dominio todavía no comprado). Mismos bloques y mismo
+- **La web pública es la app en el navegador**, en `voyya.ar`. Mismos bloques y mismo
   orden que el inicio de la app, más una página por comercio y una por rubro.
 - **Paso A (ahora): se mira en la web y se pide en la app.** «Pedir» abre la app o Google Play. **Paso B (después):
   también se pide en la web**, con carrito, pago y seguimiento. Se decide con los datos de «¿Qué celular tenés?» de la
@@ -28,6 +28,6 @@ endpoints públicos de la API, sin iniciar sesión.
 
 - El plan paso a paso está en `docs/plans/0108-web-publica.md`, y el boceto visual en
   https://claude.ai/artifact/MG4edb5MAEDKRnnvAHTZPh.
-- Hay que comprar `voyya.com.ar`, configurarlo en Vercel y sumarlo a `CORS_ORIGINS` de la API.
+- Hay que configurar `voyya.ar` en Vercel y sumarlo a `CORS_ORIGINS` de la API.
 - La página de cada comercio le sirve al comercio como link para Instagram o WhatsApp, y a Google para búsquedas como
   «pizzería Tostado».

@@ -3,7 +3,7 @@
 import type { Category, MerchantDetail } from "@pedilo/api-client";
 import { formatTaxId, taxIdLabel } from "@pedilo/domain";
 import { formKey, type FormState, initialFormState } from "@pedilo/web-utils";
-import posthog from "posthog-js";
+import { posthog } from "@/lib/posthog";
 import { useActionState } from "react";
 
 import { FormField, fieldA11y } from "@/components/form-field";

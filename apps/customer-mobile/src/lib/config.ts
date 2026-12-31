@@ -34,6 +34,13 @@ export const phoneSignInEnabled = process.env.EXPO_PUBLIC_PHONE_SIGN_IN === "tru
  */
 export const appleSignInEnabled = Platform.OS === "ios";
 
+/**
+ * Mapas dentro de la app (ADR 0131). En iPhone son de Apple y no piden clave. En Android son de Google:
+ * apagados hasta tener una clave que funcione, porque sin ella la app se puede cerrar al abrir un mapa.
+ * En web no hay mapa nativo.
+ */
+export const mapsEnabled = Platform.OS === "ios" || (Platform.OS === "android" && process.env.EXPO_PUBLIC_MAPS_ENABLED === "true");
+
 /** Carta pública de un comercio (ADR 0024): lo que se comparte, porque abre en cualquier teléfono, con o sin la app. */
 const STORE_URL = (process.env.EXPO_PUBLIC_STORE_URL || "https://comercios-voyya.vercel.app").replace(/\/+$/, "");
 export const storeUrl = (slug: string) => `${STORE_URL}/comercio/${encodeURIComponent(slug)}`;

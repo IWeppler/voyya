@@ -15,6 +15,7 @@
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env src/db/seed.ts",
     "dev:token": "tsx --env-file-if-exists=.env src/scripts/dev-token.ts",
+    "prices:update": "tsx --env-file-if-exists=.env src/scripts/update-reference-prices.ts",
     "menu:eval": "tsx --env-file-if-exists=.env src/scripts/eval-menu-reader.ts",
     "openapi": "tsx src/scripts/openapi.ts",
     "emails:auth": "tsx src/scripts/auth-emails.ts",

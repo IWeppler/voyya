@@ -5,13 +5,15 @@ import { ActivityIndicator, Linking, Modal, Platform, Pressable, StyleSheet, Vie
 import MapView, { PROVIDER_GOOGLE } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { CurrentLocationPicker } from "@/components/current-location-picker";
 import { Icon } from "@/components/icon";
 import { MapPin } from "@/components/map-pin";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui";
+import { mapsEnabled } from "@/lib/config";
+import { currentPosition, ensurePermission, hasPermission } from "@/lib/delivery-point";
 import { DARK_MAP_STYLE } from "@/lib/map-style";
 import { font, radius, space, useColorSchemeName, useTheme } from "@/lib/theme";
-import { withLimit } from "@/lib/with-limit";
 
 /** Zoom de cuadra: se distingue una casa de la de al lado. */
 const DELTA = 0.004;
@@ -21,8 +23,6 @@ const CITY_DELTA = 0.04;
 /** Argentina entera, si no se sabe ni la ciudad. */
 const COUNTRY = { lat: -36, lng: -64 };
 const COUNTRY_DELTA = 28;
-/** Adentro de una casa el GPS puede no llegar nunca. */
-const POSITION_LIMIT_MS = 15_000;
 
 export interface LocationPickerProps {
   visible: boolean;
@@ -40,6 +40,11 @@ export interface LocationPickerProps {
   hint?: string;
 }
 
+/** Con los mapas apagados (ADR 0131) se marca con la ubicación del teléfono. */
+export function LocationPicker(props: LocationPickerProps) {
+  return mapsEnabled ? <MapLocationPicker {...props} /> : <CurrentLocationPicker {...props} />;
+}
+
 /**
  * Marcar el punto exacto de entrega (ADR 0023). El pin queda fijo en el centro y se mueve el mapa
  * debajo: con el dedo es más preciso que arrastrar un marcador chico.
@@ -49,7 +54,7 @@ export interface LocationPickerProps {
  * permiso de ubicación) se abre lejos, sobre la ciudad o el país, y no deja confirmar hasta
  * acercarse: ese punto no es la casa de nadie (ADR 0127).
  */
-export function LocationPicker({ visible, addressQuery, initial, fallback, onConfirm, onClose, hint, nearby }: LocationPickerProps) {
+function MapLocationPicker({ visible, addressQuery, initial, fallback, onConfirm, onClose, hint, nearby }: LocationPickerProps) {
   const t = useTheme();
   const scheme = useColorSchemeName();
   const map = useRef<MapView>(null);
@@ -185,27 +190,6 @@ async function geocode(query: string): Promise<LatLng | null> {
   } catch {
     return null;
   }
-}
-
-async function currentPosition(ask = false): Promise<LatLng | null> {
-  if (!(await ensurePermission(ask))) return null;
-  try {
-    const last = await Location.getLastKnownPositionAsync({ maxAge: 2 * 60_000 });
-    const pos = last ?? (await withLimit(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), POSITION_LIMIT_MS));
-    return { lat: pos.coords.latitude, lng: pos.coords.longitude };
-  } catch {
-    return null;
-  }
-}
-
-const hasPermission = async () => (await Location.getForegroundPermissionsAsync().catch(() => null))?.granted ?? false;
-
-/** Pide el permiso solo si ya se puede preguntar (y `ask`, o si todavía no se preguntó nunca). */
-async function ensurePermission(ask: boolean): Promise<boolean> {
-  const p = await Location.getForegroundPermissionsAsync();
-  if (p.granted) return true;
-  if (!p.canAskAgain || (!ask && p.status !== Location.PermissionStatus.UNDETERMINED)) return false;
-  return (await Location.requestForegroundPermissionsAsync()).granted;
 }
 
 const styles = StyleSheet.create({

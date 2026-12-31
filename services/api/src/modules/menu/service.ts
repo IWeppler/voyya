@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { fromPriceMinor, isProhibitedProduct, MenuLimits, MerchantStatus, PROHIBITED_PRODUCT_MESSAGE, validateMenuProduct } from "@pedilo/domain";
-import { and, asc, eq, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
+import { fromPriceMinor, isAlcoholicProduct, isProhibitedProduct, MenuLimits, MerchantStatus, needsPrice, PROHIBITED_PRODUCT_MESSAGE, validateMenuProduct } from "@pedilo/domain";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, not, notInArray, or, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { groupBy } from "../../lib/group-by";
@@ -11,6 +11,7 @@ import { type Actor, recordAudit } from "../audit/service";
 import { categoryBranchIds, getCategory } from "../catalog/service";
 import { findApprovedMerchantBySlug, getMerchantAccess, type PublicMerchantDto } from "../merchants/service";
 import {
+  catalogPhotoQueue,
   comboItems,
   type MenuSectionRow,
   menuSections,
@@ -23,6 +24,7 @@ import {
   type ProductVariantRow,
   productVariants,
 } from "./schema";
+import { referencePricesFor } from "../reference-prices/service";
 
 // ---------------------------------------------------------------------------
 // DTOs
@@ -288,7 +290,7 @@ export async function getPublicMerchantMenu(db: Db, slug: string): Promise<Publi
     loadProducts(db, merchant.id),
   ]);
   const visible = productList
-    .filter((p) => p.active)
+    .filter((p) => p.active && !(needsPrice(p) && !p.available))
     .map(sellable)
     .map(({ active: _a, sortOrder: _s, barcode: _b, createdAt: _c, updatedAt: _u, ...rest }) => rest);
 
@@ -690,6 +692,14 @@ export async function setProductImage(
   }
 }
 
+const NEEDS_PRICE_MESSAGE = "Ponele un precio para sacarlo a la venta.";
+/** Lo mismo que `needsPrice`, en la base: tiene precio, variantes u opciones. */
+const hasPrice = or(
+  gt(products.priceMinor, 0),
+  sql`exists (select 1 from ${productVariants} v where v.product_id = "products"."id")`,
+  sql`exists (select 1 from ${modifierGroups} g where g.product_id = "products"."id")`,
+);
+
 /** Pausar / reanudar rápido, sin reenviar el producto completo (US-203). */
 export async function setProductAvailability(
   db: Db,
@@ -700,6 +710,7 @@ export async function setProductAvailability(
 ): Promise<ProductDto> {
   return db.transaction(async (tx) => {
     await lockMenuForEdit(tx, merchantId, actor.userId);
+    if (available && needsPrice(await loadProduct(tx, merchantId, productId))) throw badRequest(NEEDS_PRICE_MESSAGE, { field: "priceMinor", reason: "NEEDS_PRICE" });
     const [row] = await tx
       .update(products)
       .set({ available })
@@ -979,18 +990,26 @@ export async function bulkUpdateProducts(
             : input.action === "restore"
               ? { active: true }
               : { sectionId: input.sectionId };
-    await tx.update(products).set(set).where(and(eq(products.merchantId, merchantId), inArray(products.id, ids)));
+    const changed = await tx
+      .update(products)
+      .set(set)
+      .where(and(eq(products.merchantId, merchantId), inArray(products.id, ids), input.action === "resume" ? hasPrice : undefined))
+      .returning({ id: products.id });
+    if (changed.length === 0) throw badRequest(ids.length === 1 ? NEEDS_PRICE_MESSAGE : "Poneles un precio para sacarlos a la venta.", { field: "priceMinor", reason: "NEEDS_PRICE" });
     await recordAudit(tx, actor, {
       action: `menu.product.bulk_${input.action}`,
       entityType: "merchant",
       entityId: merchantId,
-      after: { productIds: ids, ...set },
+      after: { productIds: changed.map((p) => p.id), ...set },
     });
-    return { updated: ids.length };
+    return { updated: changed.length };
   });
 }
 
-/** Cambiar solo el precio desde la tabla. Con variantes no aplica: el precio está en cada variante. */
+/**
+ * Cambiar solo el precio desde la tabla. Con variantes no aplica: el precio está en cada variante. Un
+ * producto cargado sin precio sale a la venta al ponérselo (ADR 0133): estaba pausado solo por eso.
+ */
 export async function setProductPrice(
   db: Db,
   merchantId: string,
@@ -1004,15 +1023,55 @@ export async function setProductPrice(
     if (before.variants.length > 0) {
       throw badRequest("El producto tiene variantes: el precio se edita en cada variante", { field: "priceMinor" });
     }
-    await tx.update(products).set({ priceMinor }).where(eq(products.id, productId));
+    const launches = priceMinor > 0 && !before.available && needsPrice(before);
+    if (launches && before.barcode && !before.imageUrl) await tx.insert(catalogPhotoQueue).values({ productId }).onConflictDoNothing();
+    await tx.update(products).set({ priceMinor, ...(launches && { available: true }) }).where(eq(products.id, productId));
     await recordAudit(tx, actor, {
       action: "menu.product.price",
       entityType: "product",
       entityId: productId,
       before: { priceMinor: before.priceMinor },
-      after: { priceMinor },
+      after: { priceMinor, ...(launches && { available: true }) },
     });
     return loadProduct(tx, merchantId, productId);
+  });
+}
+
+/** Activos y pausados por no tener precio (ADR 0133). */
+const unpriced = (db: DbOrTx, merchantId: string) =>
+  db
+    .select({ id: products.id, barcode: products.barcode, imagePath: products.imagePath })
+    .from(products)
+    .where(and(eq(products.merchantId, merchantId), eq(products.active, true), eq(products.available, false), not(hasPrice!)));
+
+/** A cuántos de los que no tienen precio se les puede poner el de referencia. */
+export async function countPriceable(db: DbOrTx, merchantId: string): Promise<number> {
+  const codes = (await unpriced(db, merchantId)).flatMap((p) => p.barcode ?? []);
+  const prices = await referencePricesFor(db, codes);
+  return codes.filter((c) => prices.has(c)).length;
+}
+
+/**
+ * Les pone el precio de referencia a los que están sin precio y los saca a la venta (ADR 0134). Los que
+ * no tienen referencia quedan como estaban.
+ */
+export async function priceWithReferences(db: Db, merchantId: string, actor: Actor): Promise<{ updated: number; left: number }> {
+  return db.transaction(async (tx) => {
+    await lockMenuForEdit(tx, merchantId, actor.userId);
+    const waiting = await unpriced(tx, merchantId);
+    const prices = await referencePricesFor(tx, waiting.flatMap((p) => p.barcode ?? []));
+    const priced = waiting.flatMap((p) => {
+      const priceMinor = p.barcode ? prices.get(p.barcode) : undefined;
+      return priceMinor ? [{ ...p, priceMinor }] : [];
+    });
+    if (priced.length > 0) {
+      const values = sql.join(priced.map((p) => sql`(${p.id}::uuid, ${p.priceMinor}::int)`), sql`, `);
+      await tx.execute(sql`update products set price_minor = v.price, available = true, updated_at = now() from (values ${values}) as v(id, price) where products.id = v.id`);
+      const noPhoto = priced.filter((p) => !p.imagePath);
+      if (noPhoto.length > 0) await tx.insert(catalogPhotoQueue).values(noPhoto.map((p) => ({ productId: p.id }))).onConflictDoNothing();
+      await recordAudit(tx, actor, { action: "menu.reference_prices", entityType: "merchant", entityId: merchantId, after: { updated: priced.length } });
+    }
+    return { updated: priced.length, left: waiting.length - priced.length };
   });
 }
 
@@ -1076,6 +1135,8 @@ export interface ImportRowInput {
   barcode?: string | null | undefined;
   section?: string | null | undefined;
   description?: string | null | undefined;
+  /** Tipo de producto (ADR 0027). Al actualizar, solo si no tenía. */
+  categoryId?: string | null | undefined;
 }
 
 export type ImportAction = "create" | "update" | "unchanged" | "error";
@@ -1115,14 +1176,24 @@ type ExistingProduct = {
   priceMinor: number;
   sectionId: string | null;
   description: string | null;
+  categoryId: string | null;
   active: boolean;
 };
+
+/** Lo que ya tiene cargado, eliminados incluidos: el catálogo inicial no lo vuelve a proponer (ADR 0133). */
+export async function loadedProductKeys(db: DbOrTx, merchantId: string): Promise<{ barcodes: Set<string>; names: string[] }> {
+  const rows = await db.select({ name: products.name, barcode: products.barcode }).from(products).where(eq(products.merchantId, merchantId));
+  return { barcodes: new Set(rows.flatMap((r) => r.barcode ?? [])), names: rows.map((r) => r.name) };
+}
 
 /**
  * Importa productos simples (nombre, precio, código, sección, descripción) desde una planilla.
  * Cada fila se reconoce primero por código de barras y si no por nombre: si existe, se actualiza;
  * si no, se crea. Las secciones que faltan se crean. Con `dryRun` solo devuelve el plan.
  * Las filas con error se informan y se saltean: el resto se importa igual.
+ * `pauseWithoutPrice` (ADR 0133): una fila nueva sin precio se crea pausada; si ya existía, conserva el suyo.
+ * `catalogPhotos`: a los nuevos con código se les busca la foto en el catálogo maestro (ADR 0134).
+ * Las bebidas con alcohol nuevas quedan solo para mayores (ADR 0037).
  */
 export async function importProducts(
   db: Db,
@@ -1130,11 +1201,13 @@ export async function importProducts(
   rows: ImportRowInput[],
   dryRun: boolean,
   actor: Actor,
+  { pauseWithoutPrice = false, catalogPhotos = false } = {},
 ): Promise<ImportResult> {
   return db.transaction(async (tx) => {
     if (dryRun) await getMerchantAccess(tx, merchantId, actor.userId, { owner: true });
     else await lockMenuForEdit(tx, merchantId, actor.userId);
 
+    for (const id of new Set(rows.flatMap((r) => r.categoryId ?? []))) await assertProductCategory(tx, id);
     const [existing, sectionRows, variantRows] = await Promise.all([
       tx
         .select({
@@ -1144,6 +1217,7 @@ export async function importProducts(
           priceMinor: products.priceMinor,
           sectionId: products.sectionId,
           description: products.description,
+          categoryId: products.categoryId,
           active: products.active,
         })
         .from(products)
@@ -1179,7 +1253,10 @@ export async function importProducts(
       if (name.length < 2) problems.push("Falta el nombre");
       else if (name.length > 80) problems.push("El nombre supera los 80 caracteres");
       if (isProhibitedProduct(name, section)) problems.push(PROHIBITED_PRODUCT_MESSAGE);
-      if (raw.priceMinor === null || !Number.isInteger(raw.priceMinor)) problems.push("Precio inválido");
+      const noPrice = pauseWithoutPrice && raw.priceMinor === null;
+      if (noPrice) {
+        // Se carga pausada, abajo.
+      } else if (raw.priceMinor === null || !Number.isInteger(raw.priceMinor)) problems.push("Precio inválido");
       else if (raw.priceMinor < 0 || raw.priceMinor > MenuLimits.MAX_PRICE_MINOR) problems.push("Precio fuera de rango");
       if (barcode && !BARCODE_RE.test(barcode)) problems.push("Código inválido (solo letras, números y guiones)");
       if (section && section.length > 80) problems.push("La sección supera los 80 caracteres");
@@ -1225,10 +1302,11 @@ export async function importProducts(
           const sameSection = !sectionKey || sectionByName.get(sectionKey)?.id === match.sectionId;
           const unchanged =
             match.active &&
-            match.priceMinor === raw.priceMinor &&
+            (noPrice || match.priceMinor === raw.priceMinor) &&
             sameSection &&
             (!barcode || match.barcode === barcode) &&
             (!description || match.description === description) &&
+            (!raw.categoryId || match.categoryId !== null) &&
             match.name === name;
           action = unchanged ? "unchanged" : "update";
         }
@@ -1241,7 +1319,7 @@ export async function importProducts(
         section: finalSection,
         problems,
       };
-      return { result, values: { name, priceMinor: raw.priceMinor ?? 0, barcode, sectionKey, description } };
+      return { result, values: { name, priceMinor: raw.priceMinor ?? 0, noPrice, barcode, sectionKey, description, categoryId: raw.categoryId ?? null, keepsType: !!match?.categoryId } };
     });
 
     const results = plan.map((p) => p.result);
@@ -1280,8 +1358,13 @@ export async function importProducts(
           barcode: v.barcode,
           description: v.description,
           sectionId: sid(v.sectionKey) ?? null,
+          categoryId: v.categoryId,
+          available: !v.noPrice,
+          ageRestricted: isAlcoholicProduct(v.name),
         })),
       );
+      const wantPhoto = catalogPhotos ? creates.filter((p) => p.values.barcode) : [];
+      if (wantPhoto.length > 0) await tx.insert(catalogPhotoQueue).values(wantPhoto.map((p) => ({ productId: p.result.productId! })));
     }
     for (const { result, values: v } of plan.filter((p) => p.result.action === "update")) {
       const section = sid(v.sectionKey);
@@ -1289,8 +1372,9 @@ export async function importProducts(
         .update(products)
         .set({
           name: v.name,
-          priceMinor: v.priceMinor,
+          ...(!v.noPrice && { priceMinor: v.priceMinor }),
           active: true,
+          ...(v.categoryId && !v.keepsType && { categoryId: v.categoryId }),
           ...(v.barcode && { barcode: v.barcode }),
           ...(v.description && { description: v.description }),
           ...(section !== undefined && { sectionId: section }),

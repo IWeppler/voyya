@@ -97,9 +97,9 @@ describe("catálogo maestro (ADR 0042)", () => {
   it("busca por texto y, con 8 a 14 dígitos, por código exacto", async () => {
     const byText = await search("coca");
     expect(byText.statusCode).toBe(200);
-    expect(byText.json().items).toEqual([COCA]);
+    expect(byText.json().items).toEqual([{ ...COCA, categoryId: null, ageRestricted: false, referencePriceMinor: null }]);
     const byCode = await search("7790895007217");
-    expect(byCode.json().items).toEqual([COCA]);
+    expect(byCode.json().items).toEqual([{ ...COCA, categoryId: null, ageRestricted: false, referencePriceMinor: null }]);
     expect(fake.calls).toContain("code:7790895007217");
     expect((await search("0000000000000")).json().items).toEqual([]);
   });

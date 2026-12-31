@@ -3,7 +3,7 @@
 import { Popover } from "@base-ui/react/popover";
 import { ChevronExpandY as ChevronsUpDown, Logout as LogOut } from "reicon-react";
 import { type ReactNode, useEffect } from "react";
-import posthog from "posthog-js";
+import { posthog } from "@/lib/posthog";
 
 type UserMenuProps = {
   userId: string;

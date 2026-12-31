@@ -5,7 +5,7 @@ import { check, index, integer, pgTable, smallint, text, timestamp, uuid } from 
 import { merchants } from "../merchants/schema";
 
 /** Funciones que usan IA. Cada una suma su consumo en `ai_usage`. */
-export type AiFeature = "menu.photo_import" | "ads.image_review";
+export type AiFeature = "menu.photo_import" | "menu.starter" | "ads.image_review";
 export type AiUsageStatus = "PENDING" | "OK" | "FAILED";
 
 /**
@@ -43,7 +43,7 @@ export const aiSettings = pgTable(
   "ai_settings",
   {
     id: smallint("id").primaryKey().default(1),
-    /** Lecturas de carta por comercio y por día. 0 = apagada. */
+    /** Lecturas de carta por comercio y por día, y también propuestas de catálogo (ADR 0133). 0 = apagadas. */
     menuReadsPerDay: integer("menu_reads_per_day").notNull(),
     /** Imágenes de publicidad que revisa la IA por comercio y por día (ADR 0105). 0 = las revisa todas una persona. */
     adReviewsPerDay: integer("ad_reviews_per_day").notNull().default(20),

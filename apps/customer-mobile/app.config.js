@@ -3,7 +3,8 @@
  *
  * - `GOOGLE_MAPS_ANDROID_API_KEY`: clave del Maps SDK for Android para el mapa del seguimiento
  *   (ADR 0022). En Expo Go no hace falta; en los builds de EAS se carga como variable del entorno
- *   (`eas env:create`). Sin clave, el mapa de Android se ve gris en un build propio.
+ *   (`eas env:create`). Sin una clave que funcione, abrir un mapa puede cerrar
+ *   la app: en Android están apagados salvo con `EXPO_PUBLIC_MAPS_ENABLED=true` (ADR 0131).
  */
 module.exports = ({ config }) => ({
   ...config,

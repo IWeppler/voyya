@@ -1,12 +1,10 @@
 import { CLAIM_RESOLUTION_LABELS, CLAIM_STATUS_LABELS, formatARS } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { merchantCall } from "@/lib/api";
 
@@ -47,11 +45,7 @@ async function ClaimDetail({ params }: { params: Props["params"] }) {
       <PageHeader
         title={`Reclamo ${c.orderCode}`}
         description={<Badge variant="outline">{CLAIM_STATUS_LABELS[c.status]}</Badge>}
-        actions={
-          <Link href={`/m/${merchantId}/claims`} className={buttonVariants({ variant: "outline" })}>
-            Volver
-          </Link>
-        }
+        back={{ href: `/m/${merchantId}/claims`, label: "Volver a Reclamos" }}
       />
 
       <ClaimCard key={c.status} merchantId={merchantId} claim={c} detail />

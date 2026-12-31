@@ -1,4 +1,4 @@
-import { offerConditions } from "@pedilo/domain";
+import { needsPrice, offerConditions } from "@pedilo/domain";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -14,12 +14,9 @@ type Props = PageProps<"/m/[merchantId]/promotions/[promotionId]">;
 
 export default function EditPromotionPage({ params }: Props) {
   return (
-    <>
-      <PageHeader title="Editar promoción" />
-      <Suspense fallback={<TableSkeleton rows={8} />}>
-        <EditPromotion params={params} />
-      </Suspense>
-    </>
+    <Suspense fallback={<TableSkeleton rows={8} />}>
+      <EditPromotion params={params} />
+    </Suspense>
   );
 }
 
@@ -32,18 +29,21 @@ async function EditPromotion({ params }: { params: Props["params"] }) {
   ]);
   const promotion = list.find((p) => p.id === promotionId);
   if (!promotion) notFound();
-  const products = menu.products.filter((p) => p.active || promotion.productIds?.includes(p.id)).map((p) => ({ id: p.id, name: p.name }));
+  const products = menu.products.filter((p) => (p.active && !needsPrice(p)) || promotion.productIds?.includes(p.id)).map((p) => ({ id: p.id, name: p.name, priceMinor: p.fromPriceMinor, imageUrl: p.imageUrl }));
   return (
     <>
-      <p className="text-sm text-muted-foreground">
-        Se usó {promotion.redemptionsCount} {promotion.redemptionsCount === 1 ? "vez" : "veces"}
-        {promotion.maxRedemptions !== null ? ` de ${promotion.maxRedemptions}` : ""}. Los pedidos ya hechos no cambian.
-      </p>
+      <PageHeader
+        title={promotion.kind === "COUPON" ? "Editar cupón" : "Editar oferta"}
+        back={{ href: `/m/${merchantId}/promotions`, label: "Volver a Promociones" }}
+        description={`Se usó ${promotion.redemptionsCount} ${promotion.redemptionsCount === 1 ? "vez" : "veces"}${promotion.maxRedemptions !== null ? ` de ${promotion.maxRedemptions}` : ""}. Los pedidos ya hechos no cambian.`}
+      />
       <PromotionForm
         action={savePromotion.bind(null, merchantId, promotion.id)}
         kind={promotion.kind}
         promotion={promotion}
         products={products}
+        merchantName={merchant.displayName}
+        merchantImageUrl={merchant.coverUrl}
         cancelHref={`/m/${merchantId}/promotions`}
       />
       {/* Solo las ofertas salen en el inicio de la app; los cupones no tienen tarjeta. */}

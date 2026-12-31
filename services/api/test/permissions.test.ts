@@ -274,7 +274,7 @@ describe("permisos de todas las rutas del contrato", () => {
 
   it("control: los ids existen y quien corresponde sí llega", async () => {
     const reads = merchantRoutes.filter((r) => r.method === "GET" && !r.path.endsWith("/live"));
-    expect(await sweep(reads, A, tokens.ownerA, [200], { ...unconfigured, ...noDevice })).toEqual([]);
+    expect(await sweep(reads, A, tokens.ownerA, [200], { ...unconfigured, ...noDevice, "GET /v1/merchants/{merchantId}/menu/starter/catalog": [503] })).toEqual([]);
     expect(await sweep(adminRoutes.filter((r) => r.method === "GET" && !/\{/.test(r.path)), A, tokens.admin, [200])).toEqual([]);
   });
 });

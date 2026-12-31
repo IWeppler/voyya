@@ -75,6 +75,35 @@ export async function savePromotion(merchantId: string, promotionId: string | nu
 }
 
 /**
+ * Pausa o activa una promoción desde la lista. Al activar una que ya terminó se le saca la fecha de
+ * fin: sigue hasta que la pausen.
+ */
+export async function setPromotionActive(merchantId: string, promotionId: string, active: boolean): Promise<FormState> {
+  const path = { merchantId, promotionId };
+  try {
+    const all = await merchantCall((api) => api.GET("/v1/merchants/{merchantId}/promotions", { params: { path: { merchantId } } }));
+    const p = all.find((x) => x.id === promotionId);
+    if (!p) return { message: "Esa promoción ya no existe." };
+    const over = p.endsAt !== null && new Date(p.endsAt) <= new Date();
+    const { kind, code, title, discountType, value, payQuantity, productIds, minSubtotalMinor, maxDiscountMinor, startsAt, maxRedemptions, perCustomerLimit } = p;
+    await merchantCall((api) =>
+      api.PUT("/v1/merchants/{merchantId}/promotions/{promotionId}", {
+        params: { path },
+        body: {
+          kind, code, title, discountType, value, payQuantity, productIds, minSubtotalMinor, maxDiscountMinor, startsAt, maxRedemptions, perCustomerLimit,
+          endsAt: active && over ? null : p.endsAt,
+          active,
+        },
+      }),
+    );
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  revalidatePath(list(merchantId), "layout");
+  return { saved: true };
+}
+
+/**
  * Sube la imagen propia de una oferta con el encuadre elegido (ADR 0103). Queda en revisión: Voyya
  * la aprueba o la rechaza con un motivo, y recién aprobada se ve en el inicio de la app.
  */

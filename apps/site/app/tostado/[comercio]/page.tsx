@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- las fotos las sirve la API */
-import { formatARSWhole, offerConditions } from "@pedilo/domain";
+import { formatARSWhole, offerConditions, thumbnailUrl } from "@pedilo/domain";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -127,7 +127,7 @@ export default async function MerchantPage({ params }: PageProps<"/tostado/[come
           <div className="shop-head">
             <div className="shop-name">
               <span className="shop-logo">
-                {merchant.logoUrl ? <img src={merchant.logoUrl} alt="" /> : <Image src={rubroArt(rubro?.slug)} alt="" sizes="72px" />}
+                {merchant.logoUrl ? <img src={thumbnailUrl(merchant.logoUrl)} alt="" /> : <Image src={rubroArt(rubro?.slug)} alt="" sizes="72px" />}
               </span>
               <div>
                 <h1>{merchant.displayName}</h1>
@@ -205,7 +205,7 @@ export default async function MerchantPage({ params }: PageProps<"/tostado/[come
                       </span>
                       {p.imageUrl && (
                         <span className="thumb">
-                          <img src={p.imageUrl} alt="" loading="lazy" className="photo" />
+                          <img src={thumbnailUrl(p.imageUrl)} alt="" loading="lazy" className="photo" />
                         </span>
                       )}
                     </li>

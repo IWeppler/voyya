@@ -11,6 +11,7 @@ import { adminCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 import { AiOpinion, BannerPreview, PromoPreview } from "./ad-preview";
+import { ConfirmTransfer } from "./confirm-transfer";
 import { FeaturedCancel } from "./featured-cancel";
 import { FeaturedForm } from "./featured-form";
 import { ReviewButtons } from "./review-buttons";
@@ -51,14 +52,14 @@ export default function AdsPage({ searchParams }: PageProps<"/ads">) {
     <>
       <PageHeader
         title="Publicidad"
-        description="La IA revisa cada imagen: si está bien sigue sola, y si tiene dudas la decidís vos acá o en el inicio. El comercio paga el banner con Mercado Pago y se publica."
+        description="La IA revisa cada imagen: si está bien sigue sola, y si tiene dudas la decidís vos acá o en el inicio. El comercio lo paga con Mercado Pago y se publica solo, o por transferencia y lo confirmás vos."
       />
       <Card>
         <CardContent className="grid gap-3">
           <div>
             <h2 className="font-medium">Qué vendés y a cuánto</h2>
             <p className="text-sm text-muted-foreground">
-              Los paquetes que ve el comercio al crear una publicidad. Los paga con Mercado Pago antes de salir.
+              Los paquetes que ve el comercio al crear una publicidad. Los paga con Mercado Pago o transferencia antes de salir.
             </p>
           </div>
           <Suspense fallback={<TableSkeleton rows={1} />}>
@@ -103,7 +104,7 @@ async function Settings() {
   return <AdSettingsForm settings={settings} />;
 }
 
-const FEATURED_PHASE: Record<string, string> = { SCHEDULED: "Programado", LIVE: "Activo", ENDED: "Terminado", CANCELLED: "Sacado" };
+const FEATURED_PHASE: Record<string, string> = { AWAITING_PAYMENT: "Falta el pago", SCHEDULED: "Programado", LIVE: "Activo", ENDED: "Terminado", CANCELLED: "Sacado" };
 
 async function FeaturedSection() {
   const [featured, merchants, cities, settings] = await Promise.all([
@@ -138,6 +139,7 @@ async function FeaturedSection() {
                 )}
               </div>
               {(f.phase === "LIVE" || f.phase === "SCHEDULED") && <FeaturedCancel id={f.id} />}
+              {f.phase === "AWAITING_PAYMENT" && <ConfirmTransfer kind="featured" id={f.id} amountMinor={f.priceMinor} />}
             </li>
           ))}
         </ul>
@@ -261,6 +263,11 @@ async function AdsSection({ searchParams }: { searchParams: PageProps<"/ads">["s
                 </ul>
               </details>
               <AiOpinion review={b.review} />
+              {b.phase === "AWAITING_PAYMENT" && (
+                <div className="mt-2">
+                  <ConfirmTransfer kind="banner" id={b.id} amountMinor={b.dueMinor} />
+                </div>
+              )}
               {(b.status === "IN_REVIEW" || b.status === "AWAITING_PAYMENT" || (b.status === "APPROVED" && b.phase !== "ENDED")) && (
                 <div className="mt-2">
                   <ReviewButtons key={b.status} id={b.id} kind="banner" issues={b.review?.issues ?? []} live={b.status !== "IN_REVIEW"} />

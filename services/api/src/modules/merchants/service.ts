@@ -1131,6 +1131,12 @@ export async function getMerchantCommissionCategory(db: DbOrTx, merchantId: stri
   return row?.categoryId ? (await getCategory(db, row.categoryId)).commissionCategory : null;
 }
 
+/** Nombre del rubro («Heladerías»), o null si no eligió. */
+export async function getMerchantRubro(db: DbOrTx, merchantId: string): Promise<string | null> {
+  const [row] = await db.select({ categoryId: merchants.categoryId }).from(merchants).where(eq(merchants.id, merchantId));
+  return row?.categoryId ? (await getCategory(db, row.categoryId)).name : null;
+}
+
 /** Ciudades donde el comercio tiene sucursales (para los banners, ADR 0048). */
 export async function merchantCityIds(db: DbOrTx, merchantId: string): Promise<string[]> {
   const rows = await db.selectDistinct({ cityId: branches.cityId }).from(branches).where(eq(branches.merchantId, merchantId));
@@ -1380,8 +1386,9 @@ export async function findApprovedMerchantBySlug(
     .from(merchants)
     .where(and(eq(merchants.slug, slug), await merchantListedCondition(db)));
   if (!row) return null;
-  const detail = await loadDetail(db, row);
-  const surcharges = await activeSurcharges(db, [...new Set(detail.branches.map((b) => b.cityId))], now);
+  // Solo las sucursales: los pasos del alta y las advertencias (`loadDetail`) son del dueño.
+  const branchDtos = (await loadBranches(db, [row.id])).get(row.id) ?? [];
+  const surcharges = await activeSurcharges(db, [...new Set(branchDtos.map((b) => b.cityId))], now);
   return {
     id: row.id,
     slug: row.slug,
@@ -1391,7 +1398,7 @@ export async function findApprovedMerchantBySlug(
     logoUrl: mediaUrl(row.logoPath),
     coverUrl: mediaUrl(row.coverPath),
     ...publicAvailability(row, now),
-    branches: detail.branches.filter((b) => b.active).map((b) => toPublicBranch(b, now, surcharges, row.pausedAt !== null)),
+    branches: branchDtos.filter((b) => b.active).map((b) => toPublicBranch(b, now, surcharges, row.pausedAt !== null)),
   };
 }
 

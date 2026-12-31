@@ -11,7 +11,7 @@ comercio; los nombres, precios y números del boceto son de ejemplo).
 |---|---|
 | Qué es | La app de clientes en el navegador: mismos bloques y mismo orden que el inicio de la app |
 | Pedir | **Paso A (este plan):** se mira en la web y se pide en la app. **Paso B (otro plan):** también se pide en la web |
-| Dominio | `voyya.com.ar`. Todavía no está comprado: todo sale de `NEXT_PUBLIC_SITE_URL` |
+| Dominio | `voyya.ar`. Todo sale de `NEXT_PUBLIC_SITE_URL` |
 | Ciudad | Solo Tostado (`citySlug = "tostado"`), abre toda a la vez |
 | Antes de abrir | «Abrimos pronto», aviso, número de vecinos desde 20, «Comercios que se suman», links a encuestas |
 | Comercios que se suman | **Solo aprobados.** Para aprobar un comercio tiene que tener el catálogo cargado (hoy no se exige: paso 1) |
@@ -142,7 +142,7 @@ que usa la app.
 ### 6. Pedir en la app (paso A)
 
 - «Pedir en la app» y «Bajar la app» llevan a Google Play. En Android, si la app está instalada, conviene abrir el
-  comercio directo: configurar Android App Links para `https://voyya.com.ar/tostado/*` en `apps/customer-mobile`
+  comercio directo: configurar Android App Links para `https://voyya.ar/tostado/*` en `apps/customer-mobile`
   (`app.json`, `intentFilters` con `autoVerify`) y publicar `/.well-known/assetlinks.json` en `apps/site`. Sin eso,
   el botón va a Google Play.
 - En iPhone el botón dice «Muy pronto en iPhone» y ofrece el aviso (no hay app de iOS en el paso A).
@@ -152,7 +152,7 @@ que usa la app.
 - Los endpoints de eventos no distinguen app de web. Sumar un campo opcional `channel: "APP" | "WEB"` (por defecto
   `APP`) a los cuatro `POST …/events`, guardarlo, y mostrar la división en el informe al anunciante del admin.
 - Registrar la vista cuando el bloque entra en pantalla (`IntersectionObserver`, una vez por visita) y el toque al
-  hacer clic, igual que la app. El origen `https://voyya.com.ar` tiene que estar en `CORS_ORIGINS` de la API.
+  hacer clic, igual que la app. El origen `https://voyya.ar` tiene que estar en `CORS_ORIGINS` de la API.
 
 ### 8. SEO y vista previa de links
 

@@ -100,7 +100,7 @@ async function MerchantHome({ params }: { params: Params }) {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-3">
             <div className="grid gap-1">
-              <CardTitle>Suscripción y liquidaciones</CardTitle>
+              <CardTitle>Pagos y liquidaciones</CardTitle>
               <CardDescription>Lo pendiente de pago, las liquidaciones y los movimientos.</CardDescription>
             </div>
             <Link href={`${base}/billing`} className={buttonVariants({ variant: "outline", size: "sm" })}>

@@ -117,6 +117,10 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0128](0128-publicidad-que-se-ve-y-ofertas-claras.md) | Publicidad que se ve y ofertas claras | Aceptada |
 | [0129](0129-pedidos-falsos-con-promos-de-voyya.md) | Pedidos falsos con promos que paga Voyya | Aceptada |
 | [0130](0130-subcategorias-del-inicio.md) | Subcategorías dentro de cada categoría del inicio | Aceptada |
+| [0131](0131-mapas-con-interruptor.md) | Mapas con interruptor | Aceptada |
+| [0132](0132-transferencias-y-volver-a-publicar.md) | Pagar a Voyya por transferencia y volver a publicar | Aceptada |
+| [0133](0133-armar-el-catalogo-inicial.md) | Armar el catálogo inicial con propuestas | Aceptada |
+| [0134](0134-precios-de-referencia.md) | Precios de referencia de Precios Claros | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

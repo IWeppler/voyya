@@ -46,11 +46,7 @@ async function Local({ params }: Pick<Props, "params">) {
       <PageHeader
         title="Local y entregas"
         description="Dónde estás, cómo entregás y cuándo recibís pedidos."
-        actions={
-          <Link href={`/m/${merchant.id}`} className={buttonVariants({ variant: "outline" })}>
-            Volver a Mi comercio
-          </Link>
-        }
+        back={{ href: `/m/${merchant.id}`, label: "Volver a Mi comercio" }}
       />
 
       {locked && (

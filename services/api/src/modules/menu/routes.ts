@@ -24,6 +24,7 @@ import {
   replaceProduct,
   setProductAvailability,
   setProductImage,
+  priceWithReferences,
   setProductPrice,
   updateSection,
 } from "./service";
@@ -209,6 +210,11 @@ const bulkBody = z.object({
 
 const importBody = z.object({
   dryRun: z.boolean().describe("true = solo el plan (vista previa), sin cambiar nada"),
+  pauseWithoutPrice: z
+    .boolean()
+    .default(false)
+    .describe("true = una fila nueva sin precio se carga pausada, y sale a la venta al ponérselo (ADR 0133). false = queda con error"),
+  catalogPhotos: z.boolean().default(false).describe("true = a los nuevos con código se les pone la foto del catálogo maestro, en segundo plano (ADR 0134)"),
   rows: z
     .array(
       z.object({
@@ -217,6 +223,7 @@ const importBody = z.object({
         barcode: z.string().max(100).nullable().optional(),
         section: z.string().max(200).nullable().optional().describe("Nombre de la sección; si no existe se crea"),
         description: z.string().max(2000).nullable().optional(),
+        categoryId: z.uuid().nullable().optional().describe("Tipo de producto (ADR 0027). Al actualizar, solo si no tenía"),
       }),
     )
     .min(1)
@@ -450,6 +457,25 @@ export const menuRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     },
   );
 
+  app.post(
+    "/merchants/:merchantId/menu/reference-prices",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["menu"],
+        summary: "Poner el precio de referencia a los productos sin precio",
+        description: "Los que tienen código y referencia (ADR 0134) salen a la venta con ese precio. El resto queda igual.",
+        security,
+        params: merchantParams,
+        response: {
+          200: z.object({ updated: z.number().int(), left: z.number().int().describe("Los que siguen sin precio") }),
+          ...errorResponses,
+        },
+      },
+    },
+    (request) => priceWithReferences(db, request.params.merchantId, actorOf(request)),
+  );
+
   app.patch(
     "/merchants/:merchantId/menu/products/:productId/price",
     {
@@ -503,6 +529,9 @@ export const menuRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
       },
     },
     (request) =>
-      importProducts(db, request.params.merchantId, request.body.rows, request.body.dryRun, actorOf(request)),
+      importProducts(db, request.params.merchantId, request.body.rows, request.body.dryRun, actorOf(request), {
+        pauseWithoutPrice: request.body.pauseWithoutPrice,
+        catalogPhotos: request.body.catalogPhotos,
+      }),
   );
 };

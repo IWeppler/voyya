@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { type ApiClient, ApiError, createApiClient, type Me, type MenuPhotoStatus, unwrap } from "@pedilo/api-client";
+import { type ApiClient, ApiError, createApiClient, type Me, type MenuPhotoStatus, type MenuStarterStatus, unwrap } from "@pedilo/api-client";
 import { createMemory, fetchRetryingReads } from "@pedilo/web-utils";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -96,6 +96,17 @@ export function getMyMerchant(merchantId: string) {
 export async function getMenuPhotoStatus(merchantId: string): Promise<MenuPhotoStatus | null> {
   try {
     return await merchantCall((api) => api.GET("/v1/merchants/{merchantId}/menu/photo-import", { params: { path: { merchantId } } }));
+  } catch (err) {
+    if (err instanceof ApiError) return null;
+    throw err;
+  }
+}
+
+/** Con qué se puede armar el catálogo inicial (ADR 0133). null = nada que ofrecer, o una API anterior. */
+export async function getStarterStatus(merchantId: string): Promise<MenuStarterStatus | null> {
+  try {
+    const status = await merchantCall((api) => api.GET("/v1/merchants/{merchantId}/menu/starter", { params: { path: { merchantId } } }));
+    return status.ideas || status.groups.length > 0 ? status : null;
   } catch (err) {
     if (err instanceof ApiError) return null;
     throw err;

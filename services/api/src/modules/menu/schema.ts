@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, pgTable, primaryKey, smallint, text, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, pgTable, primaryKey, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../../lib/timestamps";
 // Solo para FKs (excepción documentada en ARCHITECTURE §4).
@@ -56,6 +56,18 @@ export const products = pgTable(
     check("products_price_check", sql`${t.priceMinor} >= 0`),
   ],
 );
+
+/**
+ * Productos que esperan su foto del catálogo maestro (ADR 0134). La baja un worker cuando están a la
+ * venta: al armar el catálogo son cientos, y así no hay que esperar con la página abierta.
+ */
+export const catalogPhotoQueue = pgTable("catalog_photo_queue", {
+  productId: uuid("product_id")
+    .primaryKey()
+    .references(() => products.id, { onDelete: "cascade" }),
+  attempts: integer("attempts").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const productVariants = pgTable(
   "product_variants",

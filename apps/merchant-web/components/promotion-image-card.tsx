@@ -215,7 +215,7 @@ export function PromotionImageCard({
           </div>
         </form>
 
-        <aside className="grid justify-items-center gap-3 lg:sticky lg:top-20">
+        <aside className="grid justify-items-center gap-3 lg:sticky lg:top-[calc(5rem+var(--strip,0px))]">
           <OfferPreview imageUrl={shownUrl} focus={preview ? focus : null} label={label} conditions={conditions} merchantName={merchantName} guide={guide} />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={guide} onChange={(e) => setGuide(e.target.checked)} className="size-4 accent-primary" />
@@ -232,13 +232,14 @@ export function PromotionImageCard({
  * el degradé con el descuento y el comercio (los mismos valores que usa la app). Con la guía, la
  * franja queda marcada para que se vea qué parte de la imagen se tapa.
  */
-function OfferPreview({
+export function OfferPreview({
   imageUrl,
   focus,
   label,
   conditions,
   merchantName,
   guide,
+  caption = "Así se ve en el inicio de la app.",
 }: {
   imageUrl: string | null;
   focus: { x: number; y: number } | null;
@@ -247,6 +248,7 @@ function OfferPreview({
   conditions: string;
   merchantName: string;
   guide: boolean;
+  caption?: string;
 }) {
   return (
     <figure className="grid w-[21rem] gap-2 max-sm:w-full">
@@ -255,7 +257,7 @@ function OfferPreview({
           // eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:) o la ya subida
           <img src={imageUrl} alt="" className="size-full object-cover" style={focus ? { objectPosition: `${focus.x}% ${focus.y}%` } : undefined} />
         ) : (
-          <div className="flex size-full items-start justify-center pt-8 text-xs text-muted-foreground">Tu imagen va acá</div>
+          <div className="flex size-full items-start justify-center pt-8 text-xs text-muted-foreground">{guide ? "Tu imagen va acá" : null}</div>
         )}
         <div className="absolute inset-x-0 bottom-0 flex flex-col justify-end" style={{ height: `calc(${ZONE_PCT} + 1.5rem)` }}>
           <div className="absolute inset-0" style={{ backgroundImage: ZONE_FADE }} />
@@ -274,7 +276,7 @@ function OfferPreview({
           </div>
         )}
       </div>
-      <figcaption className="text-center text-xs text-muted-foreground">Así se ve en el inicio de la app.</figcaption>
+      <figcaption className="text-center text-xs text-pretty text-muted-foreground">{caption}</figcaption>
     </figure>
   );
 }

@@ -1,10 +1,11 @@
 "use client";
 
 import type { MenuProduct, MenuSection, ProductBody } from "@pedilo/api-client";
+import { needsPrice } from "@pedilo/domain";
 import { type FormState, initialFormState, minorToPesosInput, parsePesosToMinor } from "@pedilo/web-utils";
 import { ChevronDown, ImagePlus, Plus, Trash6 as Trash2 } from "reicon-react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import { posthog } from "@/lib/posthog";
 import { startTransition, useActionState, useRef, useState } from "react";
 
 import { CatalogPicker, type KnownProduct, type SearchFn } from "@/components/catalog-picker";
@@ -83,8 +84,9 @@ function fromProduct(p: MenuProduct | undefined, defaultSectionId: string | unde
     description: p.description ?? "",
     sectionId: p.sectionId ?? "",
     categoryId: p.categoryId ?? "",
-    price: minorToPesosInput(p.priceMinor),
-    available: p.available,
+    // Cargado sin precio (ADR 0133): al guardarlo con precio, sale a la venta.
+    price: needsPrice(p) && !p.available ? "" : minorToPesosInput(p.priceMinor),
+    available: needsPrice(p) || p.available,
     ageRestricted: p.ageRestricted,
     active: p.active,
     barcode: p.barcode ?? "",
@@ -251,7 +253,7 @@ export function ProductEditor({
   defaultSectionId?: string | undefined;
   cancelHref: string;
   /** Solo al crear: buscar en el catálogo de Voyya (ADR 0042). */
-  catalog?: { search: SearchFn; known: KnownProduct[] };
+  catalog?: { search: SearchFn; known: KnownProduct[]; drinksOnly: boolean };
   /** Productos que puede traer un combo (ADR 0046): activos y que no son combos. */
   comboChoices?: Array<{ id: string; name: string }>;
 }) {
@@ -334,9 +336,10 @@ export function ProductEditor({
             <CatalogPicker
               search={catalog.search}
               known={catalog.known}
+              drinksOnly={catalog.drinksOnly}
               menuHref={cancelHref}
               onPick={(item) => {
-                set({ name: item.name.slice(0, 80), barcode: item.barcode });
+                set({ name: item.name.slice(0, 80), barcode: item.barcode, ageRestricted: item.ageRestricted, ...(item.categoryId && { categoryId: item.categoryId }), ...(!draft.price && item.referencePriceMinor && { price: minorToPesosInput(item.referencePriceMinor) }) });
                 setCatalogPhoto(item.imageUrl ? { barcode: item.barcode, url: item.imageUrl } : null);
                 setUseCatalogPhoto(true);
               }}
@@ -345,7 +348,7 @@ export function ProductEditor({
           )}
           <div className="grid gap-1.5">
             <Label htmlFor="name">Nombre</Label>
-            <Input id="name" value={draft.name} onChange={(e) => set({ name: e.target.value })} required minLength={2} maxLength={80} placeholder="Pizza muzzarella" autoFocus={!product && !catalog} />
+            <Input id="name" value={draft.name} onChange={(e) => set({ name: e.target.value })} required minLength={2} maxLength={80} placeholder="Pizza muzzarella" autoFocus={!product && (!catalog || catalog.drinksOnly)} />
           </div>
           {!product && (
             <div className="grid gap-1.5">

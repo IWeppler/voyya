@@ -42,11 +42,11 @@ export function BoardTabs({ columns, panels }: { columns: BoardColumn[]; panels:
   };
 
   return (
-    <div ref={boardRef} className="@container scroll-mt-14">
+    <div ref={boardRef} className="@container scroll-mt-[calc(3.5rem+var(--strip,0px))]">
       <div
         role="tablist"
         aria-label="Etapas del pedido"
-        className="sticky top-14 z-20 mb-3 grid grid-cols-4 gap-1 rounded-lg bg-muted p-1 @3xl:hidden"
+        className="sticky top-[calc(3.5rem+var(--strip,0px))] z-10 mb-3 grid grid-cols-4 gap-1 rounded-lg bg-muted p-1 @3xl:hidden"
       >
         {columns.map((c, i) => {
           const selected = c.key === active;

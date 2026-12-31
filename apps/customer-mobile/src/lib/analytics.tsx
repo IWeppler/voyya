@@ -1,6 +1,6 @@
 import { AnalyticsSession, type AnalyticsEventName, type AnalyticsEvents } from "@pedilo/domain";
 import { useSegments } from "expo-router";
-import { PostHog } from "posthog-react-native";
+import type { PostHog } from "posthog-react-native";
 import { type ReactNode, useEffect } from "react";
 import { AppState, Platform } from "react-native";
 import { kv } from "./storage";
@@ -9,7 +9,10 @@ const key = process.env.EXPO_PUBLIC_POSTHOG_KEY;
 let client: PostHog | null = null;
 function getClient(): PostHog {
   if (client) return client;
-  client = new PostHog(key!, {
+  // Se carga recién cuando hay algo para medir, no al abrir la app. Con `import` se ejecutaría en el arranque.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const sdk = require("posthog-react-native") as typeof import("posthog-react-native");
+  client = new sdk.PostHog(key!, {
   host: process.env.EXPO_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com",
   defaultOptIn: false, captureAppLifecycleEvents: false, enableSessionReplay: false,
   preloadFeatureFlags: false, disableGeoip: true, flushAt: 20,

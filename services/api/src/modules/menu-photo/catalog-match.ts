@@ -14,7 +14,7 @@ const UNITS: Array<[RegExp, string, number]> = [
 const FILLER = new Set(["de", "del", "la", "el", "con", "x", "y", "en", "por"]);
 
 /** Palabras comparables: sin tildes, y los tamaños en una sola unidad («1,75 L» = «1750 ml»). */
-function words(text: string): Set<string> {
+export function comparableWords(text: string): Set<string> {
   const sized = text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
@@ -28,10 +28,10 @@ function words(text: string): Set<string> {
 
 /** La única ficha que contiene todas las palabras del nombre, o null si hay dudas. */
 export function clearMatch(name: string, items: MasterItem[]): MasterItem | null {
-  const wanted = [...words(name)];
+  const wanted = [...comparableWords(name)];
   if (wanted.length < 2) return null;
   const matches = items.filter((i) => {
-    const has = words([i.name, i.brand, i.presentation].filter(Boolean).join(" "));
+    const has = comparableWords([i.name, i.brand, i.presentation].filter(Boolean).join(" "));
     return wanted.every((w) => has.has(w));
   });
   return matches.length === 1 ? matches[0]! : null;

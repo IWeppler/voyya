@@ -1,4 +1,5 @@
 import type { MerchantDetail } from "@pedilo/api-client";
+import { needsPrice } from "@pedilo/domain";
 import { isSetupSlug, type SetupSlug, slugAfter, slugBefore } from "@pedilo/web-utils";
 import { Check, CreditCard } from "reicon-react";
 import Link from "next/link";
@@ -17,7 +18,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
-import { getMenuPhotoStatus, getMyMerchant, getProductTypes, getReferenceData, merchantCall } from "@/lib/api";
+import { getMenuPhotoStatus, getMyMerchant, getProductTypes, getReferenceData, getStarterStatus, merchantCall } from "@/lib/api";
 import { mainLocation } from "@/lib/location";
 import { getMercadoPago, getSetupSteps, inSetup, needsMercadoPago, setupPath } from "@/lib/setup";
 import { cn } from "@/lib/utils";
@@ -124,10 +125,11 @@ async function StepContent({ step, merchant, mpResult }: { step: SetupSlug; merc
       );
 
     case "productos": {
-      const [menu, photoStatus, productTypes] = await Promise.all([
+      const [menu, photoStatus, productTypes, starter] = await Promise.all([
         merchantCall((api) => api.GET("/v1/merchants/{merchantId}/menu", { params: { path: { merchantId: id } } })),
         getMenuPhotoStatus(id),
         getProductTypes(),
+        getStarterStatus(id),
       ]);
       return (
         <SetupScreen
@@ -138,6 +140,9 @@ async function StepContent({ step, merchant, mpResult }: { step: SetupSlug; merc
             products={menu.products
               .filter((p) => p.active && p.available)
               .map((p) => ({ id: p.id, name: p.name, priceMinor: p.fromPriceMinor, imageUrl: p.imageUrl, categoryId: p.categoryId }))}
+            unpriced={menu.products.filter((p) => p.active && !p.available && needsPrice(p)).length}
+            starterHref={starter ? `/m/${id}/menu/starter` : null}
+            catalogHref={`/m/${id}/menu`}
             productTypes={productTypes}
             setType={setProductType.bind(null, id)}
             add={addProduct.bind(null, id)}

@@ -1,6 +1,6 @@
 "use server";
 
-import { ApiError, type MasterCatalogItem, type MenuPhotoReading, type ProductBody } from "@pedilo/api-client";
+import { ApiError, type MasterCatalogItem, type MenuPhotoReading, type ProductBody, type StarterRow } from "@pedilo/api-client";
 import {
   checkbox,
   CONNECTION_LOST_MESSAGE,
@@ -235,6 +235,15 @@ export async function setProductPrice(merchantId: string, productId: string, pri
   );
 }
 
+/** Pone el precio de referencia a los que no tienen precio (ADR 0134): esos salen a la venta. */
+export async function applyReferencePrices(merchantId: string): Promise<{ updated: number; left: number } | { error: string }> {
+  return starterCall(async () => {
+    const result = await merchantCall((api) => api.POST("/v1/merchants/{merchantId}/menu/reference-prices", { params: { path: { merchantId } } }));
+    revalidatePath(menuPath(merchantId));
+    return result;
+  });
+}
+
 export async function toggleAvailability(merchantId: string, productId: string, available: boolean): Promise<TableResult> {
   return tableCall(merchantId, () =>
     merchantCall((api) =>
@@ -292,13 +301,58 @@ export async function setCatalogPhotos(merchantId: string, items: Array<{ produc
   revalidatePath(menuPath(merchantId));
 }
 
+// --- Armar el catálogo inicial (ADR 0133) ---
+
+async function starterCall<T>(fn: () => Promise<T>): Promise<T | { error: string }> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof ApiError && !err.isUnauthorized && !err.isForbidden) return { error: err.message };
+    throw err;
+  }
+}
+
+/** Platos propuestos con IA para lo que eligió. No cambia el menú. */
+export async function starterIdeas(
+  merchantId: string,
+  body: { types: string[]; notes: string | null; perType: number },
+): Promise<{ rows: StarterRow[]; left: number } | { error: string }> {
+  return starterCall(() => merchantCall((api) => api.POST("/v1/merchants/{merchantId}/menu/starter/ideas", { params: { path: { merchantId } }, body })));
+}
+
+/** Productos de unos pocos grupos del catálogo de Voyya que todavía no tiene. Juntos: las acciones del navegador van de a una. */
+export async function starterCatalog(merchantId: string, groups: string[]): Promise<Array<{ group: string; rows: StarterRow[] | null }>> {
+  return Promise.all(
+    groups.map(async (group) => {
+      const res = await starterCall(() =>
+        merchantCall((api) => api.GET("/v1/merchants/{merchantId}/menu/starter/catalog", { params: { path: { merchantId }, query: { group } } })),
+      );
+      return { group, rows: "rows" in res ? res.rows : null };
+    }),
+  );
+}
+
+/** Carga lo elegido. Lo que va sin precio queda pausado. */
+export async function importStarter(
+  merchantId: string,
+  rows: Array<ImportRow & { categoryId: string | null }>,
+): Promise<{ result: ImportResult } | { error: string }> {
+  return starterCall(async () => {
+    const result = await merchantCall((api) =>
+      api.POST("/v1/merchants/{merchantId}/menu/import", { params: { path: { merchantId } }, body: { dryRun: false, pauseWithoutPrice: true, catalogPhotos: true, rows } }),
+    );
+    revalidatePath(menuPath(merchantId));
+    return { result };
+  });
+}
+
 // --- Importar planilla (ADR 0041) ---
 
 export type ImportResult = Awaited<ReturnType<typeof runImport>>;
 
 function runImport(merchantId: string, rows: ImportRow[], dryRun: boolean) {
   return merchantCall((api) =>
-    api.POST("/v1/merchants/{merchantId}/menu/import", { params: { path: { merchantId } }, body: { dryRun, rows } }),
+    api.POST("/v1/merchants/{merchantId}/menu/import", { params: { path: { merchantId } }, body: { dryRun, pauseWithoutPrice: false, catalogPhotos: false, rows } }),
   );
 }
 

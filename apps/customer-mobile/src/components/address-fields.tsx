@@ -7,6 +7,7 @@ import { LocationPicker } from "@/components/location-picker";
 import { PinPreview } from "@/components/pin-preview";
 import { Text, TextInput } from "@/components/text";
 import { useCity } from "@/lib/city";
+import { mapsEnabled } from "@/lib/config";
 import { cityCenter, type PlaceSuggestion, useAddressSuggestions } from "@/lib/places";
 import { radius, space, useTheme } from "@/lib/theme";
 
@@ -107,7 +108,7 @@ export function AddressFields({
         >
           <Icon name="map" size={20} color={t.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 15, color: t.text, fontWeight: "700" }}>Marcar en el mapa</Text>
+            <Text style={{ fontSize: 15, color: t.text, fontWeight: "700" }}>{mapsEnabled ? "Marcar en el mapa" : "Usar mi ubicación actual"}</Text>
             <Text style={{ fontSize: 13, color: t.muted }}>{canPin ? "Así el repartidor llega justo a tu puerta" : "Primero escribí la dirección"}</Text>
           </View>
           <Icon name="chevronRight" size={18} color={t.muted} />

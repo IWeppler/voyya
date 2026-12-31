@@ -1,21 +1,23 @@
 "use client";
 
 import type { Category, MenuProduct, MenuSection } from "@pedilo/api-client";
-import { formatARS, thumbnailUrl } from "@pedilo/domain";
+import { formatARS, needsPrice, thumbnailUrl } from "@pedilo/domain";
 import { minorToPesosInput, parsePesosToMinor, withConnection } from "@pedilo/web-utils";
 import { Copy, GallerySlash as ImageOff, Pen as Pencil, Search, Trash6 as Trash2, Undo as Undo2, X } from "reicon-react";
 import Link from "next/link";
 import { Fragment, type ReactNode, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 
-import { NativeSelect } from "@/components/native-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
-import { type BulkAction, bulkProducts, duplicateProduct, setProductPrice, toggleAvailability } from "./actions";
+import { type BulkAction, bulkProducts, duplicateProduct, setProductPrice, toggleAvailability, applyReferencePrices } from "./actions";
 
-type Status = "all" | "active" | "paused" | "archived";
+type Status = "all" | "active" | "unpriced" | "paused" | "archived";
+/** Con el catálogo inicial (ADR 0133) puede haber más de mil: se dibujan de a tandas. */
+const PAGE = 150;
 const NO_SECTION = "none";
 
 type TableAction = () => Promise<{ error: string } | null>;
@@ -25,6 +27,7 @@ type QuickChange = { id: string } & Partial<Pick<MenuProduct, "available" | "pri
 const STATUS_TABS: Array<{ id: Status; label: string }> = [
   { id: "all", label: "Todos" },
   { id: "active", label: "A la venta" },
+  { id: "unpriced", label: "Sin precio" },
   { id: "paused", label: "Pausados" },
   { id: "archived", label: "Eliminados" },
 ];
@@ -33,7 +36,8 @@ function matchesStatus(p: MenuProduct, status: Status) {
   if (status === "archived") return !p.active;
   if (!p.active) return false;
   if (status === "active") return p.available;
-  if (status === "paused") return !p.available;
+  if (status === "unpriced") return needsPrice(p);
+  if (status === "paused") return !p.available && !needsPrice(p);
   return true;
 }
 
@@ -53,6 +57,7 @@ export function CatalogTable({
   products: savedProducts,
   productTypes,
   editable,
+  priceable,
   sectionsButton,
 }: {
   merchantId: string;
@@ -62,10 +67,13 @@ export function CatalogTable({
   /** Al lado del filtro de secciones: abre el panel para armarlas. */
   sectionsButton?: ReactNode;
   editable: boolean;
+  /** A cuántos sin precio se les puede poner el de supermercado (ADR 0134). */
+  priceable: number;
 }) {
   const [query, setQuery] = useState("");
   const [section, setSection] = useState<string>("all");
   const [status, setStatus] = useState<Status>("all");
+  const [limit, setLimit] = useState(PAGE);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -77,8 +85,14 @@ export function CatalogTable({
   const typeName = useMemo(() => new Map(productTypes.map((t) => [t.id, t.name])), [productTypes]);
   const sectionById = useMemo(() => new Map(sections.map((s) => [s.id, s])), [sections]);
 
+  const sectionFilter = [
+    { value: "all", label: "Todas las secciones" },
+    ...sections.map((s) => ({ value: s.id, label: `${s.name}${s.active ? "" : " (oculta)"}` })),
+    { value: NO_SECTION, label: "Sin sección" },
+  ];
+
   const counts = useMemo(() => {
-    const c: Record<Status, number> = { all: 0, active: 0, paused: 0, archived: 0 };
+    const c: Record<Status, number> = { all: 0, active: 0, unpriced: 0, paused: 0, archived: 0 };
     for (const p of products) for (const t of STATUS_TABS) if (matchesStatus(p, t.id)) c[t.id]++;
     return c;
   }, [products]);
@@ -95,16 +109,18 @@ export function CatalogTable({
 
   // Agrupado por sección (en el orden del menú) cuando se ven todas; «Sin sección» al final.
   const groups = useMemo(() => {
-    if (section !== "all") return [{ key: section, title: null as string | null, rows: visible }];
+    if (section !== "all") return [{ key: section, title: null as string | null, total: visible.length, rows: visible.slice(0, limit) }];
     const order = [...sections.map((s) => s.id), null];
+    let room = limit;
     return order
-      .map((id) => ({
-        key: id ?? NO_SECTION,
-        title: id ? (sectionById.get(id)?.name ?? "") : "Sin sección",
-        rows: visible.filter((p) => p.sectionId === id),
-      }))
+      .map((id) => {
+        const all = visible.filter((p) => p.sectionId === id);
+        const rows = all.slice(0, room);
+        room -= rows.length;
+        return { key: id ?? NO_SECTION, title: id ? (sectionById.get(id)?.name ?? "") : "Sin sección", total: all.length, rows };
+      })
       .filter((g) => g.rows.length > 0);
-  }, [section, sections, sectionById, visible]);
+  }, [section, sections, sectionById, visible, limit]);
 
   // La selección solo cuenta lo que se ve: al filtrar no se actúa sobre filas ocultas.
   const visibleIds = useMemo(() => new Set(visible.map((p) => p.id)), [visible]);
@@ -142,6 +158,21 @@ export function CatalogTable({
   const bulk = (action: BulkAction, sectionId?: string | null) =>
     run(() => bulkProducts(merchantId, chosen, action, sectionId), () => setSelected(new Set()));
 
+  const [pricing, startPricing] = useTransition();
+  const [priced, setPriced] = useState<string | null>(null);
+  const canUseReference = priceable > 0 && !priced;
+  const priceAll = () =>
+    startPricing(async () => {
+      setError(null);
+      const res = await applyReferencePrices(merchantId).catch(() => ({ error: "Se cortó la conexión. Probá de nuevo." }));
+      if ("error" in res) return setError(res.error);
+      setPriced(
+        res.updated === 0
+          ? "Ninguno de los que faltan tiene precio de referencia: ponelos a mano."
+          : `${res.updated === 1 ? "1 producto salió" : `${res.updated} productos salieron`} a la venta con precio de supermercado. Revisalos y cambiá los que quieras.`,
+      );
+    });
+
   const archivedView = status === "archived";
 
   return (
@@ -159,26 +190,17 @@ export function CatalogTable({
             className="pl-8"
           />
         </div>
-        <NativeSelect
-          value={section}
-          onChange={(e) => setSection(e.target.value)}
-          aria-label="Filtrar por sección"
-          className="w-auto min-w-40"
-        >
-          <option value="all">Todas las secciones</option>
-          {sections.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-              {!s.active ? " (oculta)" : ""}
-            </option>
-          ))}
-          <option value={NO_SECTION}>Sin sección</option>
-        </NativeSelect>
+        <Select items={sectionFilter} value={section} onValueChange={(v) => v && setSection(v)}>
+          <SelectTrigger aria-label="Filtrar por sección" className="min-w-48 data-[size=default]:h-9 pointer-coarse:data-[size=default]:h-11">
+            <SelectValue />
+          </SelectTrigger>
+          <SectionItems options={sectionFilter} />
+        </Select>
         {sectionsButton}
       </div>
 
       <div role="tablist" aria-label="Estado" className="flex flex-wrap gap-1">
-        {STATUS_TABS.map((t) => (
+        {STATUS_TABS.filter((t) => t.id !== "unpriced" || counts.unpriced > 0 || status === "unpriced").map((t) => (
           <button
             key={t.id}
             type="button"
@@ -195,9 +217,38 @@ export function CatalogTable({
         ))}
       </div>
 
+      {editable && counts.unpriced > 0 && status !== "unpriced" && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted px-4 py-3 text-sm">
+          <p className="text-pretty">
+            <span className="font-medium">
+              {counts.unpriced === 1 ? "Hay 1 producto sin precio." : `Hay ${counts.unpriced} productos sin precio.`}
+            </span>{" "}
+            No se ven en la app: al ponérselo salen a la venta.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {canUseReference && (
+              <Button size="sm" onClick={priceAll} disabled={pricing}>
+                {pricing ? "Poniendo precios…" : "Usar precios de referencia"}
+              </Button>
+            )}
+            <Button size="sm" variant={canUseReference ? "outline" : "default"} onClick={() => setStatus("unpriced")}>
+              Ponerlos a mano
+            </Button>
+          </div>
+        </div>
+      )}
+      {priced && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {priced}
+        </p>
+      )}
+      {editable && status === "unpriced" && counts.unpriced > 0 && (
+        <p className="text-sm text-muted-foreground">Escribí el precio y apretá Enter: sale a la venta y pasás al siguiente.</p>
+      )}
+
       {/* Barra de acciones masivas */}
       {editable && chosen.length > 0 && (
-        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2 text-sm shadow-sm">
+        <div className="sticky top-[calc(4rem+var(--strip,0px))] z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2 text-sm shadow-sm">
           <span className="px-1 font-medium tabular-nums">
             {chosen.length} {chosen.length === 1 ? "seleccionado" : "seleccionados"}
           </span>
@@ -213,24 +264,12 @@ export function CatalogTable({
               <Button size="sm" variant="outline" disabled={pending} onClick={() => bulk("resume")}>
                 Reanudar
               </Button>
-              <NativeSelect
-                value=""
-                disabled={pending}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  if (v) bulk("move", v === NO_SECTION ? null : v);
-                }}
-                aria-label="Mover a la sección"
-                className="w-auto"
-              >
-                <option value="">Mover a…</option>
-                {sections.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-                <option value={NO_SECTION}>Sin sección</option>
-              </NativeSelect>
+              <Select items={sectionFilter} value={null} disabled={pending} onValueChange={(v: string | null) => v && bulk("move", v === NO_SECTION ? null : v)}>
+                <SelectTrigger aria-label="Mover a la sección" className="min-w-32 data-[size=default]:h-9 pointer-coarse:data-[size=default]:h-11">
+                  <SelectValue placeholder="Mover a…" />
+                </SelectTrigger>
+                <SectionItems options={sectionFilter.slice(1)} />
+              </Select>
               <ConfirmButton
                 disabled={pending}
                 label={<><Trash2 /> Eliminar</>}
@@ -300,7 +339,9 @@ export function CatalogTable({
                 <td colSpan={7} className="block px-3 py-10 md:table-cell text-center text-muted-foreground">
                   {products.length === 0
                     ? "Todavía no hay productos. Creá el primero con «Nuevo producto»."
-                    : "No hay productos con estos filtros."}
+                    : status === "unpriced" && counts.unpriced === 0
+                      ? "Listo: todos tus productos tienen precio."
+                      : "No hay productos con estos filtros."}
                 </td>
               </tr>
             )}
@@ -309,7 +350,7 @@ export function CatalogTable({
                 {g.title !== null && (
                   <tr className="block border-t bg-muted/30 md:table-row">
                     <td colSpan={7} className="block px-3 py-1.5 md:table-cell text-xs font-medium text-muted-foreground">
-                      {g.title} · {g.rows.length}
+                      {g.title} · {g.total}
                     </td>
                   </tr>
                 )}
@@ -323,7 +364,7 @@ export function CatalogTable({
                     onSelect={() => toggleOne(p.id)}
                     sectionName={p.sectionId ? sectionById.get(p.sectionId)?.name : undefined}
                     sectionHidden={p.sectionId ? sectionById.get(p.sectionId)?.active === false : false}
-                    typeName={p.categoryId ? typeName.get(p.categoryId) : undefined}
+                    typeName={p.categoryId && typeName.get(p.categoryId) !== sectionById.get(p.sectionId ?? "")?.name ? typeName.get(p.categoryId) : undefined}
                     run={run}
                     quick={quick}
                     busy={pending}
@@ -333,8 +374,27 @@ export function CatalogTable({
             ))}
           </tbody>
         </table>
+        {visible.length > limit && (
+          <div className="border-t p-2">
+            <Button variant="ghost" className="w-full" onClick={() => setLimit(limit + PAGE)}>
+              Ver más ({visible.length - limit})
+            </Button>
+          </div>
+        )}
       </div>
     </div>
+  );
+}
+
+function SectionItems({ options }: { options: Array<{ value: string; label: string }> }) {
+  return (
+    <SelectContent align="start" alignItemWithTrigger={false} className="w-auto max-w-[min(20rem,calc(100vw-2rem))]">
+      {options.map((o) => (
+        <SelectItem key={o.value} value={o.value} className="py-1.5 pointer-coarse:py-2.5">
+          {o.label}
+        </SelectItem>
+      ))}
+    </SelectContent>
   );
 }
 
@@ -364,6 +424,7 @@ function ProductRow({
   busy: boolean;
 }) {
   const editHref = `/m/${merchantId}/menu/products/${p.id}`;
+  const unpriced = needsPrice(p);
   const details = [plural(p.variants.length, "variante", "variantes"), plural(p.modifierGroups.length, "grupo de opciones", "grupos de opciones")]
     .filter(Boolean)
     .join(" · ");
@@ -399,7 +460,7 @@ function ProductRow({
         <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
           {details && <span>{details}</span>}
           {p.ageRestricted && <Badge variant="outline">+18</Badge>}
-          {!p.imageUrl && p.active && <span className="text-amber-600 dark:text-amber-500">Sin foto</span>}
+          {!p.imageUrl && p.active && !unpriced && <span className="text-amber-600 dark:text-amber-500">Sin foto</span>}
         </div>
       </td>
       <td className="hidden px-2 py-2 md:table-cell">
@@ -425,7 +486,12 @@ function ProductRow({
             key={p.priceMinor}
             name={p.name}
             priceMinor={p.priceMinor}
-            onSave={(minor) => quick({ id: p.id, priceMinor: minor }, () => setProductPrice(merchantId, p.id, minor))}
+            onSave={(minor) =>
+              unpriced && !p.available
+                ? quick({ id: p.id, priceMinor: minor, available: true }, () => setProductPrice(merchantId, p.id, minor))
+                : quick({ id: p.id, priceMinor: minor }, () => setProductPrice(merchantId, p.id, minor))
+            }
+            unpriced={unpriced && !p.available}
           />
         )}
       </td>
@@ -434,7 +500,8 @@ function ProductRow({
           {p.active && (
             <Switch
               checked={p.available}
-              disabled={busy}
+              disabled={busy || (unpriced && !p.available)}
+              title={unpriced && !p.available ? "Ponele un precio para sacarlo a la venta" : undefined}
               label={p.available ? `Pausar ${p.name}` : `Reanudar ${p.name}`}
               onChange={() => quick({ id: p.id, available: !p.available }, () => toggleAvailability(merchantId, p.id, !p.available))}
             />
@@ -490,9 +557,9 @@ function ProductRow({
   );
 }
 
-/** Precio editable en la fila: se guarda al salir del campo o con Enter; Escape lo deshace. */
-function PriceInput({ name, priceMinor, onSave }: { name: string; priceMinor: number; onSave: (minor: number) => void }) {
-  const initial = minorToPesosInput(priceMinor);
+/** Precio editable en la fila: se guarda al salir del campo o con Enter (que pasa al siguiente sin precio); Escape lo deshace. */
+function PriceInput({ name, priceMinor, unpriced, onSave }: { name: string; priceMinor: number; unpriced: boolean; onSave: (minor: number) => void }) {
+  const initial = unpriced ? "" : minorToPesosInput(priceMinor);
   const [value, setValue] = useState(initial);
   const parsed = parsePesosToMinor(value);
   const invalid = parsed === undefined || Number.isNaN(parsed);
@@ -509,11 +576,19 @@ function PriceInput({ name, priceMinor, onSave }: { name: string; priceMinor: nu
         inputMode="decimal"
         value={value}
         aria-label={`Precio de ${name}`}
-        aria-invalid={invalid || undefined}
+        aria-invalid={(invalid && value !== initial) || undefined}
+        placeholder={unpriced ? "Precio" : undefined}
+        data-unpriced={unpriced || undefined}
         onChange={(e) => setValue(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Enter") {
+            // Se busca antes de guardar: al tener precio, esta fila se va de «Sin precio».
+            const waiting = unpriced ? [...document.querySelectorAll<HTMLInputElement>("input[data-unpriced]")] : [];
+            const next = waiting[waiting.indexOf(e.currentTarget) + 1];
+            e.currentTarget.blur();
+            next?.focus();
+          }
           if (e.key === "Escape") {
             setValue(initial);
             requestAnimationFrame(() => (e.target as HTMLInputElement).blur());
@@ -559,11 +634,13 @@ function Switch({
   checked,
   onChange,
   label,
+  title,
   disabled,
 }: {
   checked: boolean;
   onChange: () => void;
   label: string;
+  title?: string | undefined;
   disabled?: boolean;
 }) {
   return (
@@ -572,7 +649,7 @@ function Switch({
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      title={checked ? "A la venta · tocá para pausar" : "Pausado · tocá para reanudar"}
+      title={title ?? (checked ? "A la venta · tocá para pausar" : "Pausado · tocá para reanudar")}
       disabled={disabled}
       onClick={onChange}
       className={cn(

@@ -70,19 +70,12 @@ export async function saveAd(merchantId: string, editingId: string | null, prev:
   redirect(asDraft ? list(merchantId) : status(merchantId, bannerId));
 }
 
-/** Destaca el comercio: con cobro en el momento va a Mercado Pago; si no, ya salió. */
+/** Destaca el comercio y sigue en su pantalla: ahí se paga, con Mercado Pago o transferencia; si no se cobra en el momento, ya salió. */
 async function buyFeatured(merchantId: string, body: { cityId: string; hours: number; startsAt?: string }, values: Record<string, string>): Promise<FormState> {
   let url: string;
   try {
     const featured = await merchantCall((api) => api.POST("/v1/merchants/{merchantId}/featured", { params: { path: { merchantId } }, body }));
-    url =
-      featured.phase === "AWAITING_PAYMENT"
-        ? (
-            await merchantCall((api) =>
-              api.POST("/v1/merchants/{merchantId}/featured/{featuredId}/checkout", { params: { path: { merchantId, featuredId: featured.id } } }),
-            )
-          ).url
-        : `${list(merchantId)}/featured/${featured.id}`;
+    url = `${list(merchantId)}/featured/${featured.id}`;
   } catch (err) {
     return errorToFormState(err, values);
   }
@@ -112,6 +105,18 @@ export async function payBanner(merchantId: string, bannerId: string): Promise<F
     return errorToFormState(err, {});
   }
   redirect(url);
+}
+
+/** Arma un borrador igual al que terminó y abre el editor para revisarlo antes de enviarlo. */
+export async function repeatBanner(merchantId: string, bannerId: string): Promise<FormState> {
+  let id: string;
+  try {
+    ({ id } = await merchantCall((api) => api.POST("/v1/merchants/{merchantId}/banners/{bannerId}/repeat", { params: { path: { merchantId, bannerId } } })));
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  revalidatePath(list(merchantId), "layout");
+  redirect(`${list(merchantId)}/${id}`);
 }
 
 export async function submitBanner(merchantId: string, bannerId: string): Promise<FormState> {

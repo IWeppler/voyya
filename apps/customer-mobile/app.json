@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "usesAppleSignIn": true,
-      "associatedDomains": ["applinks:voyya.com.ar"],
+      "associatedDomains": ["applinks:voyya.ar"],
       "bundleIdentifier": "ar.voyya.customer",
       "config": {
         "usesNonExemptEncryption": false
@@ -182,7 +182,7 @@
         {
           "action": "VIEW",
           "autoVerify": true,
-          "data": [{ "scheme": "https", "host": "voyya.com.ar", "pathPrefix": "/tostado/" }],
+          "data": [{ "scheme": "https", "host": "voyya.ar", "pathPrefix": "/tostado/" }],
           "category": ["BROWSABLE", "DEFAULT"]
         }
       ],
@@ -202,6 +202,8 @@
     },
     "plugins": [
       "expo-router",
+      "expo-image",
+      "expo-status-bar",
       [
         "expo-splash-screen",
         {

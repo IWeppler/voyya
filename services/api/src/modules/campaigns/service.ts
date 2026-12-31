@@ -431,10 +431,13 @@ async function orderable(db: DbOrTx, open: CityMerchantDto[], ids: string[]) {
  * se muestra queda sin poder pedirse. null si no hay nada que mostrar.
  */
 export async function cityMoment(db: Db, citySlug: string, now = new Date(), weather: Weather | null = currentWeather(citySlug, now)): Promise<MomentDto | null | undefined> {
-  const [city] = await db.select({ id: cities.id, timezone: cities.timezone }).from(cities).where(and(eq(cities.slug, citySlug), eq(cities.active, true)));
+  // Lo que no depende de otra respuesta se pide junto: es lo primero que se espera al abrir la app.
+  const [[city], all] = await Promise.all([
+    db.select({ id: cities.id, timezone: cities.timezone }).from(cities).where(and(eq(cities.slug, citySlug), eq(cities.active, true))),
+    listApprovedMerchantsInCity(db, citySlug),
+  ]);
   if (!city) return undefined;
-  const all = (await listApprovedMerchantsInCity(db, citySlug)) ?? [];
-  const open = all.filter((m) => m.openNow);
+  const open = (all ?? []).filter((m) => m.openNow);
   const local = localWeekdayMinute(now, city.timezone);
 
   const live = await db
@@ -485,13 +488,16 @@ export async function cityMoment(db: Db, citySlug: string, now = new Date(), wea
 
 /** Los platos de una ocasión, primero los que se piden por nombre. null si no alcanzan para sostener el título. */
 async function occasionProducts(db: DbOrTx, open: CityMerchantDto[], merchantIds: string[], occasion: Occasion) {
-  const types = await db
-    .select({ id: categories.id })
-    .from(categories)
-    .where(and(eq(categories.kind, CategoryKind.PRODUCT), inArray(categories.slug, [...occasion.foodTypes])));
-  const named = occasion.dishes ? await orderable(db, open, await productIdsByFoodType(db, merchantIds, [], PRODUCTS_LIMIT, occasion.dishes)) : [];
+  const byName = async () => (occasion.dishes ? orderable(db, open, await productIdsByFoodType(db, merchantIds, [], PRODUCTS_LIMIT, occasion.dishes)) : []);
+  const byType = async () => {
+    const types = await db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(and(eq(categories.kind, CategoryKind.PRODUCT), inArray(categories.slug, [...occasion.foodTypes])));
+    return types.length ? orderable(db, open, await productIdsByFoodType(db, merchantIds, types.map((t) => t.id), PRODUCTS_LIMIT)) : [];
+  };
+  const [named, typed] = await Promise.all([byName(), byType()]);
   if (occasion.needsDish && named.length === 0) return null;
-  const typed = types.length ? await orderable(db, open, await productIdsByFoodType(db, merchantIds, types.map((t) => t.id), PRODUCTS_LIMIT)) : [];
   const taken = new Set(named.map((p) => p.productId));
   const list = [...named, ...typed.filter((p) => !taken.has(p.productId))].slice(0, PRODUCTS_LIMIT);
   return list.length >= DAYPART_MIN ? list : null;

@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- las fotos las sirve la API */
 import { type CityMerchant, createApiClient, unwrap } from "@pedilo/api-client";
-import { formatARSWhole, normalizeSearch, rankSearchResults } from "@pedilo/domain";
+import { formatARSWhole, normalizeSearch, rankSearchResults, thumbnailUrl } from "@pedilo/domain";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 
@@ -59,7 +59,7 @@ export function SearchShell({ merchants, rubros, children }: { merchants: CityMe
                         </span>
                         {p.imageUrl && (
                           <span className="thumb">
-                            <img src={p.imageUrl} alt="" loading="lazy" className="photo" />
+                            <img src={thumbnailUrl(p.imageUrl)} alt="" loading="lazy" className="photo" />
                           </span>
                         )}
                       </Link>
