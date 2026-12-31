@@ -122,6 +122,8 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0133](0133-armar-el-catalogo-inicial.md) | Armar el catálogo inicial con propuestas | Aceptada |
 | [0134](0134-precios-de-referencia.md) | Precios de referencia de Precios Claros | Aceptada |
 | [0135](0135-solo-tostado.md) | La primera versión es solo para Tostado | Aceptada |
+| [0136](0136-abrir-la-web-con-un-boton.md) | La web se abre con un botón | Aceptada |
+| [0137](0137-la-app-de-clientes-en-la-web.md) | La app de clientes en el navegador | Aceptada, sin publicar |
 
 Pendientes (SPEC §17): realtime (SSE).
 

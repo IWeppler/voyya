@@ -13,7 +13,7 @@ import * as Clipboard from "expo-clipboard";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -182,7 +182,7 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
   if (!token) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: t.background }}>
-        <ErrorState message="No encontramos este pedido en este teléfono." onRetry={() => router.replace("/")} />
+        <ErrorState message="No encontramos este pedido en este dispositivo." onRetry={() => router.replace("/")} />
       </SafeAreaView>
     );
   }
@@ -248,7 +248,7 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
       )}
       {!final && (
         <Text style={[styles.autoRefresh, { color: t.muted }]}>
-          {offline ? "Sin conexión · esto es lo último que supimos" : "Se actualiza solo · deslizá para refrescar"}
+          {offline ? "Sin conexión · esto es lo último que supimos" : Platform.OS === "web" ? "Se actualiza solo" : "Se actualiza solo · deslizá para refrescar"}
         </Text>
       )}
     </View>
@@ -696,7 +696,7 @@ function Progress({ o, t }: { o: Order; t: Theme }) {
       {steps.map((step, i) => {
         const reached = i <= current;
         return (
-          <View key={i} style={[styles.progressStep, i === steps.length - 1 && { flex: 0 }]}>
+          <View key={i} style={[styles.progressStep, i < steps.length - 1 && { flex: 1 }]}>
             <View style={[styles.progressDot, { backgroundColor: reached ? t.primary : t.surface }]}>
               <Icon name={step.icon} size={16} color={reached ? t.primaryText : t.muted} />
             </View>
@@ -818,7 +818,7 @@ const styles = StyleSheet.create({
   etaText: { fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] },
   message: { fontSize: 15 },
   progress: { flexDirection: "row", alignItems: "center", marginVertical: space.xs },
-  progressStep: { flex: 1, flexDirection: "row", alignItems: "center" },
+  progressStep: { flexDirection: "row", alignItems: "center" },
   progressDot: { width: 32, height: 32, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   progressBar: { flex: 1, height: 4, borderRadius: 2, marginHorizontal: 4, overflow: "hidden" },
   progressFill: { position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: 2 },

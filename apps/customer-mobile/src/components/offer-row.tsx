@@ -1,7 +1,7 @@
 import { offerConditions, offerScope, offerTerms, PROMO_IMAGE } from "@pedilo/domain";
 import { useEffect, useRef } from "react";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { Icon } from "@/components/icon";
 import { Photo } from "@/components/photo";
@@ -9,6 +9,7 @@ import { Text } from "@/components/text";
 import { trackOffer } from "@/lib/api";
 import { rememberSource } from "@/lib/attribution";
 import { offerTitleAddsInfo } from "@/lib/offers";
+import { useScreenWidth } from "@/lib/screen-width";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 export interface RowOffer {
@@ -32,7 +33,7 @@ function markSeen(id: string) {
  */
 export function OfferRow({ offers, title = "Vale la pena", onScreen, onOpen }: { offers: RowOffer[]; title?: string; /** La fila ya llegó a la pantalla al bajar. */ onScreen: boolean; onOpen: (slug: string) => void }) {
   const t = useTheme();
-  const { width } = useWindowDimensions();
+  const width = useScreenWidth();
   const carouselWidth = width - space.md * 2;
   const cardWidth = Math.min(carouselWidth - space.lg * 2, offers.length === 1 ? 380 : 290);
   // Posición de cada tarjeta dentro de la fila, para saber cuáles se ven.

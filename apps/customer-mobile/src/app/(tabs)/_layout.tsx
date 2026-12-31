@@ -1,4 +1,5 @@
 import { Tabs, useRouter } from "expo-router";
+import { Platform } from "react-native";
 
 import { Icon } from "@/components/icon";
 import { useCart } from "@/lib/cart";
@@ -20,7 +21,9 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: t.primary,
         tabBarInactiveTintColor: t.muted,
-        tabBarStyle: { backgroundColor: t.background, borderTopColor: t.border, elevation: 0 },
+        // En la web no hay márgenes del sistema y el texto quedaba cortado abajo.
+        tabBarStyle: { backgroundColor: t.background, borderTopColor: t.border, elevation: 0, ...(Platform.OS === "web" && { height: 60, paddingBottom: 6 }) },
+        ...(Platform.OS === "web" && { tabBarLabelPosition: "below-icon" as const }),
         tabBarLabelStyle: { fontSize: 11, fontFamily: "HankenGrotesk_600SemiBold" },
         sceneStyle: { backgroundColor: t.background },
       }}

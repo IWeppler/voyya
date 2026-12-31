@@ -1,10 +1,10 @@
 import { HomeOpen } from "@/components/home-open";
 import { HomeSoon } from "@/components/home-soon";
-import { isOpenForOrders } from "@/lib/config";
+import { getSiteInfo } from "@/lib/site-info";
 
-/** Se arma en cada visita: cambia solo al llegar la fecha y «Abierto» nunca queda viejo. */
+/** Se arma en cada visita: la apertura del admin se ve enseguida y «Abierto» nunca queda viejo. */
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
-  return isOpenForOrders() ? <HomeOpen /> : <HomeSoon />;
+export default async function HomePage() {
+  return (await getSiteInfo()).open ? <HomeOpen /> : <HomeSoon />;
 }

@@ -2,7 +2,7 @@ import type { CityMerchant } from "@pedilo/api-client";
 import { addressTitle, isOrderFinal, normalizeSearch, rankSearchResults } from "@pedilo/domain";
 import { useRouter } from "expo-router";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Keyboard, type LayoutChangeEvent, Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Keyboard, type LayoutChangeEvent, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BannerCarousel } from "@/components/banner-carousel";
@@ -26,6 +26,7 @@ import { CITY } from "@/lib/city";
 import { markLaunchReady } from "@/lib/launch";
 import { etaSortKey, PRICE_HINT, PRICE_LABEL } from "@/lib/merchant-labels";
 import { sells, subcategoriesOf } from "@/lib/subcategories";
+import { useScreenWidth } from "@/lib/screen-width";
 import { radius, space, useTheme } from "@/lib/theme";
 
 // ---------------------------------------------------------------------------
@@ -78,7 +79,7 @@ const HOME_RUBROS: Partial<Record<string, { label: string; illustration?: number
 export default function HomeScreen() {
   const t = useTheme();
   const router = useRouter();
-  const { width: windowWidth } = useWindowDimensions();
+  const windowWidth = useScreenWidth();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const searchScrollAnchor = useRef(0);
   const [webSearchHidden, setWebSearchHidden] = useState(false);

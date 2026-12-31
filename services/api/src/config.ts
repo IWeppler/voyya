@@ -93,7 +93,6 @@ const envSchema = z
     /** Access token de la cuenta de Voyya (la dueña de la app): cobra la cuota y los cargos a los comercios (ADR 0068). */
     MP_PLATFORM_ACCESS_TOKEN: z.string().min(8).optional(),
     /** Tokens de prueba del comercio conectado (cuentas de prueba). Apagarlo solo en producción. */
-    MP_TEST_MODE: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
     /** URL pública de la API (https) para el webhook. Sin esto, el estado se confirma consultando. */
     API_PUBLIC_URL: z.url().optional(),
     /** Panel de comercios: a dónde vuelve después de conectar Mercado Pago y a dónde llevan sus emails. */
@@ -171,7 +170,6 @@ export interface Config {
     redirectUri: string;
     encryptionKey: string;
     webhookSecret: string | null;
-    testMode: boolean;
     notificationUrl: string | null;
     panelUrl: string;
     /** Sin él no hay link de pago para los comercios: el admin registra los pagos a mano. */
@@ -252,7 +250,6 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
             redirectUri: env.MP_OAUTH_REDIRECT_URI,
             encryptionKey: env.MP_TOKEN_ENCRYPTION_KEY,
             webhookSecret: env.MP_WEBHOOK_SECRET ?? null,
-            testMode: env.MP_TEST_MODE,
             // Mercado Pago exige https para notification_url.
             notificationUrl: env.API_PUBLIC_URL?.startsWith("https://") ? `${env.API_PUBLIC_URL.replace(/\/+$/, "")}/v1/webhooks/mercadopago` : null,
             panelUrl: env.MERCHANT_PANEL_URL.replace(/\/+$/, ""),

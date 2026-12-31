@@ -687,6 +687,13 @@
       "when": 1798669863967,
       "tag": "0097_precios_de_referencia",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798725540104,
+      "tag": "0098_apertura_de_la_web",
+      "breakpoints": true
     }
   ]
 }

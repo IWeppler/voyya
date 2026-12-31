@@ -26,6 +26,17 @@ export async function saveAppVersions(_prev: FormState, formData: FormData): Pro
   return { saved: true };
 }
 
+/** Abrir la web o volver a «Muy pronto» (ADR 0136). */
+export async function setSiteOpen(open: boolean): Promise<{ message?: string | undefined }> {
+  try {
+    await adminCall((api) => api.PUT("/v1/admin/site-opening", { body: { open } }));
+  } catch (err) {
+    return { message: errorToFormState(err, {}).message };
+  }
+  revalidatePath("/web");
+  return {};
+}
+
 export async function saveSiteInfo(_prev: FormState, formData: FormData): Promise<FormState> {
   const values = formValues(formData);
   const read = (name: string) => String(formData.get(name) ?? "").trim() || null;

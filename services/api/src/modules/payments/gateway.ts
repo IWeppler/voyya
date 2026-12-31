@@ -103,8 +103,6 @@ export interface MercadoPagoSettings {
   appId: string;
   clientSecret: string;
   redirectUri: string;
-  /** Pide tokens de prueba del comercio conectado (cuentas de prueba). */
-  testMode: boolean;
 }
 
 const API = "https://api.mercadopago.com";
@@ -134,7 +132,7 @@ const toPayment = (p: { id?: number | string; status?: string; status_detail?: s
   transactionAmount: Number(p.transaction_amount ?? 0),
 });
 
-/** Implementación real: SDK oficial para pagos y reembolsos; REST para OAuth (necesita `test_token`). */
+/** Implementación real: SDK oficial para pagos y reembolsos; REST para OAuth. */
 export function createMercadoPagoGateway(settings: MercadoPagoSettings): PaymentGateway {
   const sdk = (token: string) => new MercadoPagoConfig({ accessToken: token, options: { timeout: 10_000 } });
 
@@ -168,7 +166,6 @@ export function createMercadoPagoGateway(settings: MercadoPagoSettings): Payment
         grant_type: "authorization_code",
         code,
         redirect_uri: settings.redirectUri,
-        ...(settings.testMode && { test_token: "true" }),
       }),
     refresh: (refreshToken) => oauth({ grant_type: "refresh_token", refresh_token: refreshToken }),
 
@@ -236,7 +233,7 @@ export function createMercadoPagoGateway(settings: MercadoPagoSettings): Payment
           },
           requestOptions: { idempotencyKey },
         });
-        const url = settings.testMode ? (response.sandbox_init_point ?? response.init_point) : response.init_point;
+        const url = response.init_point;
         if (!response.id || !url) throw new Error("Mercado Pago no devolvió el link de pago");
         return { id: String(response.id), url };
       } catch (err) {

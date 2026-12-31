@@ -76,6 +76,9 @@ const fake = fakeGateway();
 const box = createSecretBox(randomBytes(32).toString("base64"));
 const paymentsCtx: PaymentsContext = { gateway: fake.gateway, box, publicKey: "public-key-de-prueba", notificationUrl: null };
 
+/** Desde dónde se usa la app en el navegador (ADR 0137). */
+const WEB = "https://app.test";
+
 let ctx: TestContext;
 /** Cliente registrado: solo así se puede pedir (ADR 0026). */
 let buyer: string;
@@ -129,7 +132,7 @@ async function connect(code = "ok") {
 }
 
 beforeAll(async () => {
-  ctx = await createTestContext({}, { payments: { ctx: paymentsCtx, webhookSecret: HOOK_KEY, panelUrl: "http://panel.test" } });
+  ctx = await createTestContext({ corsOrigins: [WEB] }, { payments: { ctx: paymentsCtx, webhookSecret: HOOK_KEY, panelUrl: "http://panel.test" } });
   buyer = await ctx.customerToken();
   admin = await ctx.adminToken();
   owner = (await ctx.tokenFor()).token;
@@ -352,8 +355,37 @@ async function openPage(url: string, brick: (config: { callbacks: { onReady(): v
     },
   });
   await new Promise((r) => setTimeout(r, 20));
-  return { hidden: (id: string) => byId(id).hidden, classes, visual };
+  return { hidden: (id: string) => byId(id).hidden, href: (id: string) => byId(id).href, classes, visual };
 }
+
+describe("la app en el navegador (ADR 0137)", () => {
+  const PAY = "/pay/00000000-0000-0000-0000-000000000000";
+  const open = (query: string) => openPage(`${PAY}?app=1&m=wallet${query}`, async (c) => c.callbacks.onReady());
+
+  it("desde un origen permitido vuelve ahí y deja salir sin pagar", async () => {
+    const page = await open(`&web=${encodeURIComponent(WEB)}`);
+    expect(page.href("back")).toBe(`${WEB}/order/00000000-0000-0000-0000-000000000000`);
+    expect(page.hidden("leave")).toBe(false);
+    // En la pestaña no hay un encabezado de la app: la página muestra el total.
+    expect([...page.classes]).toEqual(["web"]);
+  });
+
+  it("desde el teléfono, o con un origen desconocido, vuelve a la app", async () => {
+    for (const query of ["", "&web=https%3A%2F%2Fotra.test"]) {
+      const page = await open(query);
+      expect(page.href("back")).toBe("pedilo://order/00000000-0000-0000-0000-000000000000");
+      expect(page.hidden("leave")).toBe(true);
+    }
+  });
+
+  it("el formulario de tarjeta solo se puede mostrar adentro de la app web; el de pago, en ningún lado", async () => {
+    const card = await req("GET", "/pay/card-form?amount=100000");
+    expect(card.headers["x-frame-options"]).toBeUndefined();
+    expect(card.headers["content-security-policy"]).toBe(`frame-ancestors 'self' ${WEB}`);
+    expect(card.body).toContain(`WEB_ORIGINS = ["${WEB}"]`);
+    expect((await req("GET", PAY)).headers["x-frame-options"]).toBe("SAMEORIGIN");
+  });
+});
 
 describe("si el formulario de Mercado Pago no abre", () => {
   const PAY = "/pay/00000000-0000-0000-0000-000000000000";

@@ -17,6 +17,9 @@ const info = z.object({
   appStoreUrl: httpsUrl.nullable().describe("Null: la web dice «Muy pronto en iPhone»"),
 });
 
+const opening = z.object({ open: z.boolean().describe("La web muestra el catálogo; si no, «Muy pronto»") });
+const site = info.extend(opening.shape);
+
 const build = z.number().int().min(1).max(2_100_000_000).nullable();
 const appVersions = z.object({
   minCustomerBuild: build.describe("App de clientes: build de Android más viejo que sigue andando. Null: todos"),
@@ -31,6 +34,7 @@ export const siteInfoRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       contactPhone: row?.contactPhone ?? null,
       playStoreUrl: row?.playStoreUrl ?? null,
       appStoreUrl: row?.appStoreUrl ?? null,
+      open: row?.open ?? false,
     };
   };
 
@@ -38,21 +42,36 @@ export const siteInfoRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
     "/public/site-info",
     {
       config: { rateLimit: { max: 120, timeWindow: "1 minute" }, cacheSeconds: 60 },
-      schema: { tags: ["site"], summary: "Contacto y tiendas de la web", response: { 200: info, ...errorResponses } },
+      schema: { tags: ["site"], summary: "Contacto, tiendas y apertura de la web", response: { 200: site, ...errorResponses } },
     },
     read,
   );
 
-  app.get("/admin/site-info", { onRequest: requireAdmin, schema: { tags: ["site"], summary: "Contacto y tiendas de la web", security, response: { 200: info, ...errorResponses } } }, read);
+  app.get("/admin/site-info", { onRequest: requireAdmin, schema: { tags: ["site"], summary: "Contacto, tiendas y apertura de la web", security, response: { 200: site, ...errorResponses } } }, read);
 
   app.put(
     "/admin/site-info",
-    { onRequest: requireAdmin, schema: { tags: ["site"], summary: "Cambiar contacto y tiendas de la web", security, body: info, response: { 200: info, ...errorResponses } } },
+    { onRequest: requireAdmin, schema: { tags: ["site"], summary: "Cambiar contacto y tiendas de la web", security, body: info, response: { 200: site, ...errorResponses } } },
     async (request) => {
       const values = { ...request.body, updatedAt: new Date() };
       await db.transaction(async (tx) => {
         await tx.insert(siteInfo).values({ id: 1, ...values }).onConflictDoUpdate({ target: siteInfo.id, set: values });
         await recordAudit(tx, { userId: authOf(request).userId, requestId: request.id }, { action: "site_info.update", entityType: "site_info", entityId: "1" });
+      });
+      return read();
+    },
+  );
+
+  app.put(
+    "/admin/site-opening",
+    { onRequest: requireAdmin, schema: { tags: ["site"], summary: "Abrir la web o volver a «Muy pronto»", security, body: opening, response: { 200: site, ...errorResponses } } },
+    async (request) => {
+      const { open } = request.body;
+      const values = { open, updatedAt: new Date() };
+      const before = { open: (await read()).open };
+      await db.transaction(async (tx) => {
+        await tx.insert(siteInfo).values({ id: 1, ...values }).onConflictDoUpdate({ target: siteInfo.id, set: values });
+        await recordAudit(tx, { userId: authOf(request).userId, requestId: request.id }, { action: open ? "site.open" : "site.close", entityType: "site_info", entityId: "1", before, after: { open } });
       });
       return read();
     },

@@ -5,9 +5,8 @@ producto más barato, con retiro en el local, y devolverlo al terminar.
 
 ## Reglas
 
-- **Todo del mismo modo.** Con `MP_TEST_MODE=false`, la clave pública es la productiva y cada comercio tiene que
-  estar conectado en ese modo. Una conexión hecha en modo prueba guarda un token `TEST-` y sus cobros responden
-  «Card Token not found»: se arregla desconectando y volviendo a conectar.
+- **Todo productivo.** La API ya no tiene modo de prueba. Un comercio que se conectó antes en modo prueba guarda un
+  token `TEST-` y sus cobros responden «Card Token not found»: se arregla desconectando y volviendo a conectar.
 - **Tres cuentas distintas:** la de Voyya (dueña de la app, recibe la comisión), la del comercio (vende) y la de
   quien paga. No probar con la cuenta de Voyya como comercio ni pagar con la misma cuenta que vende.
 - **Las tarjetas de prueba y los titulares `APRO` o `FUND` no sirven acá.**

@@ -45,7 +45,7 @@ initWeather(config.weatherUserAgent);
 const mp = config.mercadoPago;
 const paymentsCtx: PaymentsContext | null = mp
   ? {
-      gateway: createMercadoPagoGateway({ appId: mp.appId, clientSecret: mp.clientSecret, redirectUri: mp.redirectUri, testMode: mp.testMode }),
+      gateway: createMercadoPagoGateway({ appId: mp.appId, clientSecret: mp.clientSecret, redirectUri: mp.redirectUri }),
       box: createSecretBox(mp.encryptionKey),
       publicKey: mp.publicKey,
       notificationUrl: mp.notificationUrl,
@@ -80,11 +80,7 @@ if (!config.openai) app.log.warn("IA apagada (sin OPENAI_API_KEY): «Cargar desd
 if (!canPayOnline(paymentsCtx)) app.log.warn("Sin MP_PLATFORM_ACCESS_TOKEN: los banners no se pagan en el momento, van a la liquidación.");
 if (!config.analytics) app.log.warn("PostHog sin configurar (POSTHOG_API_KEY): la API no manda eventos de analítica.");
 if (!mp) app.log.warn("Mercado Pago sin configurar (MP_CLIENT_ID/MP_CLIENT_SECRET/MP_PUBLIC_KEY/MP_TOKEN_ENCRYPTION_KEY): sin pago con tarjeta.");
-else app.log.info({ testMode: mp.testMode, webhook: mp.notificationUrl !== null }, "Mercado Pago habilitado");
-// La tarjeta se lee con la clave pública y se cobra con el token del comercio: los dos de prueba o los dos reales.
-if (mp?.testMode && !mp.publicKey.startsWith("TEST-")) {
-  app.log.warn("MP_TEST_MODE está activo pero MP_PUBLIC_KEY no es de prueba (TEST-…): Mercado Pago va a rechazar los cobros con tarjeta.");
-}
+else app.log.info({ webhook: mp.notificationUrl !== null }, "Mercado Pago habilitado");
 
 if (config.auth.mode === "local") {
   app.log.warn("Auth en modo LOCAL: se aceptan tokens de `npm run dev:token`. Solo para desarrollo.");

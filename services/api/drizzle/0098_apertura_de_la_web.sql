@@ -1,0 +1,1 @@
+ALTER TABLE "site_info" ADD COLUMN "open" boolean DEFAULT false NOT NULL;
