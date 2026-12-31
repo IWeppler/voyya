@@ -52,7 +52,7 @@ async function MetricsSection({ searchParams }: { searchParams: PageProps<"/metr
   const tab: Tab = typeof params.tab === "string" && params.tab in TABS ? (params.tab as Tab) : "sales";
   const query = { from: pick("from", ISO_DATE), to: pick("to", ISO_DATE), cityId: pick("city", UUID) };
 
-  const cities = (await adminCall((api) => api.GET("/v1/admin/cities"))).map((c) => ({ id: c.id, name: c.name }));
+  const cities = (await adminCall((api) => api.GET("/v1/admin/cities"))).filter((c) => c.active).map((c) => ({ id: c.id, name: c.name }));
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: AR_TZ }).format(new Date());
 
   // Las pestañas conservan el período y la ciudad.

@@ -1,6 +1,6 @@
 # Voyya
 
-Marketplace multirrubro para localidades del interior argentino. La especificación vigente está en [`docs/SPEC.md`](docs/SPEC.md).
+Marketplace multirrubro para Tostado, Santa Fe. La especificación vigente está en [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Estructura
 

@@ -38,7 +38,6 @@ const MERCHANT_QUERIES: Record<string, [logo: string, cover: string]> = {
   "Tortas de Marta": ["cake slice", "cakes pastry shop"],
   "Rotisería El Gaucho": ["roast chicken", "rotisserie food"],
   "Verdulería Doña Rosa": ["vegetables basket", "vegetable market"],
-  "Café Central Gálvez": ["coffee cup", "cafe interior"],
 };
 
 const PRODUCT_QUERIES: Record<string, string> = {

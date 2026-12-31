@@ -16,13 +16,12 @@ import { useDeliveryAddress } from "@/lib/addresses";
 import { analyticsAccountIs, setAnalyticsOptOut } from "@/lib/analytics";
 import { api, useCustomerProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { useCity } from "@/lib/city";
 import { privacyPolicyUrl, termsUrl } from "@/lib/config";
 import { setSoundsEnabled, useSoundsEnabled } from "@/lib/sounds";
 import { type AppearancePreference, font, radius, setAppearance, space, useAppearance, useTheme } from "@/lib/theme";
 
 /**
- * Pestaña «Cuenta»: quién sos y lo que podés configurar (datos, dirección, ciudad, avisos). Sin
+ * Pestaña «Cuenta»: quién sos y lo que podés configurar (datos, dirección, avisos). Sin
  * cuenta (ADR 0072): la invitación a ingresar y lo que se guarda en el celular.
  */
 export default function ProfileScreen() {
@@ -34,7 +33,6 @@ export default function ProfileScreen() {
 function GuestProfile() {
   const t = useTheme();
   const router = useRouter();
-  const { city } = useCity();
   const { addresses } = useDeliveryAddress();
   const sounds = useSoundsEnabled();
   return (
@@ -53,7 +51,6 @@ function GuestProfile() {
             detail={addresses.length ? addresses.map((a) => addressTitle(a)).join(" · ") : "Sin cargar"}
             onPress={() => router.push("/address")}
           />
-          <Item icon="map" label="Ciudad" detail={city?.name ?? "Sin elegir"} onPress={() => router.push("/city")} />
           <View style={styles.item}>
             <Icon name="sound" size={22} color={t.text} />
             <View style={{ flex: 1 }}>
@@ -82,7 +79,6 @@ function AccountProfile() {
   const router = useRouter();
   const { user, signOut } = useAuth();
   const profile = useCustomerProfile(true).data;
-  const { city } = useCity();
   const sounds = useSoundsEnabled();
   const queryClient = useQueryClient();
   // «No compartir datos de uso» (backlog 19.7, ADR 0062): se apaga en el celular al instante y en la API.
@@ -126,7 +122,6 @@ function AccountProfile() {
             detail={profile?.addresses.length ? profile.addresses.map((a) => addressTitle(a)).join(" · ") : "Sin cargar"}
             onPress={() => router.push("/address")}
           />
-          <Item icon="map" label="Ciudad" detail={city?.name ?? "Sin elegir"} onPress={() => router.push("/city")} />
           <Item icon="bell" label="Avisos" detail="Cómo van tus pedidos" onPress={() => router.push("/notifications")} />
           <View style={styles.item}>
             <Icon name="sound" size={22} color={t.text} />

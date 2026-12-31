@@ -121,22 +121,24 @@ export function MetricsFilters({
         </PopoverContent>
       </Popover>
 
-      <Select
-        items={cityItems}
-        value={cityId ?? ALL_CITIES}
-        onValueChange={(value) => go({ from, to, city: value && value !== ALL_CITIES ? value : null })}
-      >
-        <SelectTrigger className="min-w-44" aria-label="Ciudad">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {cityItems.map((c) => (
-            <SelectItem key={c.value} value={c.value}>
-              {c.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {cities.length > 1 && (
+        <Select
+          items={cityItems}
+          value={cityId ?? ALL_CITIES}
+          onValueChange={(value) => go({ from, to, city: value && value !== ALL_CITIES ? value : null })}
+        >
+          <SelectTrigger className="min-w-44" aria-label="Ciudad">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {cityItems.map((c) => (
+              <SelectItem key={c.value} value={c.value}>
+                {c.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
     </div>
   );
 }

@@ -17,12 +17,12 @@ import { fontAssets } from "@/components/text";
 import { ConnectionBanner, useOffline } from "@/components/connection-banner";
 import { ErrorState, Loading } from "@/components/ui";
 import { UpdateGate } from "@/components/update-gate";
-import { AnalyticsProvider, identifyCustomer, resetAnalytics } from "@/lib/analytics";
+import { AnalyticsProvider, identifyCustomer, resetAnalytics, setAnalyticsCity } from "@/lib/analytics";
 import { useAccountOrders, useCustomerProfile } from "@/lib/api";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { CartProvider } from "@/lib/cart";
 import { DeliveryAddressProvider } from "@/lib/addresses";
-import { CityProvider } from "@/lib/city";
+import { CITY } from "@/lib/city";
 import { markLaunchReady } from "@/lib/launch";
 import { MyOrdersProvider, useMyOrders } from "@/lib/my-orders";
 import { loadAppearance, useTheme } from "@/lib/theme";
@@ -151,7 +151,7 @@ function Routes() {
   const booting = status === "loading" || (signedIn && !resetting && profile.isPending);
   if (!booting && !booted) setBooted(true);
   // La entrada de marca espera al inicio, que avisa cuando tiene sus datos. Cualquier otra primera
-  // pantalla (elegir ciudad, un pedido abierto desde un aviso, un error) se muestra enseguida.
+  // pantalla (un pedido abierto desde un aviso, un error) se muestra enseguida.
   const pathname = usePathname();
   const bootFailed = signedIn && !resetting && profile.isError && !profile.data;
   useEffect(() => {
@@ -195,7 +195,6 @@ function Routes() {
         <Stack.Protected guard={!resetting}>
           {/* Sin cuenta: se navega y se arma el pedido. */}
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="city" options={MODAL} />
           <Stack.Screen name="merchant/[slug]" />
           <Stack.Screen name="product/[slug]/[productId]" options={MODAL} />
           <Stack.Screen name="cart" />
@@ -228,7 +227,7 @@ function Routes() {
 }
 
 /**
- * Pantallas que suben desde abajo (ficha, ciudad, cuenta, direcciones). En iOS, la hoja nativa.
+ * Pantallas que suben desde abajo (ficha, cuenta, direcciones). En iOS, la hoja nativa.
  * En Android se fija «slide_from_bottom»: la animación por defecto del sistema suma un fondo
  * oscuro que se ve deslizarse con la pantalla.
  */
@@ -248,6 +247,8 @@ function RootLayout() {
   useEffect(() => {
     void loadAppearance().finally(() => setAppearanceReady(true));
   }, []);
+  // La ciudad va en todos los eventos de la analítica (ADR 0062).
+  useEffect(() => setAnalyticsCity(CITY.slug), []);
   const ready = fontsReady && appearanceReady;
   // Entrada animada sobre el catálogo (ADR 0074): se monta junto con la app y se va sola.
   const [introDone, setIntroDone] = useState(false);
@@ -260,7 +261,6 @@ function RootLayout() {
     <AnalyticsProvider>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-      <CityProvider>
         <CartProvider>
           <MyOrdersProvider>
             <DeliveryAddressProvider>
@@ -272,7 +272,6 @@ function RootLayout() {
             </DeliveryAddressProvider>
           </MyOrdersProvider>
         </CartProvider>
-      </CityProvider>
       </AuthProvider>
     </QueryClientProvider>
     </AnalyticsProvider>

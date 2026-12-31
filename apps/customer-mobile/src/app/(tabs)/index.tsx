@@ -1,6 +1,6 @@
 import type { CityMerchant } from "@pedilo/api-client";
 import { addressTitle, isOrderFinal, normalizeSearch, rankSearchResults } from "@pedilo/domain";
-import { Redirect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, type LayoutChangeEvent, Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -22,7 +22,7 @@ import { useAccount, useRequireAccount } from "@/lib/account";
 import { trackOnce, track } from "@/lib/analytics";
 import { trackFeatured, useAccountOrders, useCityBanners, useCityDishes, useCityMerchants, useCityMoment, useCityOffers, useCityPopularProducts, useCityProductIndex, useCustomerFavorites, useHomeCategories, useMerchantCategories, useProductCategories, useToggleCustomerFavorite } from "@/lib/api";
 import { useDeliveryAddress } from "@/lib/addresses";
-import { useCity } from "@/lib/city";
+import { CITY } from "@/lib/city";
 import { markLaunchReady } from "@/lib/launch";
 import { etaSortKey, PRICE_HINT, PRICE_LABEL } from "@/lib/merchant-labels";
 import { sells, subcategoriesOf } from "@/lib/subcategories";
@@ -78,7 +78,6 @@ const HOME_RUBROS: Partial<Record<string, { label: string; illustration?: number
 export default function HomeScreen() {
   const t = useTheme();
   const router = useRouter();
-  const { city, ready } = useCity();
   const { width: windowWidth } = useWindowDimensions();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const searchScrollAnchor = useRef(0);
@@ -106,14 +105,14 @@ export default function HomeScreen() {
   const [sheet, setSheet] = useState<"sort" | "localType" | "price" | null>(null);
 
   const categories = useMerchantCategories();
-  const merchants = useCityMerchants(city?.slug ?? null, foodTypeId, rubroId, postres ? "postres" : undefined);
-  const dishes = useCityDishes(city?.slug ?? null);
-  const popularProducts = useCityPopularProducts(city?.slug ?? null);
+  const merchants = useCityMerchants(CITY.slug, foodTypeId, rubroId, postres ? "postres" : undefined);
+  const dishes = useCityDishes(CITY.slug);
+  const popularProducts = useCityPopularProducts(CITY.slug);
   // El catálogo completo de la ciudad se pide recién al buscar: el inicio no lo necesita.
-  const productIndex = useCityProductIndex(city?.slug ?? null, directory);
-  const offers = useCityOffers(city?.slug ?? null);
-  const banners = useCityBanners(city?.slug ?? null);
-  const moment = useCityMoment(city?.slug ?? null);
+  const productIndex = useCityProductIndex(CITY.slug, directory);
+  const offers = useCityOffers(CITY.slug);
+  const banners = useCityBanners(CITY.slug);
+  const moment = useCityMoment(CITY.slug);
   // Publicidad y promociones cuentan una vista recién cuando llegan a la pantalla, no al cargar.
   const [reached, setReached] = useState<Set<string>>(new Set());
   const placed = useRef(new Map<string, number>());
@@ -299,13 +298,11 @@ export default function HomeScreen() {
   const contentHeight = useRef(0);
 
   // Con comercios, categorías y el momento en pantalla (o su error), la entrada de marca ya puede irse.
-  const firstContent = city !== null && !merchants.isPending && !homeCategories.isPending && !moment.isPending;
+  const firstContent = !merchants.isPending && !homeCategories.isPending && !moment.isPending;
   useEffect(() => {
     if (firstContent) markLaunchReady();
   }, [firstContent]);
 
-  if (!ready) return <View style={{ flex: 1, backgroundColor: t.background }} />;
-  if (!city) return <Redirect href="/city" />;
 
   const { openMerchants, favorites, featured, activeBanners, activeOffers, discoverTabs, merchantBySlug } = home;
 
@@ -407,13 +404,13 @@ export default function HomeScreen() {
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={address ? `Pedís desde ${addressTitle(address)}: ${address.line}. Cambiar` : `Ciudad: ${city.name}. Elegí desde dónde pedís`}
+            accessibilityLabel={address ? `Pedís desde ${addressTitle(address)}: ${address.line}. Cambiar` : `Elegí desde dónde pedís en ${CITY.name}`}
             onPress={() => router.push("/address")}
             hitSlop={8}
             style={styles.where}
           >
             <Text style={[styles.whereText, { color: t.text }]} numberOfLines={1}>
-              {address ? `${addressTitle(address)} · ${address.line}` : city.name}
+              {address ? `${addressTitle(address)} · ${address.line}` : CITY.name}
             </Text>
             <Icon name="chevronDown" size={18} color={t.text} />
           </Pressable>
@@ -523,11 +520,11 @@ export default function HomeScreen() {
         )}
 
         {/* 1. Qué como ahora: la campaña de la ciudad o la colección de la hora. De madrugada, quién está abierto. */}
-        {browsing && moment.data && <MomentSection key={moment.data.campaignId ?? moment.data.title} moment={moment.data} dishWidth={dishWidth} openCount={merchants.data ? openMerchants.length : null} cityName={city.name} />}
+        {browsing && moment.data && <MomentSection key={moment.data.campaignId ?? moment.data.title} moment={moment.data} dishWidth={dishWidth} openCount={merchants.data ? openMerchants.length : null} cityName={CITY.name} />}
         {browsing && !moment.isPending && !moment.data && (
           <MerchantShelf
             title="Abiertos ahora"
-            lede={`Los que atienden a esta hora en ${city.name}.`}
+            lede={`Los que atienden a esta hora en ${CITY.name}.`}
             merchants={openMerchants}
             icon="store"
             note={(m) => categoryById.get(m.categoryId)?.name ?? null}
@@ -583,7 +580,7 @@ export default function HomeScreen() {
         {/* 4. Probar algo distinto: una fila con pestañas, sin repetir los platos del momento. */}
         {browsing && (
           <Discover
-            cityName={city.name}
+            cityName={CITY.name}
             tabs={discoverTabs}
             dishWidth={dishWidth}
             onOpenMerchant={openMerchant}
@@ -687,10 +684,10 @@ export default function HomeScreen() {
                           : filtersActive
                           ? "Ningún comercio cumple esos filtros ahora."
                           : foodTypeName
-                            ? `Todavía nadie vende ${foodTypeName.toLowerCase()} en ${city.name}. Probá con otra opción.`
+                            ? `Todavía nadie vende ${foodTypeName.toLowerCase()} en ${CITY.name}. Probá con otra opción.`
                             : rubroName
-                              ? `Todavía no hay comercios de ${rubroName.toLowerCase()} en ${city.name}.`
-                              : `Todavía no hay comercios en ${city.name}.`
+                              ? `Todavía no hay comercios de ${rubroName.toLowerCase()} en ${CITY.name}.`
+                              : `Todavía no hay comercios en ${CITY.name}.`
                     }
                     onClear={
                       searching || filtersActive

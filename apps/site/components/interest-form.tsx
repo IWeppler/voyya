@@ -13,7 +13,7 @@ import {
 } from "@pedilo/domain";
 import { type ComponentType, type ReactNode, type SubmitEvent, useEffect, useRef, useState } from "react";
 
-import { LAUNCH_CITY, PRIVACY_URL } from "@/lib/config";
+import { PRIVACY_URL } from "@/lib/config";
 import { type FieldErrors, readForm, sendInterest, visitSource } from "@/lib/interest";
 
 import { Choices, Errors, Field, Trap } from "./form-fields";
@@ -47,23 +47,6 @@ const several = (name: string, label: string, options: Record<string, string>): 
   },
 });
 
-function City({ labelledBy, onTap }: FieldsProps) {
-  const [other, setOther] = useState(false);
-  return (
-    <>
-      <Choices
-        name="city"
-        label="Localidad"
-        labelledBy={labelledBy}
-        options={{ [LAUNCH_CITY]: LAUNCH_CITY, OTHER: "Otra localidad" }}
-        onPick={(v) => setOther(v === "OTHER")}
-        onTap={(v) => v !== "OTHER" && onTap(v)}
-      />
-      {other && <Field name="otherCity" label="¿Cuál?" autoComplete="address-level2" maxLength={60} />}
-    </>
-  );
-}
-
 /** `byPhone`: a un comercio o un repartidor se lo llama. */
 function Contact({ byPhone }: { byPhone: boolean }) {
   return (
@@ -85,7 +68,6 @@ function Contact({ byPhone }: { byPhone: boolean }) {
   );
 }
 
-const city = (title: string): Step => ({ title, names: ["city", "otherCity"], Fields: City });
 const contact = (title: string, byPhone: boolean): Step => ({ title, names: ["name", "contact"], Fields: () => <Contact byPhone={byPhone} /> });
 
 const STEPS: Record<InterestAudience, Step[]> = {
@@ -93,7 +75,6 @@ const STEPS: Record<InterestAudience, Step[]> = {
     choice("wouldUse", "¿Pedirías por Voyya?", WOULD_USE_LABELS),
     several("categories", "¿Qué pedirías?", SURVEY_CATEGORIES),
     choice("orderFrequency", "¿Cada cuánto pedís algo a domicilio?", ORDER_FREQUENCY_LABELS),
-    city("¿Dónde vivís?"),
     contact("¿A dónde te avisamos?", false),
   ],
   MERCHANT: [
@@ -105,13 +86,11 @@ const STEPS: Record<InterestAudience, Step[]> = {
     choice("category", "¿Qué vendés?", SURVEY_CATEGORIES),
     choice("delivery", "¿Hoy hacés envíos?", MERCHANT_DELIVERY_LABELS),
     choice("weeklyOrders", "¿Cuántos pedidos a domicilio tenés por semana?", WEEKLY_ORDERS_LABELS),
-    city("¿Dónde está?"),
     contact("¿Cómo te contactamos?", true),
   ],
   COURIER: [
     choice("vehicle", "¿Con qué te movés?", VEHICLE_LABELS),
     several("availability", "¿Cuándo podrías repartir?", AVAILABILITY_LABELS),
-    city("¿Dónde vivís?"),
     contact("¿Cómo te contactamos?", true),
   ],
 };
@@ -211,12 +190,10 @@ export function InterestForm({ audience, opening }: { audience: InterestAudience
 }
 
 function thanks(body: InterestBody): string {
-  const here = body.city === LAUNCH_CITY;
   if (body.audience === "CUSTOMER") {
     if (body.answers?.wouldUse === "NO") return "Gracias por responder. Nos sirve para mejorar.";
-    return here ? "Te avisamos cuando puedas hacer tu primer pedido." : `Arrancamos por ${LAUNCH_CITY}. Te avisamos si llegamos a ${body.city}.`;
+    return "Te avisamos cuando puedas hacer tu primer pedido.";
   }
-  if (!here) return `Arrancamos por ${LAUNCH_CITY}. Te contactamos si llegamos a ${body.city}.`;
   return body.audience === "MERCHANT"
     ? "Te llamamos para mostrarte el panel y responder tus dudas."
     : "Te escribimos antes de abrir para terminar tu registro.";

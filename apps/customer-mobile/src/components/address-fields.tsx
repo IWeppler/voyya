@@ -6,7 +6,7 @@ import { Icon } from "@/components/icon";
 import { LocationPicker } from "@/components/location-picker";
 import { PinPreview } from "@/components/pin-preview";
 import { Text, TextInput } from "@/components/text";
-import { useCity } from "@/lib/city";
+import { CITY } from "@/lib/city";
 import { mapsEnabled } from "@/lib/config";
 import { cityCenter, type PlaceSuggestion, useAddressSuggestions } from "@/lib/places";
 import { radius, space, useTheme } from "@/lib/theme";
@@ -52,8 +52,7 @@ export function AddressFields({
   // Sugerencias solo mientras el cliente escribe: al elegir una (o al abrir con datos) no se buscan.
   const [typing, setTyping] = useState(false);
   const [needsNumber, setNeedsNumber] = useState(false);
-  const { city } = useCity();
-  const { suggestions, resolve } = useAddressSuggestions(value.line, { enabled: typing, citySlug: city?.slug });
+  const { suggestions, resolve } = useAddressSuggestions(value.line, { enabled: typing, citySlug: CITY.slug });
   const line = value.line.trim();
   const pin = validPinOf(value);
   const canPin = line.length >= 3;
@@ -127,7 +126,7 @@ export function AddressFields({
         addressQuery={[line, cityName].filter(Boolean).join(", ")}
         initial={pin ?? suggestedPin}
         fallback={fallback}
-        nearby={() => (city ? cityCenter(city) : Promise.resolve(null))}
+        nearby={() => cityCenter(CITY)}
         hint={!pin && suggestedPin ? "Lo ubicamos con el GPS. Si el pin no quedó en tu puerta, mové el mapa." : undefined}
         onClose={() => setPicking(false)}
         onConfirm={(p) => {

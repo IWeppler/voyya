@@ -11,7 +11,7 @@ export const kv = {
     try {
       globalThis.localStorage?.setItem(key, value);
     } catch {
-      // Sin almacenamiento disponible (modo privado): la ciudad se vuelve a elegir.
+      // Sin almacenamiento disponible (modo privado): no se recuerda nada.
     }
   },
   remove: async (key: string): Promise<void> => {

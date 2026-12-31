@@ -29,7 +29,7 @@ export interface DemoMerchant {
   /** DNI o número base para generar un CUIT válido. */
   taxBase: string;
   rubro: "gastronomia" | "heladerias" | "panaderias" | "kioscos" | "bebidas" | "supermercados" | "emprendedores";
-  city: "tostado" | "galvez";
+  city: "tostado";
   status: DemoStatus;
   phone: string;
   branch?: {
@@ -393,33 +393,6 @@ export const DEMO_MERCHANTS: DemoMerchant[] = [
     status: "DRAFT",
     phone: "3491 400900",
   },
-  {
-    owner: "cafecentral",
-    name: "Café Central Gálvez",
-    legalName: "Café Central SA",
-    taxBase: "3071000010",
-    rubro: "gastronomia",
-    city: "galvez",
-    status: "APPROVED",
-    phone: "3404 480100",
-    branch: {
-      name: "Central",
-      address: "Av. Belgrano 450",
-      pickup: true,
-      delivery: false,
-      hours: [[EVERY_DAY, "07:00", "23:00"]],
-    },
-    sections: [
-      {
-        name: "Cafetería",
-        products: [
-          { name: "Café con leche", price: 2900, variants: [["Chico", 2500], ["Grande", 3300]] },
-          { name: "Tostado de jamón y queso", price: 5200 },
-          { name: "Medialunas (x3)", price: 2700 },
-        ],
-      },
-    ],
-  },
   ...EXTRA_MERCHANTS,
 ];
 
@@ -523,7 +496,7 @@ export interface DemoCourier {
   name: string;
   phone: string;
   vehicle: "WALK" | "BIKE" | "MOTO" | "CAR";
-  city: "tostado" | "galvez";
+  city: "tostado";
   status: "APPROVED" | "PENDING_REVIEW" | "SUSPENDED";
   reason?: string;
   available?: boolean;
@@ -537,7 +510,6 @@ export const DEMO_COURIERS: DemoCourier[] = [
   { user: "repa-nico", name: "Nicolás Paz", phone: "3491 600 333", vehicle: "MOTO", city: "tostado", status: "APPROVED", available: false, minFee: 2000 },
   { user: "repa-pablo", name: "Pablo Ibarra", phone: "3491 600 444", vehicle: "CAR", city: "tostado", status: "PENDING_REVIEW" },
   { user: "repa-mati", name: "Matías Luna", phone: "3491 600 555", vehicle: "MOTO", city: "tostado", status: "SUSPENDED", reason: "Documentación del vehículo vencida" },
-  { user: "repa-gise", name: "Gisela Ortiz", phone: "3404 600 666", vehicle: "BIKE", city: "galvez", status: "APPROVED", available: true },
 ];
 
 export interface DemoPromotion {

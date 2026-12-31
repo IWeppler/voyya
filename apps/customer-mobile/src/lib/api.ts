@@ -127,14 +127,6 @@ export function useToggleCustomerFavorite() {
   });
 }
 
-export function useCities() {
-  return useQuery({
-    queryKey: ["cities"],
-    queryFn: () => unwrap(api.GET("/v1/cities")),
-    staleTime: 60 * 60 * 1000,
-  });
-}
-
 export function useMerchantCategories() {
   return useQuery({
     queryKey: ["categories", "MERCHANT"],

@@ -121,6 +121,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0132](0132-transferencias-y-volver-a-publicar.md) | Pagar a Voyya por transferencia y volver a publicar | Aceptada |
 | [0133](0133-armar-el-catalogo-inicial.md) | Armar el catálogo inicial con propuestas | Aceptada |
 | [0134](0134-precios-de-referencia.md) | Precios de referencia de Precios Claros | Aceptada |
+| [0135](0135-solo-tostado.md) | La primera versión es solo para Tostado | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

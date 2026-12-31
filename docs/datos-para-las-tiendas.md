@@ -17,7 +17,7 @@ Respuestas generales, para las dos apps:
 | --- | --- | --- |
 | Nombre, teléfono, email, id de usuario | Cuenta y pedidos | Sí, para pedir |
 | Dirección de entrega | Entregar el pedido | Sí, con envío |
-| Ubicación aproximada y precisa (app abierta) | Encontrar la ciudad y marcar la dirección | No |
+| Ubicación aproximada y precisa (app abierta) | Marcar la dirección | No |
 | Historial de compras | Pedidos y reclamos | Sí |
 | Mensajes del chat | Coordinar el pedido | No |
 | Fotos (reclamos, comprobantes) | Resolver reclamos y confirmar transferencias | No |

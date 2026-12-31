@@ -156,7 +156,11 @@ export function PlatformPromotionForm({
         />
       </FormField>
 
-      <Picker name="cityIds" label="Ciudades" hint="Sin marcar ninguna = todas." items={cities} selected={selectedCities} />
+      {cities.length > 1 ? (
+        <Picker name="cityIds" label="Ciudades" hint="Sin marcar ninguna = todas." items={cities} selected={selectedCities} />
+      ) : (
+        [...selectedCities].map((id) => <input key={id} type="hidden" name="cityIds" value={id} />)
+      )}
       <Picker name="merchantIds" label="Comercios" hint="Sin marcar ninguno = todos." items={merchants} selected={selectedMerchants} />
 
       <div className="flex flex-wrap gap-4">

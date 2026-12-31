@@ -36,15 +36,19 @@ export function LocationFields({
 
   return (
     <>
-      <FormField id="cityId" label="Ciudad" error={errors.cityId}>
-        <FormSelect
-          {...fieldA11y("cityId", errors.cityId)}
-          options={cities.map((c) => ({ value: c.id, label: `${c.name}, ${c.province}` }))}
-          defaultValue={value("cityId", branch?.cityId ?? cities[0]?.id ?? "")}
-          required
-          onValueChange={(cityId) => map.current?.cityChanged(cityId)}
-        />
-      </FormField>
+      {cities.length === 1 ? (
+        <input type="hidden" name="cityId" value={cities[0]!.id} />
+      ) : (
+        <FormField id="cityId" label="Ciudad" error={errors.cityId}>
+          <FormSelect
+            {...fieldA11y("cityId", errors.cityId)}
+            options={cities.map((c) => ({ value: c.id, label: `${c.name}, ${c.province}` }))}
+            defaultValue={value("cityId", branch?.cityId ?? cities[0]?.id ?? "")}
+            required
+            onValueChange={(cityId) => map.current?.cityChanged(cityId)}
+          />
+        </FormField>
+      )}
 
       <FormField id="addressLine" label="Dirección del local" error={errors.addressLine}>
         <Input
