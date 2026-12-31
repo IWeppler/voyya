@@ -216,7 +216,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Voyya usa tu ubicación para encontrar tu ciudad y mostrarte los comercios cercanos.",
+          "locationWhenInUsePermission": "Voyya usa tu ubicación para marcar la dirección donde recibís tus pedidos.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "isAndroidBackgroundLocationEnabled": false

@@ -15,7 +15,7 @@ const MIN_CHARS = 3;
 /** Token de sesión de Google: agrupa una búsqueda y su detalle en un solo cobro (ADR 0069). */
 const newSession = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
 
-/** Centro de la ciudad elegida, para abrir el mapa ahí si no se encuentra la dirección (ADR 0081). */
+/** Centro de la ciudad, para abrir el mapa ahí si no se encuentra la dirección (ADR 0081). */
 export async function cityCenter(city: { slug: string; name: string }): Promise<LatLng | null> {
   try {
     const { center } = await unwrap(

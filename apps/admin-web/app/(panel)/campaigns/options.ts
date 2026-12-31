@@ -8,7 +8,7 @@ export async function campaignOptions() {
     adminCall((api) => api.GET("/v1/admin/categories", { params: { query: { kind: "PRODUCT" } } })),
   ]);
   return {
-    cities: cities.map((c) => ({ id: c.id, name: c.name })),
+    cities: cities.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name })),
     merchants: merchants.filter((m) => m.status === "APPROVED").map((m) => ({ id: m.id, name: m.displayName })),
     foodTypes: foodTypes.map((c) => ({ id: c.id, name: c.name, slug: c.slug })),
   };

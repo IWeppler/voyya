@@ -36,7 +36,6 @@ Definido en `services/api/src/db/demo-data.ts` (editalo y volvé a correr `npm r
 | Tortas de Marta | Emprendedores | Aprobado | Solo fines de semana (se ve **cerrado** entre semana) | `marta` |
 | Rotisería El Gaucho | Gastronomía | En revisión | Cola de revisión del admin | `gaucho` |
 | Verdulería Doña Rosa | Supermercados | Borrador | Onboarding incompleto | `rosa` |
-| Café Central Gálvez | Gastronomía | Aprobado | Otra ciudad (cambiá a Gálvez en la app) | `cafecentral` |
 
 **Segunda tanda** (`demo-extra.ts`): 13 comercios más de Tostado, abiertos todos los días con horario largo, para ver el inicio de la app lleno: promociones de todos los tipos (2x1, porcentaje, monto, envío gratis), comercios con calificación, «Hecho en casa» y «Nuevos». Con `PIXABAY_API_KEY` se cargan las fotos y, con ellas, 3 anuncios y 2 destacados por 30 días, sin cobro (`demo-ads.ts`).
 

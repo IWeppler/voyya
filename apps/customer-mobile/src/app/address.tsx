@@ -8,7 +8,6 @@ import { Icon, type IconName } from "@/components/icon";
 import { Text } from "@/components/text";
 import { Loading } from "@/components/ui";
 import { type SavedAddress, useDeliveryAddress } from "@/lib/addresses";
-import { useCity } from "@/lib/city";
 import { locateMe } from "@/lib/current-position";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
@@ -16,12 +15,11 @@ const LABEL_ICON: Record<SavedAddress["label"], IconName> = { HOME: "home", WORK
 
 /**
  * «¿Desde dónde pedís?» (ADR 0034): elegir una dirección guardada, usar la ubicación actual o
- * agregar otra. También la ciudad cuyos comercios se ven.
+ * agregar otra.
  */
 export default function AddressScreen() {
   const t = useTheme();
   const router = useRouter();
-  const { city } = useCity();
   const { addresses, selected, select, ready } = useDeliveryAddress();
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -135,19 +133,6 @@ export default function AddressScreen() {
           </Pressable>
         )}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Ciudad: ${city?.name ?? "sin elegir"}. Cambiar`}
-          onPress={() => router.push("/city")}
-          style={({ pressed }) => [styles.cityRow, { backgroundColor: t.surface, opacity: pressed ? 0.75 : 1 }]}
-        >
-          <Icon name="map" size={20} color={t.text} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: t.muted, fontSize: 13 }}>Ciudad</Text>
-            <Text style={{ color: t.text, fontSize: 16, fontWeight: "700" }}>{city?.name ?? "Elegí tu ciudad"}</Text>
-          </View>
-          <Text style={{ color: t.text, fontWeight: "700", textDecorationLine: "underline" }}>Cambiar</Text>
-        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
@@ -165,5 +150,4 @@ const styles = StyleSheet.create({
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   radioDot: { width: 10, height: 10, borderRadius: 5 },
   action: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md },
-  cityRow: { flexDirection: "row", alignItems: "center", gap: space.md, borderRadius: radius.md, padding: space.md },
 });

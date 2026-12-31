@@ -7,7 +7,7 @@ export async function scopeOptions() {
     adminCall((api) => api.GET("/v1/admin/merchants")),
   ]);
   return {
-    cities: cities.map((c) => ({ id: c.id, name: `${c.name} (${c.province})` })),
+    cities: cities.filter((c) => c.active).map((c) => ({ id: c.id, name: `${c.name} (${c.province})` })),
     merchants: merchants.filter((m) => m.status === "APPROVED").map((m) => ({ id: m.id, name: m.displayName })),
   };
 }

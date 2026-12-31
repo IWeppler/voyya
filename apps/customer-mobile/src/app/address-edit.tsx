@@ -10,7 +10,7 @@ import { Icon } from "@/components/icon";
 import { Text, TextInput } from "@/components/text";
 import { Button, Chip, Loading } from "@/components/ui";
 import { useAddressMutations, useDeliveryAddress } from "@/lib/addresses";
-import { useCity } from "@/lib/city";
+import { CITY } from "@/lib/city";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 const LABELS: AddressLabel[] = ["HOME", "WORK", "OTHER"];
@@ -41,7 +41,6 @@ function AddressEditor({
 }) {
   const t = useTheme();
   const router = useRouter();
-  const { city } = useCity();
   const { addresses, select } = useDeliveryAddress();
   const { add, update, remove } = useAddressMutations();
   const taken = new Set(addresses.filter((a) => a.id !== existing?.id && a.label !== "OTHER").map((a) => a.label));
@@ -100,7 +99,7 @@ function AddressEditor({
           <AddressFields
             value={address}
             onChange={setAddress}
-            cityName={city?.name}
+            cityName={CITY.name}
             fallback={gps}
             suggestedPin={existing ? null : gps}
             inputBackground={t.surface}

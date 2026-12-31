@@ -44,7 +44,7 @@ export default function PrivacyPage() {
         <List>
           <li>Nombre, teléfono y email: para tu cuenta, tus pedidos y los avisos. Si entrás con Google o Apple, recibimos los datos de la cuenta que autorizás.</li>
           <li>Direcciones de entrega y, si cargás otra persona, el nombre y el teléfono de quien recibe: para entregar el pedido.</li>
-          <li>Tu ubicación, solo si das permiso y con la app abierta: para encontrar tu ciudad, marcar tu dirección y mostrarte en el mapa del envío.</li>
+          <li>Tu ubicación, solo si das permiso y con la app abierta: para marcar tu dirección y mostrarte en el mapa del envío.</li>
           <li>Tus pedidos, calificaciones, favoritos, mensajes del chat, reclamos y las fotos o comprobantes que subas: para cumplir el pedido y resolver problemas.</li>
         </List>
         <h3 className="font-semibold">Si repartís</h3>

@@ -5,7 +5,7 @@ export const PRIVACY_URL = process.env.NEXT_PUBLIC_PRIVACY_URL ?? "https://comer
 /** Donde un comercio crea su cuenta y arranca el alta guiada (ADR 0121). */
 export const MERCHANT_SIGNUP_URL = process.env.NEXT_PUBLIC_MERCHANT_SIGNUP_URL ?? "https://comercios-voyya.vercel.app/login?modo=registro";
 
-/** Dónde abre Voyya. Las demás localidades se escriben a mano en los formularios. */
+/** Dónde funciona Voyya (ADR 0135). */
 export const LAUNCH_CITY = "Tostado";
 export const CITY_SLUG = "tostado";
 

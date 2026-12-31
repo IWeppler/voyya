@@ -1,7 +1,7 @@
 import { ApiError, createApiClient, type InterestBody, type SurveyBody, unwrap } from "@pedilo/api-client";
 import { type InterestAudience, parseContact } from "@pedilo/domain";
 
-import { API_URL } from "./config";
+import { API_URL, LAUNCH_CITY } from "./config";
 
 export type FieldErrors = Record<string, string>;
 
@@ -24,9 +24,7 @@ export function readForm(audience: InterestAudience, data: FormData, source: str
         ? "Revisá el celular o el email: hay algo de más o de menos."
         : "Revisá el celular: le faltan o le sobran números. Por ejemplo: 3491 555123.";
   }
-  const picked = need("city", "Elegí una opción.");
-  const city = picked === "OTHER" ? need("otherCity", "Escribí el nombre de la localidad.", 2) : picked;
-  const common = { name, contact, city, source, promoOptIn: data.get("promoOptIn") === "on", trap: value(data, "trap") || undefined };
+  const common = { name, contact, city: LAUNCH_CITY, source, promoOptIn: data.get("promoOptIn") === "on", trap: value(data, "trap") || undefined };
 
   let answers: Record<string, unknown>;
   if (audience === "CUSTOMER") {

@@ -102,7 +102,6 @@ export async function seedDemo(db: Db, opts: { orderTokenSecret: string }): Prom
       .insert(cities)
       .values([
         { name: "Tostado", slug: "tostado", province: "Santa Fe" },
-        { name: "Gálvez", slug: "galvez", province: "Santa Fe" },
       ])
       .onConflictDoNothing({ target: cities.slug });
     const rubros = [
