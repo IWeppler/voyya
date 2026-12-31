@@ -11,7 +11,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { BackHandler, KeyboardAvoidingView, LayoutAnimation, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { BackHandler, KeyboardAvoidingView, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Text, TextInput } from "@/components/text";
@@ -377,7 +377,7 @@ export default function CartScreen() {
   };
   // En Android, «atrás» desde el pago vuelve al pedido, no sale del carrito.
   useEffect(() => {
-    if (step !== "pay") return;
+    if (step !== "pay" || Platform.OS !== "android") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       setStep("order");
       return true;

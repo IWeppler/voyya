@@ -10,5 +10,8 @@ export function CardFormView({ url, onMessage }: { url: string; onMessage: (data
     window.addEventListener("message", listen);
     return () => window.removeEventListener("message", listen);
   }, [onMessage]);
-  return <iframe ref={frame} src={url} title="Tu tarjeta" style={{ flex: 1, border: 0, width: "100%", height: "100%" }} />;
+  // La página solo le contesta a un origen permitido (los de CORS de la API).
+  const src = new URL(url);
+  src.searchParams.set("web", window.location.origin);
+  return <iframe ref={frame} src={src.toString()} title="Tu tarjeta" style={{ flex: 1, border: 0, width: "100%", height: "100%" }} />;
 }

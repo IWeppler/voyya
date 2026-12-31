@@ -2,8 +2,8 @@ import { unwrap } from "@pedilo/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert } from "react-native";
 
+import { confirmAlert, showAlert } from "./alert";
 import { api } from "./api";
 import { useCart } from "./cart";
 import { type CheckoutDraft, loadDraft, restoreDraft } from "./checkout-draft";
@@ -40,17 +40,18 @@ export function useChangePayment(orderId: string | undefined, token: string | un
     },
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: ["order", orderId] });
-      Alert.alert("No pudimos cambiar el medio de pago", "Fijate en el pedido si el pago ya entró y probá de nuevo.");
+      showAlert("No pudimos cambiar el medio de pago", "Fijate en el pedido si el pago ya entró y probá de nuevo.");
     },
   });
 
   const change = () => {
     if (mutation.isPending || !draft) return;
     if (!cart?.lines.length) return mutation.mutate();
-    Alert.alert("¿Reemplazar el carrito?", "Volver a este pedido reemplaza los productos que cargaste después.", [
-      { text: "Seguir con mi carrito", style: "cancel" },
-      { text: "Reemplazar", style: "destructive", onPress: () => mutation.mutate() },
-    ]);
+    confirmAlert("¿Reemplazar el carrito?", "Volver a este pedido reemplaza los productos que cargaste después.", {
+      cancel: "Seguir con mi carrito",
+      confirm: "Reemplazar",
+      onConfirm: () => mutation.mutate(),
+    });
   };
 
   return { canChange: Boolean(draft && token), change, changing: mutation.isPending };

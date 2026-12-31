@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
-import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { Photo } from "@/components/photo";
 import { Text } from "@/components/text";
 import { trackBanner } from "@/lib/api";
 import { rememberSource } from "@/lib/attribution";
+import { useScreenWidth } from "@/lib/screen-width";
 import { radius, space, useTheme } from "@/lib/theme";
 
 export interface CarouselBanner {
@@ -31,7 +32,7 @@ function markSeen(id: string | undefined) {
  */
 export function BannerCarousel({ banners, onScreen, onOpen }: { banners: CarouselBanner[]; /** La fila ya llegó a la pantalla al bajar. */ onScreen: boolean; onOpen: (slug: string, productId: string | null) => void }) {
   const t = useTheme();
-  const { width } = useWindowDimensions();
+  const width = useScreenWidth();
   const cardWidth = Math.min(width - space.lg * 2, 560);
   const step = cardWidth + space.sm;
   // El que está a la vista cuando la fila llega a la pantalla; los demás, cuando el carrusel se detiene en ellos.

@@ -40170,7 +40170,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Contacto y tiendas de la web */
+        /** Contacto, tiendas y apertura de la web */
         get: {
             parameters: {
                 query?: never;
@@ -40193,6 +40193,8 @@ export interface paths {
                             playStoreUrl: string | null;
                             /** @description Null: la web dice «Muy pronto en iPhone» */
                             appStoreUrl: string | null;
+                            /** @description La web muestra el catálogo; si no, «Muy pronto» */
+                            open: boolean;
                         };
                     };
                 };
@@ -40303,7 +40305,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Contacto y tiendas de la web */
+        /** Contacto, tiendas y apertura de la web */
         get: {
             parameters: {
                 query?: never;
@@ -40326,6 +40328,8 @@ export interface paths {
                             playStoreUrl: string | null;
                             /** @description Null: la web dice «Muy pronto en iPhone» */
                             appStoreUrl: string | null;
+                            /** @description La web muestra el catálogo; si no, «Muy pronto» */
+                            open: boolean;
                         };
                     };
                 };
@@ -40455,6 +40459,150 @@ export interface paths {
                             playStoreUrl: string | null;
                             /** @description Null: la web dice «Muy pronto en iPhone» */
                             appStoreUrl: string | null;
+                            /** @description La web muestra el catálogo; si no, «Muy pronto» */
+                            open: boolean;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/site-opening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Abrir la web o volver a «Muy pronto» */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description La web muestra el catálogo; si no, «Muy pronto» */
+                        open: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            /** @description Null: la web dice «Muy pronto» */
+                            playStoreUrl: string | null;
+                            /** @description Null: la web dice «Muy pronto en iPhone» */
+                            appStoreUrl: string | null;
+                            /** @description La web muestra el catálogo; si no, «Muy pronto» */
+                            open: boolean;
                         };
                     };
                 };

@@ -17,9 +17,23 @@ it("contacto y tiendas de la web: arrancan con Google Play y solo un admin los c
   const headers = bearer(await ctx.adminToken());
   expect((await ctx.app.inject({ method: "PUT", url: "/v1/admin/site-info", headers, payload: body })).statusCode).toBe(200);
   const stored = (await ctx.app.inject({ method: "GET", url: "/v1/admin/site-info", headers })).json();
-  expect(stored).toEqual(body);
+  expect(stored).toEqual({ ...body, open: false });
   const bad = await ctx.app.inject({ method: "PUT", url: "/v1/admin/site-info", headers, payload: { ...body, appStoreUrl: "javascript:alert(1)" } });
   expect(bad.statusCode).toBe(400);
+});
+
+it("la web se abre y se cierra solo desde el admin, sin tocar el contacto", async () => {
+  const put = (payload: object, headers = {}) => ctx.app.inject({ method: "PUT", url: "/v1/admin/site-opening", headers, payload });
+  expect((await put({ open: true })).statusCode).toBe(401);
+  expect((await put({ open: true }, bearer((await ctx.tokenFor()).token))).statusCode).toBe(403);
+  const headers = bearer(await ctx.adminToken());
+  const before = (await ctx.app.inject({ method: "GET", url: "/v1/admin/site-info", headers })).json();
+  expect(before.open).toBe(false);
+  expect((await put({ open: true }, headers)).json()).toEqual({ ...before, open: true });
+  // Guardar el contacto no la cierra.
+  const { open: _open, ...contact } = before;
+  expect((await ctx.app.inject({ method: "PUT", url: "/v1/admin/site-info", headers, payload: contact })).json().open).toBe(true);
+  expect((await put({ open: false }, headers)).json().open).toBe(false);
 });
 
 it("actualización obligatoria: solo un admin la cambia y no toca el contacto de la web", async () => {

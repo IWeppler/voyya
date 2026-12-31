@@ -108263,7 +108263,7 @@
     },
     "/v1/public/site-info": {
       "get": {
-        "summary": "Contacto y tiendas de la web",
+        "summary": "Contacto, tiendas y apertura de la web",
         "tags": [
           "site"
         ],
@@ -108324,13 +108324,18 @@
                         }
                       ],
                       "description": "Null: la web dice «Muy pronto en iPhone»"
+                    },
+                    "open": {
+                      "type": "boolean",
+                      "description": "La web muestra el catálogo; si no, «Muy pronto»"
                     }
                   },
                   "required": [
                     "contactEmail",
                     "contactPhone",
                     "playStoreUrl",
-                    "appStoreUrl"
+                    "appStoreUrl",
+                    "open"
                   ],
                   "additionalProperties": false
                 }
@@ -108546,7 +108551,7 @@
     },
     "/v1/admin/site-info": {
       "get": {
-        "summary": "Contacto y tiendas de la web",
+        "summary": "Contacto, tiendas y apertura de la web",
         "tags": [
           "site"
         ],
@@ -108612,13 +108617,18 @@
                         }
                       ],
                       "description": "Null: la web dice «Muy pronto en iPhone»"
+                    },
+                    "open": {
+                      "type": "boolean",
+                      "description": "La web muestra el catálogo; si no, «Muy pronto»"
                     }
                   },
                   "required": [
                     "contactEmail",
                     "contactPhone",
                     "playStoreUrl",
-                    "appStoreUrl"
+                    "appStoreUrl",
+                    "open"
                   ],
                   "additionalProperties": false
                 }
@@ -108966,13 +108976,330 @@
                         }
                       ],
                       "description": "Null: la web dice «Muy pronto en iPhone»"
+                    },
+                    "open": {
+                      "type": "boolean",
+                      "description": "La web muestra el catálogo; si no, «Muy pronto»"
                     }
                   },
                   "required": [
                     "contactEmail",
                     "contactPhone",
                     "playStoreUrl",
-                    "appStoreUrl"
+                    "appStoreUrl",
+                    "open"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/site-opening": {
+      "put": {
+        "summary": "Abrir la web o volver a «Muy pronto»",
+        "tags": [
+          "site"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "open": {
+                    "type": "boolean",
+                    "description": "La web muestra el catálogo; si no, «Muy pronto»"
+                  }
+                },
+                "required": [
+                  "open"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "contactEmail": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 254,
+                          "format": "email",
+                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "contactPhone": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\+?[0-9 ()-]{6,30}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "playStoreUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 300,
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null: la web dice «Muy pronto»"
+                    },
+                    "appStoreUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 300,
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null: la web dice «Muy pronto en iPhone»"
+                    },
+                    "open": {
+                      "type": "boolean",
+                      "description": "La web muestra el catálogo; si no, «Muy pronto»"
+                    }
+                  },
+                  "required": [
+                    "contactEmail",
+                    "contactPhone",
+                    "playStoreUrl",
+                    "appStoreUrl",
+                    "open"
                   ],
                   "additionalProperties": false
                 }

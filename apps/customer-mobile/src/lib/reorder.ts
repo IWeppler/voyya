@@ -2,8 +2,8 @@ import { unwrap } from "@pedilo/api-client";
 import { normalizeSearch, priceSelection } from "@pedilo/domain";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert } from "react-native";
 
+import { confirmAlert, showAlert } from "@/lib/alert";
 import { api } from "@/lib/api";
 import { type CartLine, useCart } from "@/lib/cart";
 
@@ -31,7 +31,7 @@ export function useReorder() {
       const menu = await unwrap(api.GET("/v1/public/merchants/{slug}", { params: { path: { slug: order.merchantSlug } } }));
       const branch = menu.merchant.branches.find((candidate) => candidate.id === previous.branch.id) ?? menu.merchant.branches[0];
       if (!branch) {
-        Alert.alert("No se puede pedir acá", "Este comercio no tiene una sucursal disponible para tomar pedidos.");
+        showAlert("No se puede pedir acá", "Este comercio no tiene una sucursal disponible para tomar pedidos.");
         return;
       }
 
@@ -93,7 +93,7 @@ export function useReorder() {
       }
 
       if (lines.length === 0) {
-        Alert.alert("No se pudo armar el carrito", "Los productos del pedido anterior ya no están disponibles con las mismas opciones.");
+        showAlert("No se pudo armar el carrito", "Los productos del pedido anterior ya no están disponibles con las mismas opciones.");
         return;
       }
 
@@ -107,10 +107,10 @@ export function useReorder() {
           branchChanged ? "Usamos la sucursal disponible actualmente." : "",
           "Revisá el carrito, los precios y la forma de entrega antes de confirmar.",
         ].filter(Boolean).join(" ");
-        Alert.alert("Revisá el pedido", details);
+        showAlert("Revisá el pedido", details);
       }
     } catch {
-      Alert.alert("No pudimos repetir el pedido", "Revisá tu conexión e intentá de nuevo.");
+      showAlert("No pudimos repetir el pedido", "Revisá tu conexión e intentá de nuevo.");
     } finally {
       setReorderingId(null);
     }
@@ -120,10 +120,11 @@ export function useReorder() {
     if (!cartLoaded || reorderingId) return;
     const proceed = () => void buildCartFromOrder(order);
     if (cart?.lines.length) {
-      Alert.alert("¿Reemplazar el carrito?", "Pedir de nuevo va a reemplazar los productos que ya tenés cargados.", [
-        { text: "Seguir con mi carrito", style: "cancel" },
-        { text: "Reemplazar", style: "destructive", onPress: proceed },
-      ]);
+      confirmAlert("¿Reemplazar el carrito?", "Pedir de nuevo va a reemplazar los productos que ya tenés cargados.", {
+        cancel: "Seguir con mi carrito",
+        confirm: "Reemplazar",
+        onConfirm: proceed,
+      });
     } else {
       proceed();
     }

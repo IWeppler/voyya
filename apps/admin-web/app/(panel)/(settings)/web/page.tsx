@@ -7,11 +7,24 @@ import { adminCall } from "@/lib/api";
 
 import { AppVersionsForm } from "./app-versions-form";
 import { SiteInfoForm } from "./site-info-form";
+import { SiteOpening } from "./site-opening";
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://voyya.vercel.app";
 
 export default function WebSettingsPage() {
   return (
     <>
-      <PageHeader title="Web" description="El contacto del pie de la web y los links para bajar la app. Los cambios se ven en un minuto." />
+      <PageHeader title="Web" description="La apertura, el contacto del pie de la web y los links para bajar la app. Los cambios se ven en un par de minutos." />
+      <Card>
+        <CardHeader>
+          <CardTitle>Apertura</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Suspense fallback={<TableSkeleton rows={2} />}>
+            <Opening />
+          </Suspense>
+        </CardContent>
+      </Card>
       <Card>
         <CardContent>
           <Suspense fallback={<TableSkeleton rows={4} />}>
@@ -35,6 +48,11 @@ export default function WebSettingsPage() {
       </Card>
     </>
   );
+}
+
+async function Opening() {
+  const { open } = await adminCall((api) => api.GET("/v1/admin/site-info"));
+  return <SiteOpening open={open} siteUrl={SITE_URL} />;
 }
 
 async function Versions() {

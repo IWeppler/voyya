@@ -257,7 +257,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
     panelUrl: payments?.panelUrl ?? "http://localhost:3000",
   });
   // Pantalla de pago (Card Payment Brick): fuera de /v1 porque es HTML, no API.
-  await app.register(payPageRoutes);
+  await app.register(payPageRoutes, { webOrigins: config.corsOrigins });
 
   return app;
 }

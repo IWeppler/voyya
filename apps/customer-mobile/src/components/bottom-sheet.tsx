@@ -3,6 +3,7 @@ import { AccessibilityInfo, Animated, Easing, Modal, Pressable, StyleSheet, View
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SheetInsets } from "@/components/sheet-insets";
+import { webColumn } from "@/lib/screen-width";
 import { radius, space, useTheme } from "@/lib/theme";
 
 const OPEN_MS = 260;
@@ -49,7 +50,7 @@ export function BottomSheet({ visible, onClose, children }: { visible: boolean; 
         <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar" />
         </Animated.View>
-        <Animated.View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={{ transform: [{ translateY }] }} accessibilityViewIsModal>
+        <Animated.View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={[webColumn, { transform: [{ translateY }] }]} accessibilityViewIsModal>
           <SheetBody>{children}</SheetBody>
         </Animated.View>
       </View>

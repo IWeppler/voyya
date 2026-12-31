@@ -1,7 +1,7 @@
 import { addressTitle, MAX_CUSTOMER_ADDRESSES } from "@pedilo/domain";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "@/components/icon";
@@ -42,7 +42,8 @@ export default function AddressScreen() {
         params: { lat: String(r.location.lat), lng: String(r.location.lng), ...(r.line && { line: r.line }) },
       });
     } else {
-      setBlocked(r.kind === "denied" && !r.canAskAgain);
+      // En el navegador no hay ajustes para abrir.
+      setBlocked(Platform.OS !== "web" && r.kind === "denied" && !r.canAskAgain);
       setNotice(
         r.kind === "denied"
           ? "Sin permiso de ubicación. Podés escribir la dirección a mano."

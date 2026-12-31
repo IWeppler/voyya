@@ -13,7 +13,6 @@ import {
   SectionList,
   Share,
   StyleSheet,
-  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,6 +34,7 @@ import { storeUrl } from "@/lib/config";
 import { offerTitleAddsInfo } from "@/lib/offers";
 import { etaLabel } from "@/lib/merchant-labels";
 import { useQuickAdd } from "@/lib/quick-add";
+import { useScreenWidth } from "@/lib/screen-width";
 import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
 
 type PublicOffer = paths["/v1/public/merchants/{slug}"]["get"]["responses"][200]["content"]["application/json"]["offers"][number];
@@ -57,7 +57,7 @@ export default function MerchantScreen() {
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const windowWidth = useScreenWidth();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const menu = useMerchantMenu(slug);
   const categories = useMerchantCategories();

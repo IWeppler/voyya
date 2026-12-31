@@ -17,6 +17,7 @@ import { fontAssets } from "@/components/text";
 import { ConnectionBanner, useOffline } from "@/components/connection-banner";
 import { ErrorState, Loading } from "@/components/ui";
 import { UpdateGate } from "@/components/update-gate";
+import { WebFrame } from "@/components/web-frame";
 import { AnalyticsProvider, identifyCustomer, resetAnalytics, setAnalyticsCity } from "@/lib/analytics";
 import { useAccountOrders, useCustomerProfile } from "@/lib/api";
 import { AuthProvider, useAuth } from "@/lib/auth";
@@ -266,7 +267,9 @@ function RootLayout() {
             <DeliveryAddressProvider>
               <StatusBar style="auto" />
               <UpdateGate>
-                <Routes />
+                <WebFrame>
+                  <Routes />
+                </WebFrame>
               </UpdateGate>
               {!introDone && <BrandSplash onDone={finishIntro} />}
             </DeliveryAddressProvider>

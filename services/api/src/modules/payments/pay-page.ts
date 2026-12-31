@@ -6,7 +6,8 @@ import type { FastifyPluginAsync } from "fastify";
  *
  * La sirve la API en `/pay/{orderId}#t={token de seguimiento}`: el token va en el fragmento (no
  * llega a logs ni a proxies). La app la abre con expo-web-browser y, al terminar, la página vuelve
- * a `pedilo://order/{id}`. La public key se pide sin caché a `/v1/payments/config`; el monto lo
+ * a `pedilo://order/{id}`. Desde la app en el navegador (ADR 0137) se abre con `web={origen}` y vuelve ahí,
+ * solo a los orígenes permitidos por CORS. La public key se pide sin caché a `/v1/payments/config`; el monto lo
  * muestra el Brick pero el cobro lo calcula el servidor desde el pedido.
  */
 const PAGE = `<!doctype html>
@@ -34,6 +35,8 @@ const PAGE = `<!doctype html>
   .app body { background: #fff; }
   .app main { padding: 8px 8px 24px; }
   .app .box { background: transparent; box-shadow: none; }
+  .leave { display: block; margin-top: 20px; padding: 12px; text-align: center; color: var(--ink); }
+  .web { --ink: #003d3b; --muted: #476a68; --accent: #003d3b; --bg: #ffffff; }
   .app { --accent: #151515; }
   .app.dark { color-scheme: dark; --ink: #f5f4f1; --muted: #a3a09a; --accent: #f5f4f1; }
   .app.dark body { background: #131211; }
@@ -47,6 +50,7 @@ const PAGE = `<!doctype html>
   <p class="muted" id="subtitle">Pagá con tarjeta o con el saldo de tu cuenta Mercado Pago.</p>
   <p class="total" id="total" hidden></p>
   <div id="brick"></div>
+  <a class="leave" id="leave" href="#" hidden>Volver al pedido sin pagar</a>
   <div class="box state" id="state" hidden>
     <h2 id="stateTitle"></h2>
     <p class="muted" id="stateText"></p>
@@ -58,21 +62,29 @@ const PAGE = `<!doctype html>
 <script src="https://sdk.mercadopago.com/js/v2"></script>
 <script>
 (function () {
+  var WEB_ORIGINS = __WEB_ORIGINS__;
   var orderId = location.pathname.split("/").filter(Boolean).pop();
   var token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
   var params = new URLSearchParams(location.search);
   // La app dice qué eligió en el checkout (m=wallet|card) y en qué tema está.
   var mode = params.get("m") || "";
   var dark = params.get("theme") === "dark";
-  var embedded = Boolean(mode) || params.get("app") === "1";
+  // Abierta desde el navegador: vuelve a esa página. Se recuerda porque Mercado Pago vuelve sin web.
+  var web = params.get("web") || "";
+  try { web = web || sessionStorage.getItem("voyya.web") || ""; } catch (e) {}
+  if (WEB_ORIGINS.indexOf(web) < 0) web = "";
+  try { if (web) sessionStorage.setItem("voyya.web", web); } catch (e) {}
+  if (web) document.documentElement.classList.add("web");
+  var embedded = !web && (Boolean(mode) || params.get("app") === "1");
   if (embedded) document.documentElement.classList.add("app");
   if (dark) document.documentElement.classList.add("dark");
   var attemptId = params.get("attempt_id") || "";
   var returnedPaymentId = params.get("payment_id") || params.get("collection_id") || "";
-  var appUrl = "pedilo://order/" + encodeURIComponent(orderId);
+  var appUrl = (web || "pedilo:/") + "/order/" + encodeURIComponent(orderId);
   var brickController = null;
   var $ = function (id) { return document.getElementById(id); };
   $("back").href = appUrl;
+  if (web) { $("leave").href = appUrl; $("leave").hidden = false; }
 
   function show(title, text, opts) {
     opts = opts || {};
@@ -83,6 +95,7 @@ const PAGE = `<!doctype html>
     $("retry").hidden = !opts.retry;
     $("reload").hidden = !opts.reload;
     $("brick").hidden = true;
+    $("leave").hidden = true;
   }
   function loadFailed() {
     show("No pudimos abrir el pago", "Revisá tu conexión y probá de nuevo. No se cobró nada.", { error: true, reload: true });
@@ -195,6 +208,7 @@ const PAGE = `<!doctype html>
   $("retry").addEventListener("click", function () {
     $("state").hidden = true;
     $("brick").hidden = false;
+    $("leave").hidden = !web;
     if (brickController) brickController.unmount();
     createWalletPreference().then(function (preferenceId) {
       walletPreferenceId = preferenceId;
@@ -274,6 +288,7 @@ const CARD_FORM_PAGE = `<!doctype html>
 <script src="https://sdk.mercadopago.com/js/v2"></script>
 <script>
 (function () {
+  var WEB_ORIGINS = __WEB_ORIGINS__;
   var params = new URLSearchParams(location.search);
   var dark = params.get("theme") === "dark";
   if (dark) document.documentElement.classList.add("dark");
@@ -286,11 +301,11 @@ const CARD_FORM_PAGE = `<!doctype html>
     document.getElementById("error").hidden = false;
     document.getElementById("error").textContent = text;
   }
-  // En el teléfono escucha el WebView; en la web, la pantalla que la tiene adentro (mismo origen).
+  // En el teléfono escucha el WebView; en la web, la pantalla que la tiene adentro, si es de Voyya.
   function send(message) {
     var data = JSON.stringify(message);
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(data);
-    else if (window.parent !== window) window.parent.postMessage(data, location.origin);
+    else if (window.parent !== window) window.parent.postMessage(data, WEB_ORIGINS.indexOf(params.get("web")) < 0 ? location.origin : params.get("web"));
   }
 
   function loadFailed() { fail("No pudimos abrir el formulario. Revisá tu conexión y probá de nuevo.", true); }
@@ -347,13 +362,20 @@ const CARD_FORM_PAGE = `<!doctype html>
 </body>
 </html>`;
 
-export const payPageRoutes: FastifyPluginAsync = async (app) => {
-  app.get("/pay/card-form", { schema: { hide: true } }, async (_request, reply) =>
+/** `webOrigins`: desde dónde se usa la app en el navegador (los de CORS). */
+export const payPageRoutes: FastifyPluginAsync<{ webOrigins: string[] }> = async (app, { webOrigins }) => {
+  const origins = JSON.stringify(webOrigins).replaceAll("<", "\\u003c");
+  const page = PAGE.replace("__WEB_ORIGINS__", () => origins);
+  const cardFormPage = CARD_FORM_PAGE.replace("__WEB_ORIGINS__", () => origins);
+
+  // La app web la muestra adentro de su pantalla: la pueden incluir solo esos orígenes.
+  app.get("/pay/card-form", { schema: { hide: true }, helmet: { contentSecurityPolicy: false, frameguard: false } }, async (_request, reply) =>
     reply
+      .header("content-security-policy", ["frame-ancestors 'self'", ...webOrigins].join(" "))
       .header("content-type", "text/html; charset=utf-8")
       .header("cache-control", "no-store, max-age=0")
       .header("referrer-policy", "no-referrer")
-      .send(CARD_FORM_PAGE),
+      .send(cardFormPage),
   );
 
   app.get("/pay/:orderId", { schema: { hide: true } }, async (_request, reply) =>
@@ -361,6 +383,6 @@ export const payPageRoutes: FastifyPluginAsync = async (app) => {
       .header("content-type", "text/html; charset=utf-8")
       .header("cache-control", "no-store, max-age=0")
       .header("referrer-policy", "no-referrer")
-      .send(PAGE),
+      .send(page),
   );
 };
