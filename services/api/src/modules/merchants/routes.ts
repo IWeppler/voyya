@@ -774,6 +774,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       description: "Productos públicos y disponibles de los comercios aprobados con sucursal en la ciudad, de cualquier rubro, con o sin foto. Los de comercios abiertos primero; hasta 1.500. La app los filtra por nombre. 404 si la ciudad no existe.",
       params: z.object({ citySlug: z.string().min(1).max(100) }),
       response: { 200: z.array(z.object({ productId: z.uuid(), name: z.string(), imageUrl: z.string().nullable(),
+        categoryId: z.uuid().nullable().describe("Tipo de producto, para mostrarlo en su categoría del inicio (ADR 0138)"),
         fromPriceMinor: z.number().int(),
         merchant: z.object({ slug: z.string(), name: z.string(), openNow: z.boolean() }) })), 404: errorResponses[404] },
     },

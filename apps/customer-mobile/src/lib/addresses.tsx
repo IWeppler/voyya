@@ -1,10 +1,11 @@
 import { unwrap } from "@pedilo/api-client";
 import type { AddressLabel, LatLng } from "@pedilo/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { api, useCustomerProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { planGuestAddresses } from "@/lib/guest-addresses";
 import { kv } from "@/lib/storage";
 
 /**
@@ -12,7 +13,7 @@ import { kv } from "@/lib/storage";
  * se recuerda en el teléfono; si se borró, se usa la primera (Casa, si hay).
  *
  * Sin cuenta (ADR 0072) se puede navegar y armar el pedido: las direcciones quedan en el celular
- * y, al registrarse, pasan a la cuenta (`moveGuestAddressesToAccount`).
+ * y, al ingresar o registrarse, pasan solas a la cuenta.
  */
 
 export type SavedAddress = NonNullable<ReturnType<typeof useCustomerProfile>["data"]>["addresses"][number];
@@ -43,7 +44,8 @@ interface DeliveryAddressContext {
 const Ctx = createContext<DeliveryAddressContext | null>(null);
 
 export function DeliveryAddressProvider({ children }: { children: ReactNode }) {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const queryClient = useQueryClient();
   const profile = useCustomerProfile(status === "signedIn");
   const registered = status === "signedIn" && Boolean(profile.data);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -69,17 +71,39 @@ export function DeliveryAddressProvider({ children }: { children: ReactNode }) {
     await kv.set(GUEST_KEY, JSON.stringify(next)).catch(() => undefined);
   }, []);
 
+  // Ingresó con direcciones cargadas sin cuenta: pasan a la cuenta y la elegida sigue elegida. Mientras
+  // tanto se siguen mostrando las del celular, para que el pedido no cambie de dirección.
+  const userId = user?.id ?? null;
+  const [failedFor, setFailedFor] = useState<string | null>(null);
+  const moving = useRef(false);
+  const toMove = registered && loaded && guestAddresses.length > 0 && failedFor !== userId;
+  useEffect(() => {
+    if (!toMove || moving.current) return;
+    moving.current = true;
+    const chosen = guestAddresses.find((a) => a.id === selectedId) ?? guestAddresses[0]!;
+    void moveGuestAddressesToAccount(guestAddresses, chosen.id)
+      .then(async ({ profile: updated, selected }) => {
+        queryClient.setQueryData(["customer", "me"], updated);
+        if (selected) select(selected);
+        await setGuestAddresses([]);
+      })
+      // Quedan guardadas en el celular y se prueba de nuevo al volver a abrir.
+      .catch(() => setFailedFor(userId))
+      .finally(() => (moving.current = false));
+  }, [toMove, guestAddresses, selectedId, userId, queryClient, select, setGuestAddresses]);
+
   const value = useMemo<DeliveryAddressContext>(() => {
-    const addresses = registered ? (profile.data?.addresses ?? []) : guestAddresses;
+    const own = registered && !toMove;
+    const addresses = own ? (profile.data?.addresses ?? []) : guestAddresses;
     return {
       addresses,
       selected: addresses.find((a) => a.id === selectedId) ?? addresses[0] ?? null,
       select,
       ready: loaded && (status !== "signedIn" || !profile.isPending),
-      guest: !registered,
+      guest: !own,
       setGuestAddresses,
     };
-  }, [registered, profile.data, profile.isPending, guestAddresses, selectedId, select, loaded, status, setGuestAddresses]);
+  }, [registered, toMove, profile.data, profile.isPending, guestAddresses, selectedId, select, loaded, status, setGuestAddresses]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -137,23 +161,13 @@ export function useAddressMutations() {
   };
 }
 
-/**
- * Al registrarse (ADR 0072): las direcciones que cargó sin cuenta pasan a la cuenta, en el mismo
- * orden, y la que estaba elegida sigue elegida. Las que la cuenta ya tiene (misma etiqueta de Casa
- * o Trabajo) no se duplican. Devuelve el id nuevo de la elegida, si había.
- */
-export async function moveGuestAddressesToAccount(
-  guestAddresses: SavedAddress[],
-  selectedId: string | null,
-  existing: SavedAddress[],
-): Promise<string | null> {
-  const taken = new Set(existing.filter((a) => a.label !== "OTHER").map((a) => a.label));
-  let selectedNew: string | null = null;
-  for (const a of guestAddresses) {
-    if (a.label !== "OTHER" && taken.has(a.label)) continue;
-    const created = await unwrap(api.POST("/v1/customer/me/addresses", { body: toBody(a) }));
-    if (a.label !== "OTHER") taken.add(a.label);
-    if (a.id === selectedId) selectedNew = created.id;
+/** Suma a la cuenta las direcciones del celular. Devuelve el perfil al día y el id de la que estaba elegida. */
+async function moveGuestAddressesToAccount(guestAddresses: SavedAddress[], selectedId: string) {
+  const before = await unwrap(api.GET("/v1/customer/me"));
+  let selected: string | null = null;
+  for (const step of planGuestAddresses(guestAddresses, selectedId, before.addresses)) {
+    const id = step.reuse ?? (await unwrap(api.POST("/v1/customer/me/addresses", { body: toBody(step.add!) }))).id;
+    if (step.from === selectedId) selected = id;
   }
-  return selectedNew;
+  return { profile: await unwrap(api.GET("/v1/customer/me")), selected };
 }

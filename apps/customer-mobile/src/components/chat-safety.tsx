@@ -7,7 +7,7 @@ import { Icon } from "@/components/icon";
 import { SheetInsets } from "@/components/sheet-insets";
 import { Text, TextInput } from "@/components/text";
 import { Button } from "@/components/ui";
-import { webColumn } from "@/lib/screen-width";
+import { useDesktop, webDialog } from "@/lib/screen-width";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 const REASONS = Object.entries(CHAT_REPORT_REASON_LABELS) as [ChatReportReason, string][];
@@ -58,11 +58,12 @@ function SafetySteps({ name, safety, onClose }: { name: string; safety: ChatSafe
   };
   const block = (blocked: boolean) => void run(() => safety.onBlock(blocked), onClose);
   const mine = safety.blocked === "MINE";
+  const desktop = useDesktop();
 
   return (
-      <KeyboardAvoidingView style={styles.root} behavior="padding">
+      <KeyboardAvoidingView style={[styles.root, desktop && { justifyContent: "center" }]} behavior="padding">
         <Pressable style={[StyleSheet.absoluteFill, styles.backdrop]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar" />
-        <View style={[styles.sheet, webColumn, { backgroundColor: t.background, paddingBottom: insets.bottom }]} accessibilityViewIsModal>
+        <View style={[styles.sheet, webDialog, desktop && { borderRadius: radius.lg }, { backgroundColor: t.background, paddingBottom: insets.bottom }]} accessibilityViewIsModal>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bounces={false}>
             {step === "menu" && (
               <>

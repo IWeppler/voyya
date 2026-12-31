@@ -18,7 +18,8 @@
 - **Ingreso y registro como hojas.** Se abren sobre la pantalla donde está el cliente y, al terminar, se cierran y vuelven ahí. El carrito queda como estaba.
   - Si entra por primera vez, se abre el registro.
   - El registro pide solo nombre y teléfono.
-- **Dirección sin cuenta.** Las direcciones que carga un invitado se guardan en el celular. Al registrarse pasan a la cuenta, y la elegida sigue elegida. Una Casa o un Trabajo que la cuenta ya tenía no se duplican.
+- **Dirección sin cuenta.** Las direcciones que carga un invitado se guardan en el celular. Al ingresar o registrarse pasan a la cuenta, y la elegida sigue elegida. Si la cuenta ya tiene esa calle, se usa la suya; si ya tiene una Casa en otra calle, la nueva entra como «Casa 2», para no cambiar adónde va el pedido.
+- **Volver al mismo punto.** Quien tocó «Ir a pagar» sin cuenta sigue en el pago al terminar. En la web, Google ocupa la pestaña y la app arranca de nuevo: `lib/return-to.ts` recuerda la pantalla y `checkout-draft` lo elegido.
 - **Código por email.** El ingreso con email manda un código de un solo uso (`signInWithOtp` y `verifyOtp`), que el cliente escribe en la app.
   - El mismo código sirve para entrar y para crear la cuenta.
   - El email queda verificado al escribir el código.

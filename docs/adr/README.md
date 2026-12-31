@@ -123,7 +123,8 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0134](0134-precios-de-referencia.md) | Precios de referencia de Precios Claros | Aceptada |
 | [0135](0135-solo-tostado.md) | La primera versión es solo para Tostado | Aceptada |
 | [0136](0136-abrir-la-web-con-un-boton.md) | La web se abre con un botón | Aceptada |
-| [0137](0137-la-app-de-clientes-en-la-web.md) | La app de clientes en el navegador | Aceptada, sin publicar |
+| [0137](0137-la-app-de-clientes-en-la-web.md) | La app de clientes en el navegador | Aceptada |
+| [0138](0138-categorias-con-fotos-y-productos.md) | Las categorías del inicio muestran fotos, ofertas y productos | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

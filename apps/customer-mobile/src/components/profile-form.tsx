@@ -10,7 +10,7 @@ import { addressTitle, localArgentinePhone } from "@pedilo/domain";
 import { Icon } from "@/components/icon";
 import { Text, TextInput } from "@/components/text";
 import { Button } from "@/components/ui";
-import { moveGuestAddressesToAccount, useDeliveryAddress } from "@/lib/addresses";
+import { useDeliveryAddress } from "@/lib/addresses";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { font, radius, space, useTheme } from "@/lib/theme";
@@ -30,24 +30,17 @@ export function ProfileForm({ initial, onDone }: { initial: Profile | null; onDo
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, suggestedName, signOut } = useAuth();
-  const { addresses: guestAddresses, guest, selected, select, setGuestAddresses } = useDeliveryAddress();
+  const { addresses: guestAddresses, guest } = useDeliveryAddress();
   const editing = initial !== null;
   const [name, setName] = useState(initial?.displayName ?? suggestedName);
   // Si entró con el celular, ese número ya está verificado (ADR 0077): viene cargado.
   const [phone, setPhone] = useState(initial?.phone ?? localArgentinePhone(user?.phone));
   const [error, setError] = useState<string | null>(null);
-  // Las del celular, solo mientras no hay cuenta registrada.
+  // Las del celular, solo mientras no hay cuenta registrada; las pasa `DeliveryAddressProvider`.
   const toMove = !editing && guest ? guestAddresses : [];
 
   const save = useMutation({
-    mutationFn: async () => {
-      const profile = await unwrap(api.PUT("/v1/customer/me", { body: { displayName: name.trim(), phone: phone.trim() } }));
-      if (editing || toMove.length === 0) return profile;
-      const moved = await moveGuestAddressesToAccount(toMove, selected?.id ?? null, profile.addresses);
-      if (moved) select(moved);
-      await setGuestAddresses([]);
-      return unwrap(api.GET("/v1/customer/me"));
-    },
+    mutationFn: () => unwrap(api.PUT("/v1/customer/me", { body: { displayName: name.trim(), phone: phone.trim() } })),
     onSuccess: (data) => {
       // Al quedar registrado, vuelve a donde estaba (por ejemplo, a confirmar el pedido).
       queryClient.setQueryData(["customer", "me"], data);

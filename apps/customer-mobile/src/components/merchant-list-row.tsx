@@ -41,7 +41,10 @@ export const MerchantRow = memo(function MerchantRow({
   favoritePending,
   onToggleFavorite,
   onOpen,
+  boxed = false,
 }: {
+  /** Con marco, para la grilla de una computadora. */
+  boxed?: boolean;
   merchant: CityMerchant;
   categorySlug: string | undefined;
   categoryName: string | undefined;
@@ -61,7 +64,7 @@ export const MerchantRow = memo(function MerchantRow({
   const rating = m.rating ? `${m.rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })}` : null;
   const kind = [categoryName, m.priceLevel ? PRICE_LABEL[m.priceLevel] : null].filter(Boolean).join("  ");
   return (
-    <View style={styles.merchant}>
+    <View style={[styles.merchant, boxed && [styles.boxed, { borderColor: t.border }]]}>
       <Pressable
         onPress={() => onOpen(m.slug)}
         accessibilityRole="button"
@@ -169,6 +172,7 @@ export function EmptyResults({ message, onClear }: { message: string; onClear?: 
 
 const styles = StyleSheet.create({
   merchant: { flexDirection: "row", alignItems: "flex-start", gap: space.md, paddingVertical: space.md },
+  boxed: { flex: 1, borderWidth: 1, borderRadius: radius.md, padding: space.md },
   merchantMain: { flex: 1, minWidth: 0, flexDirection: "row", gap: space.md },
   favorite: { width: 36, height: 36, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", marginTop: 2 },
   photo: { width: 88, height: 88, borderRadius: radius.md, alignItems: "center", justifyContent: "center", overflow: "hidden" },
@@ -187,5 +191,5 @@ const styles = StyleSheet.create({
   closedText: { fontSize: 13, fontWeight: "600" },
   tag: { alignSelf: "flex-start", borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 2, marginTop: 2 },
   tagText: { fontSize: 12, fontWeight: "700" },
-  empty: { alignItems: "center", gap: space.md, paddingVertical: space.xl * 2 },
+  empty: { width: "100%", alignItems: "center", gap: space.md, paddingVertical: space.xl * 2 },
 });

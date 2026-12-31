@@ -775,7 +775,7 @@ export interface CityDishDto {
   merchant: { slug: string; name: string; openNow: boolean };
 }
 
-export interface CityProductDto extends Omit<CityDishDto, "imageUrl"> { imageUrl: string | null }
+export interface CityProductDto extends Omit<CityDishDto, "imageUrl"> { imageUrl: string | null; categoryId: string | null }
 
 /** De esos productos, los que hoy se pueden pedir en la ciudad, tengan o no foto. */
 export async function listCityOrderableProducts(
@@ -803,7 +803,7 @@ export async function listCityOrderableProducts(
     const choices = byProduct.get(product.id) ?? [];
     if (choices.length && !choices.some((variant) => variant.available)) return [];
     const merchant = byMerchant.get(product.merchantId)!;
-    return [{ productId: product.id, name: product.name, imageUrl: mediaUrl(product.imagePath),
+    return [{ productId: product.id, name: product.name, imageUrl: mediaUrl(product.imagePath), categoryId: product.categoryId,
       fromPriceMinor: fromPriceMinor({ priceMinor: product.priceMinor, variants: choices }),
       merchant: { slug: merchant.slug, name: merchant.displayName, openNow: merchant.openNow } }];
   });

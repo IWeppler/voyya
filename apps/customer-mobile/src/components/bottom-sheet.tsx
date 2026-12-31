@@ -3,7 +3,7 @@ import { AccessibilityInfo, Animated, Easing, Modal, Pressable, StyleSheet, View
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SheetInsets } from "@/components/sheet-insets";
-import { webColumn } from "@/lib/screen-width";
+import { useDesktop, webDialog } from "@/lib/screen-width";
 import { radius, space, useTheme } from "@/lib/theme";
 
 const OPEN_MS = 260;
@@ -19,6 +19,8 @@ export function BottomSheet({ visible, onClose, children }: { visible: boolean; 
   const [height, setHeight] = useState(0);
   const [progress] = useState(() => new Animated.Value(0));
   const reduceMotion = useReduceMotion();
+  // En una computadora es una ventana en el centro: aparece en su lugar, no sube desde abajo.
+  const desktop = useDesktop();
 
   if (visible && !mounted) setMounted(true);
 
@@ -42,16 +44,16 @@ export function BottomSheet({ visible, onClose, children }: { visible: boolean; 
 
   if (!mounted) return null;
 
-  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [height || 1000, 0] });
+  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [desktop ? 12 : height || 1000, 0] });
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <SheetInsets>
-      <View style={styles.root}>
+      <View style={[styles.root, desktop && styles.centered]}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar" />
         </Animated.View>
-        <Animated.View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={[webColumn, { transform: [{ translateY }] }]} accessibilityViewIsModal>
-          <SheetBody>{children}</SheetBody>
+        <Animated.View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={[webDialog, { transform: [{ translateY }] }, desktop && [styles.clip, { opacity: progress }]]} accessibilityViewIsModal>
+          <SheetBody dialog={desktop}>{children}</SheetBody>
         </Animated.View>
       </View>
       </SheetInsets>
@@ -60,12 +62,12 @@ export function BottomSheet({ visible, onClose, children }: { visible: boolean; 
 }
 
 /** Va aparte para leer los márgenes de la ventana del Modal, no los de la pantalla de abajo. */
-function SheetBody({ children }: { children: ReactNode }) {
+function SheetBody({ children, dialog }: { children: ReactNode; dialog: boolean }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.sheet, { backgroundColor: t.background, paddingBottom: insets.bottom + space.lg }]}>
-      <View style={[styles.grabber, { backgroundColor: t.border }]} />
+    <View style={[styles.sheet, { backgroundColor: t.background, paddingBottom: insets.bottom + space.lg }, dialog && styles.dialog]}>
+      {!dialog && <View style={[styles.grabber, { backgroundColor: t.border }]} />}
       {children}
     </View>
   );
@@ -83,6 +85,9 @@ function useReduceMotion() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: "flex-end" },
+  centered: { justifyContent: "center", padding: space.xl },
+  clip: { borderRadius: radius.lg, overflow: "hidden" },
+  dialog: { borderRadius: radius.lg, paddingTop: space.xl },
   backdrop: { backgroundColor: "rgba(0,0,0,0.35)" },
   sheet: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, paddingHorizontal: space.lg },
   grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: radius.pill, marginTop: space.sm, marginBottom: space.md },

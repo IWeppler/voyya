@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "@/components/text";
 import { useCart } from "@/lib/cart";
+import { useDesktop } from "@/lib/screen-width";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 /**
@@ -17,7 +18,9 @@ export function CartBar({ onlyFor }: { onlyFor?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { cart, itemCount, subtotalMinor } = useCart();
-  if (!cart || (onlyFor && cart.merchantSlug !== onlyFor)) return null;
+  // En una computadora el pedido ya está arriba, en el menú.
+  const desktop = useDesktop();
+  if (desktop || !cart || (onlyFor && cart.merchantSlug !== onlyFor)) return null;
 
   return (
     <View style={[styles.wrap, { paddingBottom: insets.bottom + space.lg }]}>

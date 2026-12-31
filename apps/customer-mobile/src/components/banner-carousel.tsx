@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
-import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { type NativeScrollEvent, type NativeSyntheticEvent, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { Photo } from "@/components/photo";
 import { Text } from "@/components/text";
 import { trackBanner } from "@/lib/api";
 import { rememberSource } from "@/lib/attribution";
-import { useScreenWidth } from "@/lib/screen-width";
+import { fittedRow, useDesktop, useScreenWidth } from "@/lib/screen-width";
 import { radius, space, useTheme } from "@/lib/theme";
 
 export interface CarouselBanner {
@@ -33,16 +33,18 @@ function markSeen(id: string | undefined) {
 export function BannerCarousel({ banners, onScreen, onOpen }: { banners: CarouselBanner[]; /** La fila ya llegó a la pantalla al bajar. */ onScreen: boolean; onOpen: (slug: string, productId: string | null) => void }) {
   const t = useTheme();
   const width = useScreenWidth();
-  const cardWidth = Math.min(width - space.lg * 2, 560);
+  const desktop = useDesktop();
+  const perPage = desktop ? 2 : 1;
+  const cardWidth = desktop ? (width - space.lg * 2 - space.sm) / 2 : Math.min(width - space.lg * 2, 560);
   const step = cardWidth + space.sm;
   // El que está a la vista cuando la fila llega a la pantalla; los demás, cuando el carrusel se detiene en ellos.
   const current = useRef(0);
   useEffect(() => {
-    if (onScreen) markSeen(banners[current.current]?.id);
-  }, [banners, onScreen]);
+    if (onScreen) for (const b of banners.slice(current.current, current.current + perPage)) markSeen(b.id);
+  }, [banners, onScreen, perPage]);
   const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     current.current = Math.round(e.nativeEvent.contentOffset.x / step);
-    markSeen(banners[current.current]?.id);
+    for (const b of banners.slice(current.current, current.current + perPage)) markSeen(b.id);
   };
 
   if (banners.length === 0) return null;
@@ -55,7 +57,11 @@ export function BannerCarousel({ banners, onScreen, onOpen }: { banners: Carouse
         snapToInterval={step}
         decelerationRate="fast"
         onMomentumScrollEnd={onScrollEnd}
-        contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm }}
+        // El navegador no avisa cuándo frena: se cuenta al pasar por cada uno.
+        onScroll={Platform.OS === "web" ? onScrollEnd : undefined}
+        scrollEventThrottle={100}
+        style={desktop && fittedRow.frame}
+        contentContainerStyle={[{ paddingHorizontal: space.lg, gap: space.sm }, desktop && fittedRow.content]}
       >
         {banners.map((b) => (
           <Pressable

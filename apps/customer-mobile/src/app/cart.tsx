@@ -28,7 +28,7 @@ import { cardLabel, setEnteredCard, useEnteredCard } from "@/lib/card-form";
 import { openCardPayment } from "@/lib/card-payment";
 import { type CartLine, useCart } from "@/lib/cart";
 import { pendingCheckout } from "@/lib/checkout-key";
-import { clearRestoredDraft, peekRestoredDraft, saveDraft } from "@/lib/checkout-draft";
+import { clearRestoredDraft, peekRestoredDraft, saveDraft, SIGN_IN_DRAFT } from "@/lib/checkout-draft";
 import { afterPlacing, CardRejected, createCheckoutPayment, EarlierOrderFinished } from "@/lib/checkout-payment";
 import { useDeliveryAddress } from "@/lib/addresses";
 import { useRequireAccount } from "@/lib/account";
@@ -38,6 +38,7 @@ import { positionIfAllowed } from "@/lib/current-position";
 import { etaLabel } from "@/lib/merchant-labels";
 import { useMyOrders } from "@/lib/my-orders";
 import { useQuickAdd } from "@/lib/quick-add";
+import { useDesktop } from "@/lib/screen-width";
 import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
 
 /** Una clave por intento de cobro: un reintento de red no cobra dos veces. */
@@ -125,6 +126,7 @@ const paymentDetail = (m: PayMethod, mode: "PICKUP" | "DELIVERY") =>
   m === "CASH" ? (mode === "PICKUP" ? "Pagás al retirar" : "Pagás al recibir") : PAYMENT[m].detail;
 
 export default function CartScreen() {
+  const desktop = useDesktop();
   const t = useTheme();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -251,6 +253,15 @@ export default function CartScreen() {
   const [payment] = useState(newCheckoutPayment);
   useEffect(() => () => payment.leave(), [payment]);
 
+  const draft = () => ({ cart: cart!, fulfillment, zoneId, when, slot, notes, forSomeoneElse, recipientName, recipientPhone, coupon, ageOk });
+  // Tocó «Ir a pagar» sin cuenta: al terminar de ingresar sigue en el pago, sin tocarlo de nuevo.
+  const [resume, setResume] = useState(false);
+  const account = (from?: "order") => {
+    if (requireAccount("order")) return true;
+    void saveDraft(SIGN_IN_DRAFT, { ...draft(), ...(from && { step: from }) });
+    return false;
+  };
+
   const submit = useMutation({
     mutationFn: async () => {
       track("checkout_submitted", {
@@ -312,7 +323,7 @@ export default function CartScreen() {
       forgetSource();
       const next = afterPlacing({ order, replayed, paid }, choice);
       if (next.keepDraft) {
-        void saveDraft(order.id, { cart: cart!, fulfillment, zoneId, when, slot, notes, forSomeoneElse, recipientName, recipientPhone, coupon, ageOk });
+        void saveDraft(order.id, draft());
       }
       setPlaced({ cart, itemCount, subtotalMinor });
       save({ id: order.id, token: trackingToken, code: order.code, merchantName: order.merchant.name, createdAt: order.createdAt });
@@ -369,12 +380,17 @@ export default function CartScreen() {
   });
 
   // Dos pasos: primero el pedido y la entrega; después, cómo se paga.
-  const [step, setStep] = useState<"order" | "pay">(restored ? "pay" : "order");
+  const [step, setStep] = useState<"order" | "pay">(restored && restored.step !== "order" ? "pay" : "order");
   const goTo = (next: "order" | "pay") => {
     setError(null);
     setOpen(null);
     setStep(next);
   };
+  const registered = authStatus === "signedIn" && Boolean(profile.data);
+  if (resume && registered) {
+    setResume(false);
+    setStep("pay");
+  }
   // En Android, «atrás» desde el pago vuelve al pedido, no sale del carrito.
   useEffect(() => {
     if (step !== "pay" || Platform.OS !== "android") return;
@@ -512,12 +528,47 @@ export default function CartScreen() {
           ? "Continuar en Mercado Pago"
           : paymentMethod === "MERCADO_PAGO" ? "Pagar" : "Confirmar pedido";
 
+  const summary = (
+    <Card t={t} padded>
+      <SummaryRow label="Productos" value={formatARSWhole(subtotalMinor)} />
+      {/* Envío gratis del comercio: se ve en la fila del envío, no como otro descuento. */}
+      {discount > 0 && quote.data?.promotion && !quote.data.promotion.freeDelivery && (
+        <SummaryRow
+          label={quote.data.promotion.code ? `Cupón ${quote.data.promotion.code}` : quote.data.promotion.title}
+          value={`−${formatARSWhole(discount)}`}
+          tone="success"
+        />
+      )}
+      {mode === "DELIVERY" &&
+        (quote.data?.promotion?.freeDelivery ? (
+          <SummaryRow label={`Envío (${quote.data.promotion.title})`} value="Gratis" tone="success" />
+        ) : (
+          <SummaryRow label="Envío" value={deliveryFee === 0 ? "Gratis" : formatARSWhole(deliveryFee)} />
+        ))}
+      {platformDiscount > 0 && quote.data?.platformPromotion && (
+        <SummaryRow
+          label={quote.data.platformPromotion.code ? `Cupón ${quote.data.platformPromotion.code}` : `${quote.data.platformPromotion.title} (Voyya)`}
+          value={`−${formatARSWhole(platformDiscount)}`}
+          tone="success"
+        />
+      )}
+      {/* Tarifa de Voyya (ADR 0049): a la vista, nunca escondida en el total. */}
+      {(quote.data?.serviceFeeMinor ?? 0) > 0 && (
+        <SummaryRow label="Tarifa de servicio" value={formatARSWhole(quote.data!.serviceFeeMinor)} />
+      )}
+      <View style={[styles.divider, { backgroundColor: t.border }]} />
+      <SummaryRow label="Total" value={formatARSWhole(total)} strong />
+    </Card>
+  );
+
   return (
     <SafeAreaView edges={["top", "bottom"]} style={[styles.screen, { backgroundColor: t.background }]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <Stack.Screen options={{ gestureEnabled: !paying }} />
         <TopBar title={paying ? "Pagar" : "Tu pedido"} onBack={back} />
-        <ScrollView key={step} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {/* En una computadora, el resumen y el botón quedan a la derecha, siempre a la vista. */}
+        <View style={[styles.body, desktop && styles.bodyDesktop]}>
+        <ScrollView key={step} style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {!paying && (
           <>
           {/* Comercio */}
@@ -642,7 +693,13 @@ export default function CartScreen() {
                       action="Agregar"
                       actionLabel="Agregar dirección de entrega"
                       onAction={() => router.push("/address")}
-                    />
+                    >
+                      {authStatus === "signedOut" && (
+                        <Pressable accessibilityRole="button" onPress={() => account("order")} hitSlop={8} style={{ paddingTop: space.sm }}>
+                          <Text style={[styles.meta, { color: t.text, textDecorationLine: "underline" }]}>¿Ya tenés cuenta? Ingresá y usá tus direcciones guardadas</Text>
+                        </Pressable>
+                      )}
+                    </DetailRow>
                   ))}
 
                 {needsPin && address && (
@@ -1002,43 +1059,23 @@ export default function CartScreen() {
 
           </Card>
 
-          {/* Resumen */}
-          <SectionTitle t={t}>Resumen</SectionTitle>
-          <Card t={t} padded>
-            <SummaryRow label="Productos" value={formatARSWhole(subtotalMinor)} />
-            {/* Envío gratis del comercio: se ve en la fila del envío, no como otro descuento. */}
-            {discount > 0 && quote.data?.promotion && !quote.data.promotion.freeDelivery && (
-              <SummaryRow
-                label={quote.data.promotion.code ? `Cupón ${quote.data.promotion.code}` : quote.data.promotion.title}
-                value={`−${formatARSWhole(discount)}`}
-                tone="success"
-              />
-            )}
-            {mode === "DELIVERY" &&
-              (quote.data?.promotion?.freeDelivery ? (
-                <SummaryRow label={`Envío (${quote.data.promotion.title})`} value="Gratis" tone="success" />
-              ) : (
-                <SummaryRow label="Envío" value={deliveryFee === 0 ? "Gratis" : formatARSWhole(deliveryFee)} />
-              ))}
-            {platformDiscount > 0 && quote.data?.platformPromotion && (
-              <SummaryRow
-                label={quote.data.platformPromotion.code ? `Cupón ${quote.data.platformPromotion.code}` : `${quote.data.platformPromotion.title} (Voyya)`}
-                value={`−${formatARSWhole(platformDiscount)}`}
-                tone="success"
-              />
-            )}
-            {/* Tarifa de Voyya (ADR 0049): a la vista, nunca escondida en el total. */}
-            {(quote.data?.serviceFeeMinor ?? 0) > 0 && (
-              <SummaryRow label="Tarifa de servicio" value={formatARSWhole(quote.data!.serviceFeeMinor)} />
-            )}
-            <View style={[styles.divider, { backgroundColor: t.border }]} />
-            <SummaryRow label="Total" value={formatARSWhole(total)} strong />
-          </Card>
+          {!desktop && (
+            <>
+              <SectionTitle t={t}>Resumen</SectionTitle>
+              {summary}
+            </>
+          )}
           </>
           )}
         </ScrollView>
 
-        <View style={styles.footer}>
+        <View style={[styles.footer, desktop && styles.aside]}>
+          {desktop && (
+            <>
+              <SectionTitle t={t}>Resumen</SectionTitle>
+              {summary}
+            </>
+          )}
           {(error || stepBlocker) && (
             <View style={styles.footerStatus} accessibilityLiveRegion="polite">
               <Icon name="warning" size={16} color={error ? t.danger : t.muted} />
@@ -1054,7 +1091,7 @@ export default function CartScreen() {
           <Pressable
             onPress={() => {
               setError(null);
-              if (!requireAccount("order")) return;
+              if (!account()) return setResume(true);
               if (!paying) goTo("pay");
               else if (needsCard) openCardForm();
               else submit.mutate();
@@ -1067,6 +1104,7 @@ export default function CartScreen() {
             <Text style={[styles.confirmText, styles.confirmLabel, { color: t.primaryText }]}>{actionLabel}</Text>
             <Text style={[styles.confirmText, { color: t.primaryText }]}>{formatARSWhole(total)}</Text>
           </Pressable>
+        </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -1340,6 +1378,9 @@ const styles = StyleSheet.create({
   couponRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   couponApply: { borderRadius: radius.md, paddingHorizontal: space.lg, height: 46, alignItems: "center", justifyContent: "center" },
   screen: { flex: 1 },
+  body: { flex: 1 },
+  bodyDesktop: { flexDirection: "row", gap: space.lg },
+  aside: { width: 360, paddingTop: 0 },
   content: { padding: space.lg, paddingTop: space.sm, gap: space.md, paddingBottom: space.xl },
 
   topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.lg, paddingVertical: space.sm },

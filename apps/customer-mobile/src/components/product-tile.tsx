@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Icon, type IconName } from "@/components/icon";
 import { Photo } from "@/components/photo";
 import { Text } from "@/components/text";
+import { useDesktop } from "@/lib/screen-width";
 import { font, radius, useTheme } from "@/lib/theme";
 
 export type Offer = Parameters<typeof offerUnitPrice>[0];
@@ -43,6 +44,7 @@ export function ProductTile({
   onAdd: () => boolean;
 }) {
   const t = useTheme();
+  const desktop = useDesktop();
   const [added, setAdded] = useState(false);
   useEffect(() => {
     if (!added) return;
@@ -79,9 +81,9 @@ export function ProductTile({
         accessibilityRole="button"
         accessibilityLabel={added ? `${p.name} agregado` : `Agregar ${p.name}`}
         hitSlop={8}
-        style={[styles.add, { top: size - 38, backgroundColor: added ? t.success : t.primary, borderColor: t.background }]}
+        style={[styles.add, desktop && styles.addDesktop, { top: size - (desktop ? 50 : 38), backgroundColor: added ? t.success : t.primary, borderColor: t.background }]}
       >
-        <Icon name={added ? "check" : "add"} size={18} color={t.primaryText} />
+        <Icon name={added ? "check" : "add"} size={desktop ? 24 : 18} color={t.primaryText} />
       </Pressable>
     </View>
   );
@@ -111,6 +113,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  addDesktop: { width: 44, height: 44 },
   name: { fontSize: 14, fontWeight: "600", marginTop: 4 },
   prices: { flexDirection: "row", alignItems: "baseline", gap: 6, flexWrap: "wrap" },
   price: { fontFamily: font.display, fontSize: 15, fontWeight: "700" },

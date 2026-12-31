@@ -178,6 +178,15 @@ describe("Catálogo de la ciudad para buscar", () => {
     expect(list.find((p) => p.productId === variantId)).toMatchObject({ fromPriceMinor: 250000 });
     expect(new Set(list.map((p) => p.productId)).size).toBe(list.length);
   });
+  it("says the product type, or null when the merchant did not set one", async () => {
+    const type = (await request("POST", "/v1/admin/categories", admin, { kind: "PRODUCT", name: "Hamburguesas" })).json().id as string;
+    await ctx.db.update(products).set({ categoryId: type }).where(eq(products.id, burgerId));
+    const { listCityProductIndex } = await import("../src/modules/menu/service");
+    const [row] = await ctx.db.select({ merchantId: products.merchantId }).from(products).where(eq(products.id, burgerId));
+    const list = await listCityProductIndex(ctx.db, [{ id: row!.merchantId, slug: "hamburguesas-sur", displayName: "Hamburguesas Sur", openNow: true }]);
+    expect(list.find((p) => p.productId === burgerId)).toMatchObject({ categoryId: type });
+    expect((await request("GET", "/v1/public/cities/tostado/product-index")).json()[0]).toHaveProperty("categoryId");
+  });
   it("leaves out hidden, unavailable and unpublished products", async () => {
     const names = (await index("tostado")).map((p) => p.name);
     expect(names.some((name) => /^(Producto oculto|Todas las variantes|Popular pero no publicado)/.test(name))).toBe(false);

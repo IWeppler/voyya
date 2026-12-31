@@ -41,7 +41,7 @@ const listeners = new Set<() => void>();
 
 function apply(next: AppearancePreference) {
   preference = next;
-  // En la web no existe: ahí manda el sistema.
+  // En la web no existe: ahí la preferencia la aplica `useColorSchemeName`.
   try {
     Appearance.setColorScheme?.(next === "system" ? "unspecified" : next);
   } catch {
@@ -73,7 +73,10 @@ export function useAppearance(): AppearancePreference {
 
 /** «light» o «dark», ya resuelto con la preferencia. */
 export function useColorSchemeName(): "light" | "dark" {
-  return useColorScheme() === "dark" ? "dark" : "light";
+  const system = useColorScheme();
+  const chosen = useAppearance();
+  if (chosen !== "system") return chosen;
+  return system === "dark" ? "dark" : "light";
 }
 
 export function useTheme(): Theme {

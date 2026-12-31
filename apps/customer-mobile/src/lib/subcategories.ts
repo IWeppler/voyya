@@ -32,10 +32,15 @@ export interface SellsCategories {
 
 export const sells = (merchant: SellsCategories, categoryId: string) => merchant.productCategoryIds?.includes(categoryId) ?? false;
 
-export function subcategoriesOf<C extends ProductCategory>(rubroSlug: string | undefined, productCategories: C[], merchants: SellsCategories[]): C[] {
+/** Tipos de producto que entran en una categoría del inicio, los venda alguien o no. */
+export function typesOf<C extends ProductCategory>(rubroSlug: string | undefined, productCategories: C[]): C[] {
   if (!rubroSlug) return [];
+  if (rubroSlug === "heladerias") return productCategories.filter((c) => DESSERTS.has(c.slug));
   const group = productCategories.find((c) => c.parentId === null && c.slug === GROUP_OF[rubroSlug]);
-  const belongs = rubroSlug === "heladerias" ? (c: C) => DESSERTS.has(c.slug) : (c: C) => group !== undefined && c.parentId === group.id;
-  const list = productCategories.filter((c) => belongs(c) && merchants.some((m) => sells(m, c.id)));
+  return group ? productCategories.filter((c) => c.parentId === group.id) : [];
+}
+
+export function subcategoriesOf<C extends ProductCategory>(rubroSlug: string | undefined, productCategories: C[], merchants: SellsCategories[]): C[] {
+  const list = typesOf(rubroSlug, productCategories).filter((c) => merchants.some((m) => sells(m, c.id)));
   return list.length >= MIN ? list : [];
 }

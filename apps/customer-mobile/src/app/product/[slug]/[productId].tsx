@@ -11,6 +11,7 @@ import { categoryIcon, Icon, type IconName } from "@/components/icon";
 import { Badge, ErrorState, Loading } from "@/components/ui";
 import { trackCampaign, useMerchantCategories, useMerchantMenu } from "@/lib/api";
 import { type CartLine, useCart } from "@/lib/cart";
+import { useDesktop } from "@/lib/screen-width";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 /**
@@ -161,24 +162,30 @@ function ProductDetail({
 
   // En iOS la pantalla es una hoja (sheet) y no necesita margen superior; en Android ocupa todo.
   const topGap = Platform.OS === "ios" ? space.md : insets.top + space.sm;
+  // En una computadora la foto va al lado, fija, y lo que se elige a la derecha.
+  const desktop = useDesktop();
+  // Foto del producto o, si no tiene, el ícono del rubro.
+  const hero = (
+    <View style={[styles.hero, { backgroundColor: t.surface, paddingTop: topGap }, desktop && styles.heroDesktop]}>
+      <Photo
+        url={product.imageUrl}
+        style={StyleSheet.absoluteFill}
+        accessibilityLabel={product.name}
+        fallback={
+          <View style={[styles.heroArt, { backgroundColor: t.card }]}>
+            <Icon name={icon} size={64} color={t.muted} />
+          </View>
+        }
+      />
+    </View>
+  );
 
   return (
-    <View style={[styles.screen, { backgroundColor: t.background }]}>
+    <View style={[styles.screen, { backgroundColor: t.background }, desktop && styles.screenDesktop]}>
+      {desktop && hero}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {/* Foto del producto o, si no tiene, el ícono del rubro */}
-          <View style={[styles.hero, { backgroundColor: t.surface, paddingTop: topGap }]}>
-            <Photo
-              url={product.imageUrl}
-              style={StyleSheet.absoluteFill}
-              accessibilityLabel={product.name}
-              fallback={
-                <View style={[styles.heroArt, { backgroundColor: t.card }]}>
-                  <Icon name={icon} size={64} color={t.muted} />
-                </View>
-              }
-            />
-          </View>
+          {!desktop && hero}
 
           <View style={[styles.sheet, { backgroundColor: t.background }]}>
             <Text style={[styles.title, { color: t.text }]}>{product.name}</Text>
@@ -521,6 +528,8 @@ function Stepper({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingBottom: space.xl },
+  screenDesktop: { flexDirection: "row", gap: space.lg, paddingTop: space.xl, paddingHorizontal: space.lg },
+  heroDesktop: { width: 440, height: 440, borderRadius: radius.lg, overflow: "hidden" },
 
   hero: { height: 230, alignItems: "center", justifyContent: "center" },
   heroArt: { width: 130, height: 130, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
