@@ -9,7 +9,7 @@ import { Text } from "@/components/text";
 import { trackOffer } from "@/lib/api";
 import { rememberSource } from "@/lib/attribution";
 import { offerTitleAddsInfo } from "@/lib/offers";
-import { useScreenWidth } from "@/lib/screen-width";
+import { fittedRow, useDesktop, useScreenWidth } from "@/lib/screen-width";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 export interface RowOffer {
@@ -35,7 +35,9 @@ export function OfferRow({ offers, title = "Vale la pena", onScreen, onOpen }: {
   const t = useTheme();
   const width = useScreenWidth();
   const carouselWidth = width - space.md * 2;
-  const cardWidth = Math.min(carouselWidth - space.lg * 2, offers.length === 1 ? 380 : 290);
+  const desktop = useDesktop();
+  // En una computadora entran cuatro justas.
+  const cardWidth = desktop && offers.length > 1 ? (carouselWidth - space.lg * 2 - space.md * 3) / 4 : Math.min(carouselWidth - space.lg * 2, offers.length === 1 ? 380 : 290);
   // Posición de cada tarjeta dentro de la fila, para saber cuáles se ven.
   const positions = useRef(new Map<string, number>()).current;
   const scrolled = useRef(0);
@@ -67,7 +69,8 @@ export function OfferRow({ offers, title = "Vale la pena", onScreen, onOpen }: {
         scrollEnabled={offers.length > 1}
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.row}
+        style={desktop && fittedRow.frame}
+        contentContainerStyle={[styles.row, desktop && fittedRow.content]}
         decelerationRate="fast"
         onMomentumScrollEnd={onScrollEnd}
         onScrollEndDrag={onScrollEnd}

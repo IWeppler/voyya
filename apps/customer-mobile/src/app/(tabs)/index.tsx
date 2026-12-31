@@ -1,11 +1,15 @@
 import type { CityMerchant } from "@pedilo/api-client";
 import { addressTitle, isOrderFinal, normalizeSearch, rankSearchResults } from "@pedilo/domain";
 import { useRouter } from "expo-router";
-import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentRef, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, type LayoutChangeEvent, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { GetAppBar } from "@/components/get-app";
+import { HomeAside } from "@/components/home-aside";
+import { StoreStrip } from "@/components/store-strip";
 import { BannerCarousel } from "@/components/banner-carousel";
+import { CategoryHeader, ProductSection, type TypeTile, TypeTiles } from "@/components/category-view";
 import { Discover, type DiscoverTab } from "@/components/discover";
 import { EmptyResults, MerchantRow } from "@/components/merchant-list-row";
 import { FilterChip, FoodTypePill, OptionSheet, SectionHeader } from "@/components/home-filters";
@@ -17,16 +21,19 @@ import { illustrations } from "@pedilo/illustrations";
 import { Text, TextInput } from "@/components/text";
 import { MerchantListSkeleton } from "@/components/skeleton";
 import { ErrorState } from "@/components/ui";
+import { WebFooter } from "@/components/web-footer";
 import { YourPlaces } from "@/components/your-places";
 import { useAccount, useRequireAccount } from "@/lib/account";
 import { trackOnce, track } from "@/lib/analytics";
 import { trackFeatured, useAccountOrders, useCityBanners, useCityDishes, useCityMerchants, useCityMoment, useCityOffers, useCityPopularProducts, useCityProductIndex, useCustomerFavorites, useHomeCategories, useMerchantCategories, useProductCategories, useToggleCustomerFavorite } from "@/lib/api";
 import { useDeliveryAddress } from "@/lib/addresses";
 import { CITY } from "@/lib/city";
+import { setHomeSearch, useHomeSearch } from "@/lib/home-search";
 import { markLaunchReady } from "@/lib/launch";
 import { etaSortKey, PRICE_HINT, PRICE_LABEL } from "@/lib/merchant-labels";
-import { sells, subcategoriesOf } from "@/lib/subcategories";
-import { useScreenWidth } from "@/lib/screen-width";
+import { categoryProducts, type IndexedProduct, typePhotos } from "@/lib/category-products";
+import { sells, subcategoriesOf, typesOf } from "@/lib/subcategories";
+import { AsideWidth, HOME_ASIDE_WIDTH, useDesktop, useListColumns, useScreenWidth } from "@/lib/screen-width";
 import { radius, space, useTheme } from "@/lib/theme";
 
 // ---------------------------------------------------------------------------
@@ -79,7 +86,10 @@ const HOME_RUBROS: Partial<Record<string, { label: string; illustration?: number
 export default function HomeScreen() {
   const t = useTheme();
   const router = useRouter();
-  const windowWidth = useScreenWidth();
+  const desktop = useDesktop();
+  const aside = desktop ? HOME_ASIDE_WIDTH : 0;
+  const windowWidth = useScreenWidth() - aside;
+  const columns = useListColumns(3);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const searchScrollAnchor = useRef(0);
   const [webSearchHidden, setWebSearchHidden] = useState(false);
@@ -96,8 +106,9 @@ export default function HomeScreen() {
   // Subcategoría elegida (ADR 0130): vale solo para la categoría en la que se eligió.
   const [selectedSub, setSub] = useState<{ pick: string; id: string } | null>(null);
   const productCategories = useProductCategories(selectedRubro !== undefined);
-  const [directory, setDirectory] = useState(false);
-  const [query, setQuery] = useState("");
+  const { open: directory, query } = useHomeSearch();
+  const setDirectory = (open: boolean) => setHomeSearch({ open });
+  const setQuery = (next: string) => setHomeSearch({ query: next });
   const [sort, setSort] = useState<SortId>("suggested");
   const [localType, setLocalType] = useState<string | null>(null);
   const [price, setPrice] = useState<1 | 2 | 3 | null>(null);
@@ -109,8 +120,8 @@ export default function HomeScreen() {
   const merchants = useCityMerchants(CITY.slug, foodTypeId, rubroId, postres ? "postres" : undefined);
   const dishes = useCityDishes(CITY.slug);
   const popularProducts = useCityPopularProducts(CITY.slug);
-  // El catálogo completo de la ciudad se pide recién al buscar: el inicio no lo necesita.
-  const productIndex = useCityProductIndex(CITY.slug, directory);
+  // El catálogo completo de la ciudad se pide recién al buscar o al elegir una categoría.
+  const productIndex = useCityProductIndex(CITY.slug, directory || pick !== null);
   const offers = useCityOffers(CITY.slug);
   const banners = useCityBanners(CITY.slug);
   const moment = useCityMoment(CITY.slug);
@@ -157,10 +168,22 @@ export default function HomeScreen() {
   const sub = selectedSub && selectedSub.pick === pick?.id ? subcategories.find((c) => c.id === selectedSub.id) : undefined;
   const subId = sub?.id;
 
+  // Lo que se ve de la categoría además de los comercios (ADR 0138): fotos de cada tipo, ofertas y productos.
+  const photos = useMemo(() => typePhotos(productIndex.data ?? []), [productIndex.data]);
+  const inCategory = useMemo(() => {
+    if (!pick) return { deals: [], rest: [] };
+    const types = subId ? [subId] : foodTypeId ? [foodTypeId] : typesOf(selectedRubro?.slug, productCategories.data ?? []).map((c) => c.id);
+    return categoryProducts(productIndex.data ?? [], {
+      typeIds: new Set(types),
+      merchantSlugs: new Set((merchants.data ?? []).map((m) => m.slug)),
+      offers: offers.data ?? [],
+    });
+  }, [pick, subId, foodTypeId, selectedRubro?.slug, productCategories.data, productIndex.data, merchants.data, offers.data]);
+
   const searching = normalizeSearch(query).length > 0;
   const exploring = directory && !searching;
   // Mientras llega el catálogo, se busca entre los platos y lo más pedido que ya están cargados.
-  const products = useMemo(() => productIndex.data ?? [...(dishes.data ?? []), ...(popularProducts.data ?? [])], [productIndex.data, dishes.data, popularProducts.data]);
+  const products = useMemo<IndexedProduct[]>(() => productIndex.data ?? [...(dishes.data ?? []), ...(popularProducts.data ?? [])], [productIndex.data, dishes.data, popularProducts.data]);
   const matches = useMemo(() => searching ? rankSearchResults(products, query, (product) => product.name) : [], [products, query, searching]);
   const matchingSlugs = useMemo(() => new Set(matches.map((product) => product.merchant.slug)), [matches]);
   const suggestions = [...new Set(matches.map((product) => product.name))]
@@ -236,6 +259,10 @@ export default function HomeScreen() {
 
   // Estables, para que las filas memoizadas no se redibujen por cosas ajenas.
   const openMerchant = useCallback((slug: string) => router.push({ pathname: "/merchant/[slug]", params: { slug } }), [router]);
+  const openProduct = useCallback(
+    (slug: string, productId: string) => router.push({ pathname: "/product/[slug]/[productId]", params: { slug, productId, then: "merchant" } }),
+    [router],
+  );
   const { mutate: setFavorite } = toggleFavorite;
   const onToggleFavorite = useCallback(
     (merchantId: string, favorite: boolean) => {
@@ -310,7 +337,9 @@ export default function HomeScreen() {
   // Cerca de cinco categorías en el celular, sin agrandar demasiado los íconos en tablets.
   const wideCategory = Math.min((windowWidth - space.lg - 4 * space.sm) / 4.5, 96);
   const categoryWidth = (64 + wideCategory) / 2;
-  const dishWidth = Math.min(Math.floor((windowWidth - space.lg * 2 - space.md) / 2), 220);
+  // Dos platos enteros por pantalla; en una computadora, los que entren justos (de cuatro a seis).
+  const perRow = windowWidth > 1100 ? 6 : windowWidth > 900 ? 5 : 4;
+  const dishWidth = desktop ? Math.floor((windowWidth - space.lg * 2 - space.md * (perRow - 1)) / perRow) : Math.min(Math.floor((windowWidth - space.lg * 2 - space.md) / 2), 220);
   const foodTypeName = postres ? "Postres" : foodTypeId ? homeCategories.data?.find((c) => c.id === foodTypeId)?.name : undefined;
   const rubroName = selectedRubro ? HOME_RUBROS[selectedRubro.slug]?.label ?? selectedRubro.name : undefined;
   const choices = (homeCategories.data ?? []).map((c) => c.kind === "PRODUCT"
@@ -350,8 +379,29 @@ export default function HomeScreen() {
     setPick(null);
     clearFilters();
   };
+  // En una computadora se busca desde el menú de arriba: al empezar, se deja lo elegido.
+  const [wasOpen, setWasOpen] = useState(directory);
+  if (wasOpen !== directory) {
+    setWasOpen(directory);
+    if (desktop && directory) {
+      setPick(null);
+      clearFilters();
+    }
+  }
+  const listAt = useRef(0);
+  const asideChoices = desktop
+    ? [{ id: "todo", label: "Todo", emoji: "🍽️", illustration: illustrations.todo as number, selected: !directory && pick === null, onPress: returnHome }, ...choices.map((c) => ({
+        ...c,
+        selected: !directory && pick?.kind === c.kind && pick.id === c.id,
+        onPress: () => {
+          setHomeSearch({ query: "", open: false });
+          scroll.current?.scrollTo({ y: 0, animated: false });
+          togglePick(c.kind, c.id);
+        },
+      }))]
+    : [];
   const browsing = !directory && !searching && pick === null;
-  const hideSearch = isWeb && !directory && webSearchHidden;
+  const hideSearch = isWeb && !desktop && !directory && webSearchHidden;
   // Solo opciones que hacen algo: «Más rápidos» con tiempos cargados; las de calificación con alguna pública.
   const anyRated = (merchants.data ?? []).some((m) => m.rating !== null);
   const sorts = ALL_SORTS.filter(
@@ -360,14 +410,42 @@ export default function HomeScreen() {
   const toggles_ = TOGGLES.filter((tg) => tg.id !== "topRated" || anyRated);
   // Pedido terminado sin calificar (el más reciente), para el aviso del inicio.
   const toRate = (accountOrders.data ?? []).find((o) => o.ratableUntil !== null);
-  const listTitle = searching ? (merchants.isPending || merchants.isError ? "Resultados" : results.length + (results.length === 1 ? " resultado" : " resultados")) : (sub?.name ?? foodTypeName ?? rubroName ?? "Todos los comercios");
+  const listTitle = searching ? (merchants.isPending || merchants.isError ? "Resultados" : results.length + (results.length === 1 ? " resultado" : " resultados")) : pick ? "Comercios" : "Todos los comercios";
+  const categoryTitle = sub?.name ?? foodTypeName ?? rubroName ?? "";
+  const inType = (merchants.data ?? []).filter((m) => !subId || sells(m, subId));
+  const openCount = inType.filter((m) => m.openNow).length;
+  const categorySummary = merchants.data && inType.length > 0
+    ? `${inType.length} ${inType.length === 1 ? "comercio" : "comercios"}, ${openCount === 0 ? (inType.length === 1 ? "cerrado ahora" : "ninguno abierto ahora") : openCount === inType.length ? (openCount === 1 ? "abierto ahora" : "todos abiertos ahora") : `${openCount} ${openCount === 1 ? "abierto" : "abiertos"} ahora`}`
+    : null;
+  const chosen = choices.find((c) => c.id === selectedRubro?.id);
+  const typeTiles: TypeTile[] = selectedRubro && subcategories.length > 0
+    ? [
+        { id: null, label: "Todo", illustration: chosen?.illustration, selected: !subId, onPress: () => setSub(null) },
+        ...subcategories.map((c) => ({
+          id: c.id,
+          slug: c.slug,
+          label: c.name,
+          photo: photos.get(c.id),
+          selected: subId === c.id,
+          onPress: () => {
+            if (subId === c.id) return setSub(null);
+            track("home_subcategory_selected", { category_slug: selectedRubro.slug, subcategory_slug: c.slug });
+            setSub({ pick: selectedRubro.id, id: c.id });
+          },
+        })),
+      ]
+    : [];
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: t.background }]}>
+      {!desktop && <GetAppBar />}
+      <AsideWidth value={aside}>
+      <View style={desktop ? styles.columns : styles.screen}>
+      {desktop && <HomeAside choices={asideChoices} />}
       <ScrollView
         ref={scroll}
-        style={{ backgroundColor: t.background }}
-        contentContainerStyle={styles.content}
+        style={{ flex: 1, backgroundColor: t.background }}
+        contentContainerStyle={[styles.content, desktop && styles.contentDesktop, desktop && !browsing && { paddingTop: space.lg }]}
         keyboardShouldPersistTaps="handled"
         stickyHeaderIndices={[1]}
         stickyHeaderHiddenOnScroll={!isWeb && !directory}
@@ -401,8 +479,8 @@ export default function HomeScreen() {
           />
         }
       >
-        {/* Encabezado: dónde entregamos + avisos */}
-        <View style={styles.header}>
+        {/* Encabezado: dónde entregamos + avisos. En una computadora está en el menú de arriba. */}
+        <View style={[styles.header, desktop && styles.hidden]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={address ? `Pedís desde ${addressTitle(address)}: ${address.line}. Cambiar` : `Elegí desde dónde pedís en ${CITY.name}`}
@@ -443,6 +521,7 @@ export default function HomeScreen() {
           accessibilityElementsHidden={hideSearch}
           importantForAccessibility={hideSearch ? "no-hide-descendants" : "auto"}
           style={{
+            display: desktop ? "none" : "flex",
             backgroundColor: t.background,
             paddingTop: isWeb ? space.lg : 0,
             paddingBottom: space.sm,
@@ -487,6 +566,7 @@ export default function HomeScreen() {
         {!directory && (
           <>
             {/* Sin título: es una fila permanente y la ilustración ya dice qué es (menos alto, más inicio a la vista). */}
+            {!desktop && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.row, styles.categories]} accessibilityLabel="Categorías">
               <FoodTypePill width={categoryWidth} label="Todo" emoji="🍽️" illustration={illustrations.todo} selected={pick === null} onPress={() => setPick(null)} />
               {choices.map((c) => (
@@ -501,23 +581,25 @@ export default function HomeScreen() {
                 />
               ))}
             </ScrollView>
-            {selectedRubro && subcategories.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.chips, styles.subcategories]} accessibilityLabel={`Subcategorías de ${rubroName}`}>
-                {subcategories.map((c) => (
-                  <FilterChip
-                    key={c.id}
-                    label={c.name}
-                    selected={subId === c.id}
-                    onPress={() => {
-                      if (subId === c.id) return setSub(null);
-                      track("home_subcategory_selected", { category_slug: selectedRubro.slug, subcategory_slug: c.slug });
-                      setSub({ pick: selectedRubro.id, id: c.id });
-                    }}
-                  />
-                ))}
-              </ScrollView>
+            )}
+            {pick && !searching && <CategoryHeader title={categoryTitle} summary={categorySummary} />}
+            {typeTiles.length > 0 && <TypeTiles key={`types-${pick?.id}`} label={`Subcategorías de ${rubroName}`} tiles={typeTiles} />}
+            {pick && !searching && (
+              <Fragment key={`products-${subId ?? pick.id}`}>
+                <ProductSection title="En oferta" products={inCategory.deals} dishWidth={dishWidth} onOpen={openProduct} />
+                <ProductSection title={selectedRubro?.slug === "gastronomia" ? "Platos" : "Productos"} products={inCategory.rest} dishWidth={dishWidth} onOpen={openProduct} />
+              </Fragment>
             )}
           </>
+        )}
+
+        {desktop && browsing && moment.data && (
+          <StoreStrip
+            merchants={openMerchants}
+            slugOf={(m) => categoryById.get(m.categoryId)?.slug}
+            onOpen={openMerchant}
+            onSeeAll={() => scroll.current?.scrollTo({ y: listAt.current, animated: true })}
+          />
         )}
 
         {/* 1. Qué como ahora: la campaña de la ciudad o la colección de la hora. De madrugada, quién está abierto. */}
@@ -626,7 +708,7 @@ export default function HomeScreen() {
         )}
         {!exploring && (
           <>
-            {!searching && <SectionHeader title={listTitle} />}
+            {!searching && <View onLayout={(e) => (listAt.current = e.nativeEvent.layout.y)}><SectionHeader title={listTitle} /></View>}
             {toggleFavorite.isError && <Text accessibilityRole="alert" style={{ color: t.danger, marginHorizontal: space.lg }}>No pudimos actualizar tus favoritos. Probá de nuevo.</Text>}
             <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
               {filtersActive && <FilterChip label="Limpiar" icon="close" onPress={clearFilters} />}
@@ -672,9 +754,9 @@ export default function HomeScreen() {
                 <ErrorState message="No pudimos cargar los comercios. Revisá tu conexión." onRetry={() => void merchants.refetch()} />
               </View>
             ) : (
-              <View style={styles.list}>
+              <View style={[styles.list, columns > 1 && styles.grid, desktop && styles.gridBoxed]}>
                 {/* Marca dónde empieza la lista: los destacados de arriba cuentan su vista al llegar acá. */}
-                <View onLayout={(e) => place("list", e)} />
+                <View style={columns > 1 && { width: "100%" }} onLayout={(e) => place("list", e)} />
                 {results.length === 0 ? (
                   <EmptyResults
                     message={
@@ -701,8 +783,9 @@ export default function HomeScreen() {
                   />
                 ) : (
                   results.slice(0, visible).map((m) => (
+                    <View key={m.id} style={columns > 1 ? { width: `${100 / columns}%`, ...(desktop ? { padding: GAP } : { paddingRight: space.xl }) } : undefined}>
                     <MerchantRow
-                      key={m.id}
+                      boxed={desktop}
                       merchant={m}
                       categorySlug={categoryById.get(m.categoryId)?.slug}
                       categoryName={categoryById.get(m.categoryId)?.name}
@@ -712,13 +795,17 @@ export default function HomeScreen() {
                       onToggleFavorite={onToggleFavorite}
                       onOpen={openListMerchant}
                     />
+                    </View>
                   ))
                 )}
               </View>
             )}
           </>
         )}
+        <WebFooter />
       </ScrollView>
+      </View>
+      </AsideWidth>
 
       <OptionSheet
         visible={sheet === "sort"}
@@ -751,9 +838,15 @@ export default function HomeScreen() {
   );
 }
 
+/** Media separación entre las tarjetas de comercios. */
+const GAP = 6;
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingBottom: space.xl * 2 },
+  columns: { flex: 1, flexDirection: "row" },
+  gridBoxed: { marginRight: 0, paddingHorizontal: space.lg - GAP },
+  content: { flexGrow: 1, paddingBottom: space.xl * 2 },
+  contentDesktop: { paddingBottom: space.lg },
 
   header: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
   where: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4 },
@@ -784,10 +877,12 @@ const styles = StyleSheet.create({
   rateNudgeStar: { fontSize: 32, lineHeight: 38 },
 
 
-  subcategories: { marginTop: space.md, paddingBottom: 0 },
   chips: { gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm },
 
   state: { paddingVertical: space.xl * 2 },
   list: { paddingHorizontal: space.lg },
+  // El aire entre columnas lo pone cada comercio a su derecha: el último sobra y se compensa acá.
+  grid: { flexDirection: "row", flexWrap: "wrap", marginRight: -space.xl },
+  hidden: { display: "none" },
 
 });

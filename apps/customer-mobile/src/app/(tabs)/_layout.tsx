@@ -2,7 +2,9 @@ import { Tabs, useRouter } from "expo-router";
 import { Platform } from "react-native";
 
 import { Icon } from "@/components/icon";
+import { screenLayout } from "@/components/screen-column";
 import { useCart } from "@/lib/cart";
+import { useDesktop } from "@/lib/screen-width";
 import { useTheme } from "@/lib/theme";
 
 /**
@@ -14,15 +16,17 @@ export default function TabsLayout() {
   const t = useTheme();
   const router = useRouter();
   const { itemCount } = useCart();
+  const desktop = useDesktop();
 
   return (
     <Tabs
+      screenLayout={screenLayout}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: t.primary,
         tabBarInactiveTintColor: t.muted,
-        // En la web no hay márgenes del sistema y el texto quedaba cortado abajo.
-        tabBarStyle: { backgroundColor: t.background, borderTopColor: t.border, elevation: 0, ...(Platform.OS === "web" && { height: 60, paddingBottom: 6 }) },
+        // En una computadora el menú va arriba (`WebTopBar`). En la web no hay márgenes del sistema y el texto quedaba cortado abajo.
+        tabBarStyle: { backgroundColor: t.background, borderTopColor: t.border, elevation: 0, ...(Platform.OS === "web" && { height: 60, paddingBottom: 6 }), ...(desktop && { display: "none" }) },
         ...(Platform.OS === "web" && { tabBarLabelPosition: "below-icon" as const }),
         tabBarLabelStyle: { fontSize: 11, fontFamily: "HankenGrotesk_600SemiBold" },
         sceneStyle: { backgroundColor: t.background },

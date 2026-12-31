@@ -15,6 +15,7 @@ import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-c
 
 import { fontAssets } from "@/components/text";
 import { ConnectionBanner, useOffline } from "@/components/connection-banner";
+import { screenLayout } from "@/components/screen-column";
 import { ErrorState, Loading } from "@/components/ui";
 import { UpdateGate } from "@/components/update-gate";
 import { WebFrame } from "@/components/web-frame";
@@ -109,11 +110,13 @@ function ReconnectRefresh() {
 function RegisterPrompt({ userId }: { userId: string }) {
   const router = useRouter();
   const prompted = useRef<string | null>(null);
+  // Volviendo del ingreso, primero abre la pantalla de donde salió; el registro va encima.
+  const returning = usePathname() === "/auth/callback";
   useEffect(() => {
-    if (prompted.current === userId) return;
+    if (returning || prompted.current === userId) return;
     prompted.current = userId;
     router.push("/register");
-  }, [userId, router]);
+  }, [userId, router, returning]);
   return null;
 }
 
@@ -189,7 +192,7 @@ function Routes() {
       {registered && Platform.OS !== "web" && <NotificationRouter />}
       {/* Mide de nuevo los márgenes: con el cartel arriba, las pantallas ya no tocan la barra de estado. */}
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.background } }}>
+      <Stack screenLayout={screenLayout} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.background } }}>
         <Stack.Protected guard={resetting}>
           <Stack.Screen name="reset-password" />
         </Stack.Protected>

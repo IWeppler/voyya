@@ -9,12 +9,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
+import { APP_STORE_URL } from "@/lib/config";
 import { markLaunchReady } from "@/lib/launch";
 import { font, space, useTheme } from "@/lib/theme";
 
 /** Número de build de Android. En iPhone y web no se controla: tienen otra numeración. */
 const BUILD = Platform.OS === "android" && !__DEV__ ? Application.nativeBuildVersion : null;
-const STORE_URL = "https://play.google.com/store/apps/details?id=ar.voyya.customer";
 
 /**
  * Actualización obligatoria (ADR 0114): si el admin fijó un build mínimo y este es más viejo, tapa la
@@ -45,7 +45,7 @@ export function UpdateGate({ children }: { children: ReactNode }) {
             Actualizá Voyya
           </Text>
           <Text style={[styles.body, { color: t.muted }]}>Esta versión ya no funciona. Bajá la nueva para seguir pidiendo.</Text>
-          <Button label="Actualizar" onPress={() => void Linking.openURL(STORE_URL)} />
+          <Button label="Actualizar" onPress={() => void Linking.openURL(APP_STORE_URL)} />
         </SafeAreaView>
       )}
     </View>

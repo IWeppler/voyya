@@ -27,6 +27,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { Text } from "@/components/text";
 import { Icon, type IconName } from "@/components/icon";
+import { GetAppCard } from "@/components/get-app";
 import { ClaimSection } from "@/components/claim-section";
 import { useOffline } from "@/components/connection-banner";
 import { LeakCheckCard } from "@/components/leak-check-card";
@@ -596,6 +597,7 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
           </View>
           <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]} refreshControl={refresh}>
             {headerBlock}
+            {!isOrderFinal(o.status) && <GetAppCard place="order" />}
             {bodyBlock}
           </ScrollView>
         </>

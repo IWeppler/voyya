@@ -45,5 +45,29 @@ export const mapsEnabled = Platform.OS === "ios" || (Platform.OS === "android" &
 const STORE_URL = (process.env.EXPO_PUBLIC_STORE_URL || "https://comercios-voyya.vercel.app").replace(/\/+$/, "");
 export const storeUrl = (slug: string) => `${STORE_URL}/comercio/${encodeURIComponent(slug)}`;
 
+/** La app en Google Play. La web la ofrece recién cuando está publicada: antes, el link no lleva a nada. */
+export const APP_STORE_URL = "https://play.google.com/store/apps/details?id=ar.voyya.customer";
+/** Adonde lleva el QR: elige la tienda según el teléfono. Si cambia, hay que regenerar `app-qr.ts`. */
+export const APP_DOWNLOAD_URL = "https://voyya-customer-mobile.vercel.app/descargar";
+
+/** Null = todavía no se puede bajar: se dice «Muy pronto» y no se invita a nadie. */
+export const androidAppUrl: string | null = process.env.EXPO_PUBLIC_APP_PUBLISHED === "true" ? APP_STORE_URL : null;
+export const iosAppUrl: string | null = process.env.EXPO_PUBLIC_IOS_APP_URL || null;
+
+/** Web pública (ADR 0108): el alta de comercios y repartidores. */
+export const SITE_URL = (process.env.EXPO_PUBLIC_SITE_URL || "https://voyya.vercel.app").replace(/\/+$/, "");
+export const SUPPORT_EMAIL = "soporte@voyya.ar";
+/** El pie de la web siempre la enlaza, aunque el build no traiga la variable. */
+export const privacyPageUrl = privacyPolicyUrl ?? "https://comercios-voyya.vercel.app/privacidad";
+
+/** Redes de Voyya: cada una aparece al cargar su link. */
+export const socialLinks = (
+  [
+    { id: "instagram", name: "Instagram", url: process.env.EXPO_PUBLIC_INSTAGRAM_URL },
+    { id: "facebook", name: "Facebook", url: process.env.EXPO_PUBLIC_FACEBOOK_URL },
+    { id: "tiktok", name: "TikTok", url: process.env.EXPO_PUBLIC_TIKTOK_URL },
+  ] as const
+).flatMap((s) => (s.url ? [{ id: s.id, name: s.name, url: s.url }] : []));
+
 /** Términos de uso (ADR 0123). Se aceptan al ingresar. */
 export const termsUrl = process.env.EXPO_PUBLIC_TERMS_URL || "https://comercios-voyya.vercel.app/terminos";

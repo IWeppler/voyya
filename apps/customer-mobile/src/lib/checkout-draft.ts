@@ -17,9 +17,13 @@ export interface CheckoutDraft {
   recipientPhone: string;
   coupon: string | null;
   ageOk: boolean;
+  /** Salió a ingresar antes de llegar al pago: vuelve al primer paso. */
+  step?: "order";
 }
 
 const KEY = "pedilo.checkout.draft";
+/** En lugar del id del pedido: lo elegido antes de salir a ingresar, todavía sin pedido. */
+export const SIGN_IN_DRAFT = "ingreso";
 let restored: CheckoutDraft | null = null;
 
 export const saveDraft = (orderId: string, draft: CheckoutDraft) => kv.set(KEY, JSON.stringify({ orderId, draft })).catch(() => {});

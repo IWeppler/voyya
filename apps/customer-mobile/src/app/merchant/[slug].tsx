@@ -24,17 +24,21 @@ import { RubroArt } from "@/components/rubro-art";
 import { HeartButton } from "@/components/heart-button";
 import { Photo } from "@/components/photo";
 import { MerchantSkeleton } from "@/components/skeleton";
+import { ProductBox } from "@/components/product-box";
 import { ProductTile, productPrices } from "@/components/product-tile";
 import { categoryIcon, Icon, type IconName } from "@/components/icon";
 import { Badge, Centered, ErrorState } from "@/components/ui";
 import { onAnalyticsReady, track } from "@/lib/analytics";
 import { useAccount, useRequireAccount } from "@/lib/account";
 import { useCustomerFavorites, useMerchantCategories, useMerchantMenu, useToggleCustomerFavorite } from "@/lib/api";
+import { useCart } from "@/lib/cart";
+import { plainLine } from "@/lib/cart-lines";
 import { storeUrl } from "@/lib/config";
 import { offerTitleAddsInfo } from "@/lib/offers";
 import { etaLabel } from "@/lib/merchant-labels";
+import { WebFooter } from "@/components/web-footer";
 import { useQuickAdd } from "@/lib/quick-add";
-import { useScreenWidth } from "@/lib/screen-width";
+import { fittedRow, useDesktop, useListColumns, useScreenWidth } from "@/lib/screen-width";
 import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
 
 type PublicOffer = paths["/v1/public/merchants/{slug}"]["get"]["responses"][200]["content"]["application/json"]["offers"][number];
@@ -42,24 +46,33 @@ type PublicOffer = paths["/v1/public/merchants/{slug}"]["get"]["responses"][200]
 interface MenuSectionData {
   key: string;
   title: string;
-  data: PublicProduct[];
+  /** Un renglón de la lista: un producto en el celular, dos en una ventana ancha. */
+  data: PublicProduct[][];
+  count: number;
 }
 
 const COVER_HEIGHT = 190;
+/** En una computadora, la columna fija con los datos del comercio y las secciones. */
+const ASIDE_WIDTH = 304;
 const BAR_HEIGHT = 52;
 const TABS_HEIGHT = 48;
 
 /**
  * Menú de un comercio: portada, datos de la sucursal y productos por sección, con búsqueda.
  * Al pasar la portada aparece una barra fija con el nombre y las secciones para saltar entre ellas.
+ * En una computadora no hace falta esa barra: los datos y las secciones quedan fijos a la izquierda, y
+ * el buscador arriba de la carta.
  */
 export default function MerchantScreen() {
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const windowWidth = useScreenWidth();
+  const desktop = useDesktop();
+  const windowWidth = useScreenWidth() - (desktop ? ASIDE_WIDTH : 0);
+  const columns = useListColumns(3);
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const menu = useMerchantMenu(slug);
+  const { cart } = useCart();
   const categories = useMerchantCategories();
   const { registered } = useAccount();
   const requireAccount = useRequireAccount();
@@ -69,20 +82,19 @@ export default function MerchantScreen() {
   const [headerHeight, setHeaderHeight] = useState(0);
   const [compact, setCompact] = useState(false);
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  const listRef = useRef<SectionList<PublicProduct, MenuSectionData>>(null);
+  const listRef = useRef<SectionList<PublicProduct[], MenuSectionData>>(null);
   const searchRef = useRef<ComponentRef<typeof RNTextInput>>(null);
   // Mientras se salta a una sección tocando su pestaña, no se pisa la pestaña activa al scrollear.
   const jumpingTo = useRef<string | null>(null);
 
   const sections = useMemo<MenuSectionData[]>(() => {
     return (menu.data?.sections ?? [])
-      .map((s) => ({
-        key: s.id ?? "otros",
-        title: s.name,
-        data: rankSearchResults(s.products, query, (product) => `${product.name} ${product.description ?? ""}`),
-      }))
-      .filter((s) => s.data.length > 0);
-  }, [menu.data, query]);
+      .map((s) => {
+        const found = rankSearchResults(s.products, query, (product) => `${product.name} ${product.description ?? ""}`);
+        return { key: s.id ?? "otros", title: s.name, data: inRows(found, columns), count: found.length };
+      })
+      .filter((s) => s.count > 0);
+  }, [menu.data, query, columns]);
 
   // Lo más pedido (lo calcula la API): en su orden, solo lo que sigue en el menú y disponible.
   const popular = useMemo(() => {
@@ -201,11 +213,11 @@ export default function MerchantScreen() {
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
     // La barra compacta toma el lugar de la portada apenas esta termina de pasar por debajo.
-    const next = y > COVER_HEIGHT - BAR_HEIGHT - insets.top;
+    const next = !desktop && y > COVER_HEIGHT - BAR_HEIGHT - insets.top;
     if (next !== compact) setCompact(next);
   };
 
-  const productCount = sections.reduce((n, s) => n + s.data.length, 0);
+  const productCount = sections.reduce((n, s) => n + s.count, 0);
 
   const jumpTo = (key: string) => {
     const sectionIndex = sections.findIndex((s) => s.key === key);
@@ -215,11 +227,14 @@ export default function MerchantScreen() {
     listRef.current?.scrollToLocation({
       sectionIndex,
       itemIndex: 0,
-      viewOffset: insets.top + BAR_HEIGHT + TABS_HEIGHT,
+      viewOffset: desktop ? 0 : insets.top + BAR_HEIGHT + TABS_HEIGHT,
       animated: true,
     });
   };
 
+  // En una computadora entran justas, de unos 150 px cada una.
+  const tiles = Math.floor((windowWidth - space.lg * 2 + space.md) / (150 + space.md));
+  const tileSize = desktop ? Math.floor((windowWidth - space.lg * 2 - space.md * (tiles - 1)) / tiles) : 148;
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const favorite = favorites.data?.merchantIds.includes(merchant.id) ?? false;
   const onFavorite = () => {
@@ -247,16 +262,73 @@ export default function MerchantScreen() {
     setTimeout(() => searchRef.current?.focus(), 350);
   };
 
-  return (
+  const badges = (
+    <View style={styles.badges}>
+      {branch && (
+        <Badge
+          label={
+            merchant.paused
+              ? "Pausado por un rato"
+              : branch.openNow
+                ? until ? `Abierto hasta las ${until}` : "Abierto ahora"
+                : branch.closedToday
+                  ? `Cerrado hoy · ${branch.closedToday.reason}`
+                  : "Cerrado ahora"
+          }
+          tone={merchant.paused ? "neutral" : branch.openNow ? "success" : branch.closedToday ? "danger" : "neutral"}
+        />
+      )}
+      {/* Mucho trabajo (ADR 0056): el tiempo de abajo ya trae la demora sumada. */}
+      {branch?.openNow && merchant.delayMinutes != null && <Badge label="Con demora" tone="accent" />}
+      {branch?.acceptsPickup && <Badge label="Retiro disponible" tone="neutral" />}
+    </View>
+  );
+  const kind = (rating || category) && (
+    <View style={styles.kind}>
+      {rating && (
+        <Text style={[styles.rating, { color: t.text }]} accessibilityLabel={`${rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })} estrellas, ${rating.count} calificaciones`}>
+          <Text style={{ color: t.accent }}>★</Text> {rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })}{" "}
+          <Text style={[styles.ratingCount, { color: t.muted }]}>({rating.count})</Text>
+        </Text>
+      )}
+      {category && <Text style={[styles.meta, { color: t.muted }]}>{category.name}</Text>}
+    </View>
+  );
+  const searchBox = (
+    <View style={[styles.search, desktop && styles.searchDesktop, { backgroundColor: t.surface }]}>
+      <Icon name="search" size={20} color={t.muted} />
+      <TextInput
+        ref={searchRef}
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Buscar en el menú"
+        placeholderTextColor={t.muted}
+        accessibilityLabel="Buscar en el menú"
+        style={[styles.searchInput, { color: t.text }]}
+        clearButtonMode="while-editing"
+      />
+    </View>
+  );
+  const eta = branch?.scheduling.scheduledOnly
+    ? { icon: "calendar" as const, label: "De anticipación", value: leadLabel(branch.scheduling.leadMinutes) }
+    : { icon: "clock" as const, label: "Entrega estimada", value: deliveryEta ?? "—" };
+  const facts = [
+    eta,
+    { icon: "delivery" as const, label: "Envío", value: !hasDelivery || minFee === null ? "No disponible" : minFee === 0 ? "Gratis" : `Desde ${formatARSWhole(minFee)}` },
+    { icon: "cart" as const, label: "Compra mínima", value: minOrder === null ? "—" : minOrder === 0 ? "Sin mínimo" : formatARSWhole(minOrder) },
+  ];
+
+  const page = (
     <View style={[styles.screen, { backgroundColor: t.background }]}>
       {/* Íconos claros sobre la portada oscura; con la barra compacta, los del tema. */}
       <StatusBar style={compact ? "auto" : "light"} />
       <SectionList
         ref={listRef}
         sections={sections}
-        keyExtractor={(p) => p.id}
+        // La lista también la llama con la sección entera, que no es un renglón.
+        keyExtractor={(row, index) => (Array.isArray(row) ? row[0]!.id : `seccion-${index}`)}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl * 2 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: desktop ? space.lg : insets.bottom + space.xl * 2 }]}
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={32}
@@ -276,7 +348,8 @@ export default function MerchantScreen() {
         ListHeaderComponent={
           <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
             {/* Portada: la foto del comercio o, si no tiene, la ilustración de su tipo de local */}
-            <View style={[styles.cover, { backgroundColor: t.primary, paddingTop: insets.top }]}>
+            {!desktop && (
+            <View style={[styles.cover, { height: COVER_HEIGHT, backgroundColor: t.primary, paddingTop: insets.top }]}>
               <Photo
                 url={merchant.coverUrl}
                 style={StyleSheet.absoluteFill}
@@ -287,8 +360,9 @@ export default function MerchantScreen() {
                 }
               />
             </View>
+            )}
 
-            {/* Datos del comercio */}
+            {!desktop && (
             <View style={styles.info}>
               {merchant.logoUrl && (
                 <View style={[styles.logo, { backgroundColor: t.surface, borderColor: t.background }]}>
@@ -299,36 +373,8 @@ export default function MerchantScreen() {
               {toggleFavorite.isError && (
                 <Text accessibilityRole="alert" style={{ color: t.danger }}>No pudimos actualizar tus favoritos. Probá de nuevo.</Text>
               )}
-              <View style={styles.badges}>
-                {branch && (
-                  <Badge
-                    label={
-                      merchant.paused
-                        ? "Pausado por un rato"
-                        : branch.openNow
-                          ? until ? `Abierto hasta las ${until}` : "Abierto ahora"
-                          : branch.closedToday
-                            ? `Cerrado hoy · ${branch.closedToday.reason}`
-                            : "Cerrado ahora"
-                    }
-                    tone={merchant.paused ? "neutral" : branch.openNow ? "success" : branch.closedToday ? "danger" : "neutral"}
-                  />
-                )}
-                {/* Mucho trabajo (ADR 0056): el tiempo de abajo ya trae la demora sumada. */}
-                {branch?.openNow && merchant.delayMinutes != null && <Badge label="Con demora" tone="accent" />}
-                {branch?.acceptsPickup && <Badge label="Retiro disponible" tone="neutral" />}
-              </View>
-              {(rating || category) && (
-                <View style={styles.kind}>
-                  {rating && (
-                    <Text style={[styles.rating, { color: t.text }]} accessibilityLabel={`${rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })} estrellas, ${rating.count} calificaciones`}>
-                      <Text style={{ color: t.accent }}>★</Text> {rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })}{" "}
-                      <Text style={[styles.ratingCount, { color: t.muted }]}>({rating.count})</Text>
-                    </Text>
-                  )}
-                  {category && <Text style={[styles.meta, { color: t.muted }]}>{category.name}</Text>}
-                </View>
-              )}
+              {badges}
+              {kind}
               {branch && (
                 <>
                   <View style={styles.address}>
@@ -339,22 +385,17 @@ export default function MerchantScreen() {
                     </Text>
                   </View>
                   <View style={[styles.facts, { borderTopColor: t.border }]}>
-                    {branch?.scheduling.scheduledOnly ? (
-                      <Fact icon="calendar" label="De anticipación" value={leadLabel(branch.scheduling.leadMinutes)} t={t} />
-                    ) : (
-                      <Fact icon="clock" label="Entrega estimada" value={deliveryEta ?? "—"} t={t} />
-                    )}
-                    <Fact icon="delivery" label="Envío" value={!hasDelivery || minFee === null ? "No disponible" : minFee === 0 ? "Gratis" : `Desde ${formatARSWhole(minFee)}`} t={t} />
-                    <Fact icon="cart" label="Compra mínima" value={minOrder === null ? "—" : minOrder === 0 ? "Sin mínimo" : formatARSWhole(minOrder)} t={t} />
+                    {facts.map((f) => <Fact key={f.label} {...f} t={t} />)}
                   </View>
                 </>
               )}
             </View>
+            )}
 
             {/* Ofertas vigentes (ADR 0030): cupones; con una sola ocupa el ancho, con más se deslizan.
                 Se aplican solas al pedir: no hay nada que elegir. */}
-            {offers.length > 0 && (
-              <ScrollView horizontal scrollEnabled={offers.length > 1} showsHorizontalScrollIndicator={false} style={styles.offers} contentContainerStyle={styles.offerStrip}>
+            {offers.length > 0 && !(desktop && query) && (
+              <ScrollView horizontal scrollEnabled={offers.length > 1} showsHorizontalScrollIndicator={false} style={[styles.offers, desktop && { marginTop: 0 }]} contentContainerStyle={styles.offerStrip}>
                 {offers.map((o) => {
                   const scope = offerScope(o.productNames);
                   const extra = offerTitleAddsInfo(o.title, o.label) ? o.title : null;
@@ -368,7 +409,7 @@ export default function MerchantScreen() {
                     <Coupon
                       key={o.id}
                       kind={o.discountType === "FREE_DELIVERY" ? "Envío" : "Promo"}
-                      width={offers.length === 1 ? windowWidth - space.lg * 2 : Math.min(320, windowWidth * 0.82)}
+                      width={offers.length === 1 ? Math.min(480, windowWidth - space.lg * 2) : Math.min(320, windowWidth * 0.82)}
                       accessibilityLabel={[o.label, extra, scope, terms].filter(Boolean).join(". ")}
                     >
                       <Text style={[styles.offerLabel, { color: t.text }]} numberOfLines={1}>{o.label}</Text>
@@ -383,22 +424,9 @@ export default function MerchantScreen() {
               </ScrollView>
             )}
 
-            {/* Búsqueda */}
-            <View style={[styles.search, { backgroundColor: t.surface }]}>
-              <Icon name="search" size={20} color={t.muted} />
-              <TextInput
-                ref={searchRef}
-                value={query}
-                onChangeText={setQuery}
-                placeholder="Buscar en el menú"
-                placeholderTextColor={t.muted}
-                accessibilityLabel="Buscar en el menú"
-                style={[styles.searchInput, { color: t.text }]}
-                clearButtonMode="while-editing"
-              />
-            </View>
+            {!desktop && searchBox}
 
-            {sections.length > 1 && (
+            {!desktop && sections.length > 1 && (
               <SectionTabs sections={sections} activeKey={currentKey} onPress={jumpTo} style={{ marginTop: space.md }} />
             )}
             {/* Con una búsqueda en curso, las filas no empujan los resultados hacia abajo. */}
@@ -406,14 +434,14 @@ export default function MerchantScreen() {
             {!query && popular.length >= 2 && (
               <>
                 <Text style={[styles.rowTitle, { color: t.text }]}>Lo más pedido acá</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tiles}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={desktop && fittedRow.frame} contentContainerStyle={[styles.tiles, desktop && fittedRow.content]}>
                   {popular.map((p) => (
                     <ProductTile
                       key={p.id}
                       product={p}
                       offers={offers}
                       icon={icon}
-                      size={148}
+                      size={tileSize}
                       onOpen={() => openProduct(p)}
                       onAdd={() => addOrOpen(p)}
                     />
@@ -426,14 +454,14 @@ export default function MerchantScreen() {
             {!query && discounted.length >= 2 && (
               <>
                 <Text style={[styles.rowTitle, { color: t.text }]}>Con descuento</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tiles}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={desktop && fittedRow.frame} contentContainerStyle={[styles.tiles, desktop && fittedRow.content]}>
                   {discounted.map((p) => (
                     <ProductTile
                       key={p.id}
                       product={p}
                       offers={offers}
                       icon={icon}
-                      size={148}
+                      size={tileSize}
                       onOpen={() => openProduct(p)}
                       onAdd={() => addOrOpen(p)}
                     />
@@ -444,6 +472,8 @@ export default function MerchantScreen() {
 
           </View>
         }
+        ListFooterComponent={desktop ? <WebFooter /> : undefined}
+        ListFooterComponentStyle={styles.footer}
         ListEmptyComponent={
           <Centered>
             <Icon name="store" size={40} color={t.muted} />
@@ -455,16 +485,31 @@ export default function MerchantScreen() {
         renderSectionHeader={({ section }) => (
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: t.text }]}>{section.title}</Text>
-            <Text style={[styles.meta, { color: t.muted }]}>{section.data.length}</Text>
+            <Text style={[styles.meta, { color: t.muted }]}>{section.count}</Text>
           </View>
         )}
-        renderItem={({ item }) => (
-          <ProductCard product={item} offers={offers} icon={icon} onPress={() => openProduct(item)} onAdd={() => addOrOpen(item)} />
-        )}
+        renderItem={({ item: row }) =>
+          columns === 1 ? (
+            <ProductCard product={row[0]!} offers={offers} icon={icon} onPress={() => openProduct(row[0]!)} onAdd={() => addOrOpen(row[0]!)} />
+          ) : (
+            <View style={[styles.productRow, desktop && styles.productRowDesktop]}>
+              {row.map((p) => (
+                <View key={p.id} style={desktop ? styles.cell : { width: `${100 / columns}%` }}>
+                  {desktop ? (
+                    <ProductBox product={p} offers={offers} icon={icon} inCart={cart?.merchantSlug === slug ? plainLine(cart.lines, p.id) : undefined} onPress={() => openProduct(p)} onAdd={() => addOrOpen(p)} />
+                  ) : (
+                    <ProductCard product={p} offers={offers} icon={icon} onPress={() => openProduct(p)} onAdd={() => addOrOpen(p)} />
+                  )}
+                </View>
+              ))}
+              {desktop && Array.from({ length: columns - row.length }, (_, i) => <View key={`hueco-${i}`} style={styles.cell} />)}
+            </View>
+          )
+        }
       />
 
       {/* Botón volver flotante sobre la portada */}
-      {!compact && (
+      {!compact && !desktop && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Volver"
@@ -476,7 +521,7 @@ export default function MerchantScreen() {
         </Pressable>
       )}
 
-      {!compact && (
+      {!compact && !desktop && (
         <View style={[styles.floatingActions, { top: insets.top + space.sm }]}>
           <HeartButton favorite={favorite} onPress={onFavorite} label={favoriteLabel} color={t.text} activeColor={t.accent} hitSlop={4} style={[styles.floatingAction, { backgroundColor: t.card }]} />
           <Pressable
@@ -516,6 +561,86 @@ export default function MerchantScreen() {
       <CartBar onlyFor={slug} />
     </View>
   );
+  if (!desktop) return page;
+
+  return (
+    <View style={[styles.desktop, { backgroundColor: t.background }]}>
+      <ScrollView style={styles.aside} contentContainerStyle={styles.asideContent} showsVerticalScrollIndicator={false}>
+        <View style={[styles.asideCover, { backgroundColor: t.primary }]}>
+          <Photo url={merchant.coverUrl} style={StyleSheet.absoluteFill} fallback={<RubroArt slug={category?.slug} size={72} color={t.accent} />} />
+        </View>
+        {merchant.logoUrl && (
+          <View style={[styles.asideLogo, { backgroundColor: t.surface, borderColor: t.background }]}>
+            <Photo small url={merchant.logoUrl} style={StyleSheet.absoluteFill} accessibilityLabel={`Logo de ${merchant.displayName}`} />
+          </View>
+        )}
+        <Text style={[styles.title, { color: t.text }]} accessibilityRole="header">{merchant.displayName}</Text>
+        {kind}
+        {badges}
+        {branch && (
+          <>
+            <View style={styles.address}>
+              <Icon name="location" size={16} color={t.muted} />
+              <Text style={[styles.meta, { color: t.muted, flex: 1 }]}>
+                {branch.addressLine}
+                {branch.addressNotes ? ` · ${branch.addressNotes}` : ""}
+              </Text>
+            </View>
+            <View style={[styles.asideFacts, { borderColor: t.border }]}>
+              {facts.map((f) => (
+                <View key={f.label} style={styles.asideFact}>
+                  <Icon name={f.icon} size={18} color={t.muted} />
+                  <Text style={[styles.asideFactLabel, { color: t.muted }]}>{f.label}</Text>
+                  <Text style={[styles.asideFactValue, { color: t.text }]}>{f.value}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+        {sections.length > 1 && (
+          <View accessibilityRole="tablist">
+            {sections.map((s) => {
+              const active = s.key === currentKey;
+              return (
+                <Pressable
+                  key={s.key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => jumpTo(s.key)}
+                  style={({ pressed }) => [styles.asideSection, { backgroundColor: active ? t.surface : "transparent", opacity: pressed ? 0.7 : 1 }]}
+                >
+                  <Text style={[styles.asideSectionText, { color: active ? t.text : t.muted, fontWeight: active ? "700" : "500" }]} numberOfLines={1}>{s.title}</Text>
+                  <Text style={[styles.meta, { color: t.muted }]}>{s.count}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+      <View style={styles.menuColumn}>
+        <View style={styles.toolbar}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Volver" onPress={back} style={[styles.toolbarButton, { backgroundColor: t.surface }]}>
+            <Icon name="back" size={22} color={t.text} />
+          </Pressable>
+          {searchBox}
+          <HeartButton favorite={favorite} onPress={onFavorite} label={favoriteLabel} color={t.text} activeColor={t.accent} style={[styles.toolbarButton, { backgroundColor: t.surface }]} />
+          <Pressable accessibilityRole="button" accessibilityLabel={shareLabel} onPress={onShare} style={[styles.toolbarButton, { backgroundColor: t.surface }]}>
+            <Icon name="share" size={21} color={t.text} />
+          </Pressable>
+        </View>
+        {toggleFavorite.isError && (
+          <Text accessibilityRole="alert" style={{ color: t.danger, paddingHorizontal: space.lg }}>No pudimos actualizar tus favoritos. Probá de nuevo.</Text>
+        )}
+        {page}
+      </View>
+    </View>
+  );
+}
+
+function inRows(products: PublicProduct[], columns: number): PublicProduct[][] {
+  const rows: PublicProduct[][] = [];
+  for (let i = 0; i < products.length; i += columns) rows.push(products.slice(i, i + columns));
+  return rows;
 }
 
 function SectionTabs({
@@ -672,7 +797,29 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingBottom: space.xl * 2, flexGrow: 1 },
 
-  cover: { height: COVER_HEIGHT, alignItems: "center", justifyContent: "center" },
+  cover: { alignItems: "center", justifyContent: "center" },
+  productRow: { flexDirection: "row" },
+  productRowDesktop: { gap: space.md, paddingHorizontal: space.lg, paddingBottom: space.md },
+  cell: { flex: 1 },
+  // Con pocos productos, el pie baja hasta el borde.
+  footer: { marginTop: "auto" },
+
+  desktop: { flex: 1, flexDirection: "row" },
+  aside: { width: ASIDE_WIDTH, flexGrow: 0, flexShrink: 0 },
+  asideContent: { paddingLeft: space.lg, paddingRight: space.sm, paddingVertical: space.lg, gap: space.md },
+  asideCover: { height: 136, borderRadius: radius.lg, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  // Se apoya sobre el borde de la portada, como en el celular.
+  asideLogo: { width: 76, height: 76, borderRadius: radius.md, borderWidth: 3, overflow: "hidden", marginTop: -38 - space.md, marginLeft: space.md },
+  asideFacts: { borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: space.md, gap: space.md },
+  asideFact: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  asideFactLabel: { flex: 1, fontSize: 14 },
+  asideFactValue: { fontFamily: font.display, fontSize: 15, fontWeight: "700" },
+  asideSection: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 44, borderRadius: radius.md, paddingHorizontal: space.md },
+  asideSectionText: { flex: 1, fontSize: 15 },
+  menuColumn: { flex: 1 },
+  toolbar: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.md },
+  toolbarButton: { width: 48, height: 48, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  searchDesktop: { flex: 1, marginHorizontal: 0, marginTop: 0 },
   coverArt: {
     width: 120,
     height: 120,

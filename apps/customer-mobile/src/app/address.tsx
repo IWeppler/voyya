@@ -1,6 +1,6 @@
 import { addressTitle, MAX_CUSTOMER_ADDRESSES } from "@pedilo/domain";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -27,6 +27,17 @@ export default function AddressScreen() {
   const [blocked, setBlocked] = useState(false);
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const full = addresses.length >= MAX_CUSTOMER_ADDRESSES;
+  // Volvió de agregar una: ya quedó elegida, así que sigue con lo que estaba haciendo.
+  const before = useRef<number | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (before.current !== null && addresses.length > before.current) {
+        before.current = null;
+        if (router.canGoBack()) router.back();
+        else router.replace("/");
+      }
+    }, [addresses.length, router]),
+  );
 
   if (!ready) return <Loading />;
 
@@ -37,6 +48,7 @@ export default function AddressScreen() {
     const r = await locateMe();
     setLocating(false);
     if (r.kind === "found") {
+      before.current = addresses.length;
       router.push({
         pathname: "/address-edit",
         params: { lat: String(r.location.lat), lng: String(r.location.lng), ...(r.line && { line: r.line }) },
@@ -119,7 +131,10 @@ export default function AddressScreen() {
           <Pressable
             accessibilityRole="button"
             disabled={full}
-            onPress={() => router.push("/address-edit")}
+            onPress={() => {
+              before.current = addresses.length;
+              router.push("/address-edit");
+            }}
             style={({ pressed }) => [styles.action, { opacity: full ? 0.5 : pressed ? 0.7 : 1 }]}
           >
             <Icon name="add" size={22} color={t.text} />

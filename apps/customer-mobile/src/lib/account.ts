@@ -1,8 +1,9 @@
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { useCallback } from "react";
 
 import { useCustomerProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { rememberReturn } from "@/lib/return-to";
 
 /**
  * La app se navega sin cuenta (ADR 0072): catálogo, comercios, productos y carrito. La cuenta se
@@ -32,15 +33,17 @@ export type AccountReason = "order" | "favorite" | "orders";
  */
 export function useRequireAccount() {
   const router = useRouter();
+  const pathname = usePathname();
   const { signedIn, registered, checking } = useAccount();
   return useCallback(
     (reason: AccountReason) => {
       if (registered) return true;
       if (checking) return false;
+      void rememberReturn(pathname);
       if (signedIn) router.push("/register");
       else router.push({ pathname: "/login", params: { reason } });
       return false;
     },
-    [registered, checking, signedIn, router],
+    [registered, checking, signedIn, router, pathname],
   );
 }

@@ -7654,6 +7654,8 @@ export interface paths {
                             productId: string;
                             name: string;
                             imageUrl: string | null;
+                            /** @description Tipo de producto, para mostrarlo en su categoría del inicio (ADR 0138) */
+                            categoryId: string | null;
                             fromPriceMinor: number;
                             merchant: {
                                 slug: string;

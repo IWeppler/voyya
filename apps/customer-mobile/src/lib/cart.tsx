@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useState } from "react";
 
 import { track } from "./analytics";
+import { mergeLines } from "./cart-lines";
 import { kv } from "./storage";
 
 /**
@@ -33,7 +34,7 @@ interface CartContextValue {
   loaded: boolean;
   itemCount: number;
   subtotalMinor: number;
-  /** Agrega una línea. Si el carrito es de otro comercio, lo reemplaza (la UI pide confirmación antes). */
+  /** Agrega un producto; si ya estaba igual, suma la cantidad. Si el carrito es de otro comercio, lo reemplaza (la UI pide confirmación antes). */
   add: (merchant: Omit<Cart, "lines">, line: Omit<CartLine, "key">, source?: "detail" | "quick_add" | "reorder") => void;
   /** Reemplaza el carrito de una sola vez con selecciones revalidadas de un pedido anterior. */
   replaceWith: (merchant: Omit<Cart, "lines">, lines: Omit<CartLine, "key">[]) => void;
@@ -55,7 +56,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     kv.get(STORAGE_KEY)
-      .then((raw) => raw && setCart(JSON.parse(raw) as Cart))
+      .then((raw) => {
+        if (!raw) return;
+        const saved = JSON.parse(raw) as Cart;
+        setCart({ ...saved, lines: mergeLines(saved.lines) });
+      })
       .catch(() => {})
       .finally(() => setLoaded(true));
   }, []);
@@ -77,12 +82,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setCart((current) => {
       const same = current && current.merchantSlug === merchant.merchantSlug && current.branchId === merchant.branchId;
       const base: Cart = same ? current : { ...merchant, lines: [] };
-      return { ...base, lines: [...base.lines, { ...line, key }] };
+      return { ...base, lines: mergeLines([...base.lines, { ...line, key }]) };
     });
   }, []);
 
   const replace = useCallback((key: string, line: Omit<CartLine, "key">) => {
-    setCart((c) => (c ? { ...c, lines: c.lines.map((l) => (l.key === key ? { ...line, key } : l)) } : c));
+    setCart((c) => (c ? { ...c, lines: mergeLines(c.lines.map((l) => (l.key === key ? { ...line, key } : l))) } : c));
   }, []);
 
   const replaceWith = useCallback((merchant: Omit<Cart, "lines">, lines: Omit<CartLine, "key">[]) => {
@@ -96,7 +101,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       });
       return { ...line, key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
     });
-    setCart({ ...merchant, lines: restoredLines });
+    setCart({ ...merchant, lines: mergeLines(restoredLines) });
   }, []);
 
   const restore = useCallback((previous: Cart) => setCart(previous), []);

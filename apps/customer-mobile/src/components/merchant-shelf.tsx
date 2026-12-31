@@ -5,6 +5,7 @@ import { Icon, type IconName } from "@/components/icon";
 import { Photo } from "@/components/photo";
 import { Text } from "@/components/text";
 import { etaLabel } from "@/lib/merchant-labels";
+import { fittedRow, useDesktop, useScreenWidth } from "@/lib/screen-width";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 /**
@@ -60,8 +61,12 @@ export function MerchantCards({
   sponsored?: boolean;
 }) {
   const t = useTheme();
+  const screen = useScreenWidth();
+  // En una computadora entran cuatro justas.
+  const desktop = useDesktop();
+  const width = desktop ? (screen - space.lg * 2 - space.md * 3) / 4 : CARD;
   return (
-    <ScrollView scrollEnabled={merchants.length > 1} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} decelerationRate="fast">
+    <ScrollView scrollEnabled={merchants.length > 1} horizontal showsHorizontalScrollIndicator={false} style={desktop && fittedRow.frame} contentContainerStyle={[styles.row, desktop && fittedRow.content]} decelerationRate="fast">
       {merchants.map((m) => {
         const line = [note(m), m.openNow ? etaLabel(m) : null].filter(Boolean).join(", ");
         return (
@@ -70,9 +75,9 @@ export function MerchantCards({
             onPress={() => onOpen(m.slug)}
             accessibilityRole="button"
             accessibilityLabel={`${sponsored ? "Publicidad: " : ""}${m.displayName}${line ? `. ${line}` : ""}`}
-            style={({ pressed }) => [styles.card, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+            style={({ pressed }) => [styles.card, { width, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
           >
-            <View style={[styles.cover, { backgroundColor: t.surface }]}>
+            <View style={[styles.cover, { width, backgroundColor: t.surface }]}>
               <Photo small url={m.coverUrl ?? m.logoUrl} style={StyleSheet.absoluteFill} fallback={<Icon name={icon} size={30} color={t.muted} />} />
               {sponsored && (
                 <View style={styles.sponsored}>
@@ -110,8 +115,8 @@ const styles = StyleSheet.create({
   title: { fontFamily: font.display, fontSize: 21, fontWeight: "700", letterSpacing: -0.3 },
   lede: { fontSize: 14 },
   row: { gap: space.md, paddingHorizontal: space.lg },
-  card: { width: CARD, gap: 4 },
-  cover: { width: CARD, aspectRatio: 7 / 4, borderRadius: radius.md, overflow: "hidden", alignItems: "center", justifyContent: "center", marginBottom: space.xs },
+  card: { gap: 4 },
+  cover: { aspectRatio: 7 / 4, borderRadius: radius.md, overflow: "hidden", alignItems: "center", justifyContent: "center", marginBottom: space.xs },
   logo: { position: "absolute", left: space.sm, bottom: space.sm, width: 36, height: 36, borderRadius: radius.pill, overflow: "hidden", borderWidth: 2 },
   name: { fontSize: 16, fontWeight: "700" },
   note: { fontSize: 13 },

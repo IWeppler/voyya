@@ -4,6 +4,18 @@ import { useEffect, useState } from "react";
 import { AuthHeading, AuthScreen, PrimaryButton } from "@/components/auth-ui";
 import { Loading } from "@/components/ui";
 import { completeSignInFromUrl } from "@/lib/auth";
+import { loadDraft, restoreDraft, SIGN_IN_DRAFT } from "@/lib/checkout-draft";
+import { takeReturn } from "@/lib/return-to";
+
+/** La app arrancó de nuevo (en la web, Google ocupa la pestaña): abre la pantalla de donde salió. */
+async function goBackToStart(router: ReturnType<typeof useRouter>) {
+  const path = await takeReturn();
+  if (path === "/cart") {
+    const draft = await loadDraft(SIGN_IN_DRAFT);
+    if (draft) restoreDraft(draft);
+  }
+  router.replace((path ?? "/") as never);
+}
 
 /**
  * Vuelta de un link de ingreso (`pedilo://auth/callback?code=…`, ADR 0026): Google o Apple por
@@ -23,11 +35,9 @@ export default function AuthCallback() {
     void completeSignInFromUrl(providerError ? undefined : code).then((ok) => {
       if (cancelled) return;
       // Vuelve a donde estaba (por ejemplo, al carrito) en vez de empezar de cero (ADR 0072).
-      if (ok) {
-        if (router.canGoBack()) router.back();
-        else router.replace("/");
-      }
-      else setFailed(true);
+      if (!ok) setFailed(true);
+      else if (router.canGoBack()) router.back();
+      else void goBackToStart(router);
     });
     return () => {
       cancelled = true;
@@ -41,7 +51,7 @@ export default function AuthCallback() {
         title="Este link ya no sirve"
         lede="Puede que haya vencido, que ya lo hayas usado o que lo abriste en otro dispositivo. Pedí uno nuevo desde este celular."
       />
-      <PrimaryButton label="Volver a ingresar" onPress={() => router.replace("/")} />
+      <PrimaryButton label="Volver a ingresar" onPress={() => void goBackToStart(router)} />
     </AuthScreen>
   );
 }
