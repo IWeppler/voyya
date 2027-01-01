@@ -66,7 +66,7 @@ function GuestProfile() {
           <AppearanceRow />
         </Group>
         <Group>
-          <Item icon="note" label="Términos de uso" onPress={() => void WebBrowser.openBrowserAsync(termsUrl)} last={!privacyPolicyUrl} />
+          <Item icon="note" label="Términos de uso" onPress={() => void WebBrowser.openBrowserAsync(termsUrl)} />
           <PrivacyItem last />
         </Group>
       </ScrollView>
@@ -205,8 +205,7 @@ function AppearanceRow() {
 }
 
 function PrivacyItem({ last }: { last?: boolean }) {
-  if (!privacyPolicyUrl) return null;
-  return <Item icon="shield" label="Política de privacidad" onPress={() => void WebBrowser.openBrowserAsync(privacyPolicyUrl!)} last={last ?? false} />;
+  return <Item icon="shield" label="Política de privacidad" onPress={() => void WebBrowser.openBrowserAsync(privacyPolicyUrl)} last={last ?? false} />;
 }
 
 function Group({ children }: { children: ReactNode }) {

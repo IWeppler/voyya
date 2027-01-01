@@ -7,6 +7,7 @@ import { Text } from "@/components/text";
 import { useCart } from "@/lib/cart";
 import { useDesktop } from "@/lib/screen-width";
 import { font, radius, space, useTheme } from "@/lib/theme";
+import { useCartTotal } from "@/lib/use-cart-total";
 
 /**
  * Botón del pedido en curso, abajo de la pantalla. Sin caja alrededor: la píldora sola sobre el
@@ -17,7 +18,8 @@ export function CartBar({ onlyFor }: { onlyFor?: string }) {
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { cart, itemCount, subtotalMinor } = useCart();
+  const { cart, itemCount } = useCart();
+  const totalMinor = useCartTotal();
   // En una computadora el pedido ya está arriba, en el menú.
   const desktop = useDesktop();
   if (desktop || !cart || (onlyFor && cart.merchantSlug !== onlyFor)) return null;
@@ -27,14 +29,14 @@ export function CartBar({ onlyFor }: { onlyFor?: string }) {
       <Pressable
         onPress={() => router.push("/cart")}
         accessibilityRole="button"
-        accessibilityLabel={`Ver pedido de ${cart.merchantName}: ${itemCount} productos, ${formatARSWhole(subtotalMinor)}`}
+        accessibilityLabel={`Ver pedido de ${cart.merchantName}: ${itemCount} productos, ${formatARSWhole(totalMinor)}`}
         style={({ pressed }) => [styles.bar, { backgroundColor: t.primary, opacity: pressed ? 0.85 : 1 }]}
       >
         <Text style={[styles.count, { color: t.accentText, backgroundColor: t.accent }]}>{itemCount}</Text>
         <Text style={[styles.label, { color: t.primaryText, flex: 1 }]} numberOfLines={1}>
           Ver pedido{onlyFor ? "" : ` · ${cart.merchantName}`}
         </Text>
-        <Text style={[styles.label, { color: t.primaryText }]}>{formatARSWhole(subtotalMinor)}</Text>
+        <Text style={[styles.label, { color: t.primaryText }]}>{formatARSWhole(totalMinor)}</Text>
       </Pressable>
     </View>
   );

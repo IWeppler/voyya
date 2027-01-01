@@ -27,6 +27,7 @@ import { onAnalyticsReady, track } from "@/lib/analytics";
 import { cardLabel, setEnteredCard, useEnteredCard } from "@/lib/card-form";
 import { openCardPayment } from "@/lib/card-payment";
 import { type CartLine, useCart } from "@/lib/cart";
+import { cartDiscount } from "@/lib/cart-discount";
 import { pendingCheckout } from "@/lib/checkout-key";
 import { clearRestoredDraft, peekRestoredDraft, saveDraft, SIGN_IN_DRAFT } from "@/lib/checkout-draft";
 import { afterPlacing, CardRejected, createCheckoutPayment, EarlierOrderFinished } from "@/lib/checkout-payment";
@@ -440,9 +441,11 @@ export default function CartScreen() {
 
   const icon = categoryIcon(categories.data?.find((c) => c.id === menu.data?.merchant.categoryId)?.slug);
   const minFee = branch && branch.zones.length > 0 ? Math.min(...branch.zones.map((z) => z.feeMinor)) : null;
-  // Con la cotización de la API (promo incluida); mientras llega, la cuenta local sin descuento.
-  const discount = quote.data?.discountMinor ?? 0;
-  const total = quote.data ? quote.data.totalMinor : subtotalMinor + deliveryFee;
+  // Con la cotización de la API. Mientras llega, o sin cuenta, la oferta del comercio se calcula acá.
+  const local = quote.data ? null : cartDiscount(menu.data?.offers ?? [], cart.lines, deliveryFee);
+  const promotion = quote.data ? quote.data.promotion : local && { ...local, code: null };
+  const discount = quote.data?.discountMinor ?? local?.discountMinor ?? 0;
+  const total = quote.data ? quote.data.totalMinor : subtotalMinor + deliveryFee - discount;
   // Sin cuenta se arma igual el pedido (ADR 0072): la cuenta se pide al tocar «Confirmar».
   const missing = (mode === "DELIVERY" && !address) || !mode;
   const recipientInvalid = mode === "DELIVERY" && forSomeoneElse && (
@@ -532,16 +535,16 @@ export default function CartScreen() {
     <Card t={t} padded>
       <SummaryRow label="Productos" value={formatARSWhole(subtotalMinor)} />
       {/* Envío gratis del comercio: se ve en la fila del envío, no como otro descuento. */}
-      {discount > 0 && quote.data?.promotion && !quote.data.promotion.freeDelivery && (
+      {discount > 0 && promotion && !promotion.freeDelivery && (
         <SummaryRow
-          label={quote.data.promotion.code ? `Cupón ${quote.data.promotion.code}` : quote.data.promotion.title}
+          label={promotion.code ? `Cupón ${promotion.code}` : promotion.title}
           value={`−${formatARSWhole(discount)}`}
           tone="success"
         />
       )}
       {mode === "DELIVERY" &&
-        (quote.data?.promotion?.freeDelivery ? (
-          <SummaryRow label={`Envío (${quote.data.promotion.title})`} value="Gratis" tone="success" />
+        (promotion?.freeDelivery ? (
+          <SummaryRow label={`Envío (${promotion.title})`} value="Gratis" tone="success" />
         ) : (
           <SummaryRow label="Envío" value={deliveryFee === 0 ? "Gratis" : formatARSWhole(deliveryFee)} />
         ))}

@@ -84,6 +84,7 @@ const productSchema = z.object({
   name: z.string(),
   imageUrl: z.string().nullable(),
   fromPriceMinor: z.number().int(),
+  priceFrom: z.boolean().describe("Sus opciones tienen precios distintos: el precio es «desde»"),
   merchant: z.object({ slug: z.string(), name: z.string(), openNow: z.boolean() }),
 });
 

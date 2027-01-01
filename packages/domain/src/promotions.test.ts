@@ -63,7 +63,9 @@ describe("promociones (ADR 0030)", () => {
     expect(offerUnitPrice(rule({ value: 20 }), "pizza", 900_000)).toBe(720_000);
     expect(offerUnitPrice(rule({ value: 20, productIds: ["coca"] }), "pizza", 900_000)).toBeNull();
     expect(offerUnitPrice(rule({ value: 20, minSubtotalMinor: 1 }), "pizza", 900_000)).toBeNull();
-    expect(offerUnitPrice(rule({ discountType: "FIXED", value: 100 }), "pizza", 900_000)).toBeNull();
+    // Un monto fijo también rebaja ese producto: el menú decía $ 32.000 y el banner, $ 28.000.
+    expect(offerUnitPrice(rule({ discountType: "FIXED", value: 400_000, productIds: ["parrillada"] }), "parrillada", 3_200_000)).toBe(2_800_000);
+    expect(offerUnitPrice(rule({ value: 50, maxDiscountMinor: 100_000 }), "pizza", 900_000)).toBe(800_000);
     expect(normalizeCouponCode(" pizza 10 ")).toBe("PIZZA10");
   });
 

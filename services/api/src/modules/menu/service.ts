@@ -772,14 +772,14 @@ export interface CityDishDto {
   name: string;
   imageUrl: string;
   fromPriceMinor: number;
+  /** Sus opciones tienen precios distintos: `fromPriceMinor` es «desde». */
+  priceFrom: boolean;
   merchant: { slug: string; name: string; openNow: boolean };
 }
 
 export interface CityProductDto extends Omit<CityDishDto, "imageUrl"> {
   imageUrl: string | null;
   categoryId: string | null;
-  /** Sus opciones tienen precios distintos: `fromPriceMinor` es «desde». */
-  priceFrom: boolean;
 }
 
 /** De esos productos, los que hoy se pueden pedir en la ciudad, tengan o no foto. */
@@ -872,15 +872,21 @@ export async function listCityProductIndex(
   return found.sort((a, b) => (rank.get(a.merchant.slug) ?? 0) - (rank.get(b.merchant.slug) ?? 0)).slice(0, limit);
 }
 
-/** Precio de lista de cada producto: el suyo, o el de su variante disponible más barata. */
-async function listPrices(db: DbOrTx, rows: Array<{ id: string; priceMinor: number }>): Promise<Map<string, number>> {
+/** Precio de lista de cada producto: el suyo, o el de su variante disponible más barata («desde», si hay varios). */
+async function listPrices(db: DbOrTx, rows: Array<{ id: string; priceMinor: number }>): Promise<Map<string, { fromPriceMinor: number; priceFrom: boolean }>> {
   if (rows.length === 0) return new Map();
   const vs = await db
     .select({ productId: productVariants.productId, name: productVariants.name, priceMinor: productVariants.priceMinor, available: productVariants.available })
     .from(productVariants)
     .where(inArray(productVariants.productId, rows.map((r) => r.id)));
   const byProduct = groupBy(vs, (v) => v.productId);
-  return new Map(rows.map((r) => [r.id, fromPriceMinor({ priceMinor: r.priceMinor, variants: byProduct.get(r.id) ?? [] })]));
+  return new Map(
+    rows.map((r) => {
+      const variants = byProduct.get(r.id) ?? [];
+      const distinct = new Set(variants.filter((v) => v.available).map((v) => v.priceMinor));
+      return [r.id, { fromPriceMinor: fromPriceMinor({ priceMinor: r.priceMinor, variants }), priceFrom: distinct.size > 1 }];
+    }),
+  );
 }
 
 /**
@@ -938,7 +944,7 @@ export async function listCityDishes(
     productId: p.id,
     name: p.name,
     imageUrl: mediaUrl(p.imagePath)!,
-    fromPriceMinor: prices.get(p.id) ?? p.priceMinor,
+    ...prices.get(p.id)!,
     merchant: { slug: m.slug, name: m.displayName, openNow: m.openNow },
   }));
 }
