@@ -80,7 +80,7 @@ export function EmailInput(props: Omit<ComponentProps<typeof TextInput>, "style"
   );
 }
 
-/** Celular con característica, sin 0 ni 15 (ADR 0077): ahí llega el código por WhatsApp o SMS. */
+/** Celular con característica, sin 0 ni 15 (ADR 0077): ahí llega el código por WhatsApp. */
 export function PhoneInput(props: Omit<ComponentProps<typeof TextInput>, "style">) {
   const t = useTheme();
   return (

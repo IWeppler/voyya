@@ -51,7 +51,7 @@ export default function AddressScreen() {
       before.current = addresses.length;
       router.push({
         pathname: "/address-edit",
-        params: { lat: String(r.location.lat), lng: String(r.location.lng), ...(r.line && { line: r.line }) },
+        params: { lat: String(r.location.lat), lng: String(r.location.lng), ...(r.line && { line: r.line }), ...(r.precise && { precise: "1" }) },
       });
     } else {
       // En el navegador no hay ajustes para abrir.

@@ -6,7 +6,7 @@ import {
   type InterestAudience,
   MERCHANT_DELIVERY_LABELS,
   ORDER_FREQUENCY_LABELS,
-  SURVEY_CATEGORIES,
+  INTEREST_CATEGORY_LABELS,
   VEHICLE_LABELS,
   WEEKLY_ORDERS_LABELS,
   WOULD_USE_LABELS,
@@ -73,7 +73,7 @@ const contact = (title: string, byPhone: boolean): Step => ({ title, names: ["na
 const STEPS: Record<InterestAudience, Step[]> = {
   CUSTOMER: [
     choice("wouldUse", "¿Pedirías por Voyya?", WOULD_USE_LABELS),
-    several("categories", "¿Qué pedirías?", SURVEY_CATEGORIES),
+    several("categories", "¿Qué pedirías?", INTEREST_CATEGORY_LABELS),
     choice("orderFrequency", "¿Cada cuánto pedís algo a domicilio?", ORDER_FREQUENCY_LABELS),
     contact("¿A dónde te avisamos?", false),
   ],
@@ -83,7 +83,7 @@ const STEPS: Record<InterestAudience, Step[]> = {
       names: ["businessName"],
       Fields: ({ labelledBy }) => <Field name="businessName" label="Nombre del comercio" labelledBy={labelledBy} autoComplete="organization" maxLength={80} />,
     },
-    choice("category", "¿Qué vendés?", SURVEY_CATEGORIES),
+    choice("category", "¿Qué vendés?", INTEREST_CATEGORY_LABELS),
     choice("delivery", "¿Hoy hacés envíos?", MERCHANT_DELIVERY_LABELS),
     choice("weeklyOrders", "¿Cuántos pedidos a domicilio tenés por semana?", WEEKLY_ORDERS_LABELS),
     contact("¿Cómo te contactamos?", true),

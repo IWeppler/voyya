@@ -34,7 +34,7 @@ import { afterPlacing, CardRejected, createCheckoutPayment, EarlierOrderFinished
 import { useDeliveryAddress } from "@/lib/addresses";
 import { useRequireAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth";
-import { mapsEnabled } from "@/lib/config";
+import { canPickOnMap } from "@/lib/config";
 import { positionIfAllowed } from "@/lib/current-position";
 import { etaLabel } from "@/lib/merchant-labels";
 import { useMyOrders } from "@/lib/my-orders";
@@ -68,7 +68,7 @@ const newCheckoutPayment = () =>
     onCardUsed: () => setEnteredCard(null),
   });
 
-const NEEDS_PIN = mapsEnabled
+const NEEDS_PIN = canPickOnMap
   ? "Marcá tu dirección en el mapa para calcular el envío."
   : "Marcá la ubicación de tu dirección para calcular el envío.";
 
@@ -708,11 +708,11 @@ export default function CartScreen() {
                 {needsPin && address && (
                   <DetailRow
                     icon="delivery"
-                    title={mapsEnabled ? "Marcá tu casa en el mapa" : "Marcá la ubicación de tu casa"}
+                    title={canPickOnMap ? "Marcá tu casa en el mapa" : "Marcá la ubicación de tu casa"}
                     detail="Lo necesitamos para calcular el envío"
                     detailTone="danger"
                     action="Marcar"
-                    actionLabel={mapsEnabled ? "Marcar la dirección en el mapa" : "Marcar la ubicación de la dirección"}
+                    actionLabel={canPickOnMap ? "Marcar la dirección en el mapa" : "Marcar la ubicación de la dirección"}
                     onAction={() => router.push({ pathname: "/address-edit", params: { id: address.id } })}
                   />
                 )}

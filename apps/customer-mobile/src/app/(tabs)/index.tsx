@@ -82,6 +82,7 @@ const HOME_RUBROS: Partial<Record<string, { label: string; illustration?: number
   kioscos: { label: "Kiosco" },
   bebidas: { label: "Bebidas", illustration: illustrations["bebidas-vaso"] },
   supermercados: { label: "Súper", illustration: illustrations.super },
+  farmacias: { label: "Farmacia" },
 };
 
 /**

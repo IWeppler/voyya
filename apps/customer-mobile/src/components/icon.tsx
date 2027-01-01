@@ -178,6 +178,11 @@ const FOOD_EMOJI: Record<string, string> = {
   perfumeria: "🧴",
   mascotas: "🐾",
   bebes: "🍼",
+  "cuidado-personal": "🧴",
+  "cremas-y-belleza": "💄",
+  "primeros-auxilios": "🩹",
+  "vitaminas-y-suplementos": "💪",
+  "bebes-y-maternidad": "🍼",
 };
 
 /** Emoji de cada rubro para las tarjetas grandes del inicio. Uno nuevo del admin usa la tienda. */
@@ -188,6 +193,7 @@ const RUBRO_EMOJI: Record<string, string> = {
   supermercados: "🛒",
   emprendedores: "🎁",
   heladerias: "🍦",
+  farmacias: "💊",
   bebidas: "🥤",
 };
 
@@ -202,6 +208,7 @@ const RUBRO_ILLUSTRATION: Record<string, IllustrationName> = {
   supermercados: "almacen",
   emprendedores: "emprendedores",
   heladerias: "heladeria",
+  farmacias: "farmacia",
   bebidas: "bebidas",
 };
 

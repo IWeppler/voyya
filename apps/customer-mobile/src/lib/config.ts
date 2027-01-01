@@ -25,7 +25,7 @@ export const API_URL = resolveApiUrl();
 /** Política de privacidad pública (ADR 0078). Las tiendas la piden también dentro de la app: nunca falta. */
 export const privacyPolicyUrl: string = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL || "https://comercios.voyya.ar/privacidad";
 
-/** Ingreso con el celular (ADR 0077): dado de baja por ahora. Para volver a ofrecerlo hace falta Twilio. */
+/** Ingreso con el celular por WhatsApp (ADR 0141): apagado hasta tener el número. Pasos en docs/WHATSAPP.md. */
 export const phoneSignInEnabled = process.env.EXPO_PUBLIC_PHONE_SIGN_IN === "true";
 
 /**
@@ -37,9 +37,11 @@ export const appleSignInEnabled = Platform.OS === "ios";
 /**
  * Mapas dentro de la app (ADR 0131). En iPhone son de Apple y no piden clave. En Android son de Google:
  * apagados hasta tener una clave que funcione, porque sin ella la app se puede cerrar al abrir un mapa.
- * En web no hay mapa nativo.
+ * En web no hay mapa nativo: el punto de entrega se marca sobre OpenStreetMap (`canPickOnMap`).
  */
 export const mapsEnabled = Platform.OS === "ios" || (Platform.OS === "android" && process.env.EXPO_PUBLIC_MAPS_ENABLED === "true");
+/** Si el punto de entrega se elige en un mapa; si no, con la ubicación del teléfono. */
+export const canPickOnMap = mapsEnabled || Platform.OS === "web";
 
 /** Carta pública de un comercio (ADR 0024): lo que se comparte, porque abre en cualquier teléfono, con o sin la app. */
 const STORE_URL = (process.env.EXPO_PUBLIC_STORE_URL || "https://comercios.voyya.ar").replace(/\/+$/, "");

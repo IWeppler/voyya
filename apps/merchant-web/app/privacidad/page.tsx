@@ -102,8 +102,8 @@ export default function PrivacyPage() {
           <li>
             Proveedores que usamos para funcionar: Supabase (cuentas, base de datos y archivos), Fly.io y Vercel
             (servidores), Mercado Pago (pagos), Expo, Apple y Google (notificaciones, ingreso y mapas), Resend (emails),
-            Twilio (código de ingreso por WhatsApp o SMS), OpenAI (lectura de cartas y propuestas de productos),
-            Photon y OpenStreetMap (búsqueda de direcciones y mapa del panel del comercio), PostHog (datos de uso) y Sentry (errores).
+            Meta (código de ingreso por WhatsApp), OpenAI (lectura de cartas y propuestas de productos),
+            Photon y OpenStreetMap (búsqueda de direcciones y mapas de la web), PostHog (datos de uso) y Sentry (errores).
           </li>
           <li>Si alguien denuncia un chat, el equipo de Voyya lee esa conversación para decidir qué hacer.</li>
           <li>Autoridades, cuando la ley lo exige.</li>

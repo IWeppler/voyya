@@ -27,6 +27,20 @@ export async function cityCenter(city: { slug: string; name: string }): Promise<
   }
 }
 
+/** La dirección escrita → coordenadas, con el mismo buscador. `exact`: encontró la altura, no solo la calle. */
+export async function findAddress(line: string, citySlug: string): Promise<(LatLng & { exact: boolean }) | null> {
+  if (line.trim().length < MIN_CHARS) return null;
+  const session = newSession();
+  try {
+    const { suggestions } = await unwrap(api.GET("/v1/places/autocomplete", { params: { query: { q: line.trim(), session, citySlug } } }));
+    if (!suggestions[0]) return null;
+    const place = await unwrap(api.GET("/v1/places/details", { params: { query: { placeId: suggestions[0].placeId, session } } }));
+    return { lat: place.lat, lng: place.lng, exact: place.hasStreetNumber && place.precise };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Sugerencias de direcciones mientras se escribe (ADR 0069). Si la API no tiene el servicio
  * configurado, deja de consultar y el campo queda libre, como antes.

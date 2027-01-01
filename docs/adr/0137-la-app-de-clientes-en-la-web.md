@@ -41,7 +41,8 @@ pantallas, carrito, cuenta y pedidos. Lo que cambia en el navegador:
 ## Límites
 
 - Sin avisos push: el pedido se actualiza solo con la página abierta.
-- Sin mapas: el punto de entrega se marca con la ubicación del navegador o queda la dirección escrita.
+- Sin mapa del seguimiento. El punto de entrega sí se marca en uno, de OpenStreetMap con Leaflet, como en el panel
+  (ADR 0081); se baja recién al usarlo *(desde el 01/01/2027)*. Si no carga, se usa la ubicación del navegador.
 
 ## Para publicarla
 

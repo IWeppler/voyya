@@ -98,7 +98,7 @@ Falta:
 - 🟡 Requisitos de las tiendas: ubicación sin «todo el tiempo», aviso previo y política de privacidad ([ADR 0078](adr/0078-ubicacion-sin-permiso-permanente-y-privacidad.md)). Faltan los datos del responsable, la revisión legal, los formularios ([borrador](datos-para-las-tiendas.md)) y probar en teléfonos.
 - ✅ Métricas de repartidores y señales de confianza (datos de contacto en el chat, clientes frecuentes que dejaron de pedir, promos desde varias cuentas, contracargos y rechazos repetidos) ([ADR 0076](adr/0076-mediciones-de-repartidores-y-senales-de-confianza.md)).
 - ✅ El comercio ve el teléfono del cliente solo con su cadete; el chat guarda qué tipo de dato se tapó; la bienvenida y los cupones cuentan por teléfono ([ADR 0077](adr/0077-telefono-verificado-y-contacto-del-comercio.md)).
-- ⬜ Entrar con el celular y un código por WhatsApp o SMS: el código está; falta configurar Twilio, el sender de WhatsApp y Supabase ([ADR 0077](adr/0077-telefono-verificado-y-contacto-del-comercio.md)).
+- 🟡 Entrar con el celular y un código por WhatsApp, directo con Meta ([ADR 0141](adr/0141-whatsapp-directo-con-meta.md)). El código está, apagado. Faltan la cuenta de Meta, el número y unir cuentas repetidas ([pasos](WHATSAPP.md)).
 - 🟡 Carga del menú desde una foto de la carta con GPT-6 Luna ([ADR 0075](adr/0075-carga-del-menu-desde-la-carta-con-ia.md)): el código está, apagado sin `OPENAI_API_KEY`. Falta la prueba con 20 cartas reales (`npm run menu:eval`) antes de activarlo.
 - ⬜ Operación: monitoreo, backups probados, soporte → puerta **G4** (5–10 comercios piloto).
 

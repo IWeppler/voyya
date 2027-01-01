@@ -127,6 +127,8 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0138](0138-categorias-con-fotos-y-productos.md) | Las categorías del inicio muestran fotos, ofertas y productos | Aceptada |
 | [0139](0139-dominios-de-voyya.md) | Los dominios: voyya.ar es la app de clientes; la encuesta y las altas van en sumate.voyya.ar | Aceptada |
 | [0140](0140-inicio-banners-y-potenciados.md) | Banners que compone la app, comercios potenciados y «Hoy pagás menos» | Aceptada |
+| [0141](0141-whatsapp-directo-con-meta.md) | Código de ingreso por WhatsApp, directo con Meta | Aceptada |
+| [0142](0142-farmacias-sin-medicamentos.md) | Farmacias en el inicio, sin medicamentos | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

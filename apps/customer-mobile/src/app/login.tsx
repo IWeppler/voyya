@@ -23,7 +23,7 @@ import { AppleLogo, GoogleLogo } from "@/components/brand-logos";
 import { Icon } from "@/components/icon";
 import { Text } from "@/components/text";
 import type { AccountReason } from "@/lib/account";
-import { authConfigured, type PhoneChannel, type SignInProvider, useAuth } from "@/lib/auth";
+import { authConfigured, type SignInProvider, useAuth } from "@/lib/auth";
 import { appleSignInEnabled, phoneSignInEnabled, privacyPolicyUrl, termsUrl } from "@/lib/config";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
@@ -31,7 +31,7 @@ import { font, radius, space, useTheme } from "@/lib/theme";
 type View_ =
   | { kind: "form" }
   | { kind: "email" }
-  | { kind: "phoneCode"; phone: string; channel: PhoneChannel }
+  | { kind: "phoneCode"; phone: string }
   | { kind: "code"; email: string }
   | { kind: "password" }
   | { kind: "confirmSent"; email: string }
@@ -52,7 +52,7 @@ const CODE_PATTERN = /^\d{6,10}$/;
  * Ingreso (ADR 0026, ADR 0072). La app se navega sin cuenta: esta hoja se abre al confirmar un
  * pedido, al guardar un favorito o desde «Cuenta», y al entrar se cierra y vuelve a donde estaba.
  * El celular aparece solo si está activado (`lib/config.ts`).
- * - Celular (ADR 0077), lo primero: le llega un código por WhatsApp (o SMS) y lo escribe acá. El
+ * - Celular (ADR 0077), lo primero: le llega un código por WhatsApp y lo escribe acá. El
  *   número queda verificado: no hace falta email.
  * - Google o Apple (solo en iPhone): un toque.
  * - Email: le llega un código y lo escribe acá, sin abrir links. Sirve para ingresar y para crear
@@ -125,16 +125,16 @@ export default function LoginScreen() {
     if (failed) setError(failed);
   };
 
-  const requestPhoneCode = async (to: string | null, channel: PhoneChannel) => {
+  const requestPhoneCode = async (to: string | null) => {
     if (!to || busy) return;
     setError(null);
     setBusy("phone");
-    const failed = await sendPhoneCode(to, channel);
+    const failed = await sendPhoneCode(to);
     setBusy(null);
     if (failed) setError(failed);
     else {
       setCode("");
-      go({ kind: "phoneCode", phone: to, channel });
+      go({ kind: "phoneCode", phone: to });
     }
   };
 
@@ -235,17 +235,17 @@ export default function LoginScreen() {
 
   // --- Escribe el código que le llegó al celular ---
   if (view.kind === "phoneCode") {
-    const { phone: sentTo, channel } = view;
+    const { phone: sentTo } = view;
     return (
       <AuthScreen>
         {closeButton}
         <AuthHeading
           icon="note"
-          title={channel === "whatsapp" ? "Revisá tu WhatsApp" : "Revisá tus mensajes"}
+          title="Revisá tu WhatsApp"
           lede={
             <>
               Te mandamos un código al <Text style={{ color: t.text, fontWeight: "700" }}>{localArgentinePhone(sentTo)}</Text>
-              {channel === "whatsapp" ? " por WhatsApp" : " por SMS"}. Escribilo acá.
+              {" por WhatsApp"}. Escribilo acá.
             </>
           }
         />
@@ -268,15 +268,11 @@ export default function LoginScreen() {
             disabled={!CODE_PATTERN.test(code) || busy !== null}
             onPress={() => void submitPhoneCode(sentTo)}
           />
-          {channel === "whatsapp" ? (
-            <TextLink label="No me llegó: mandarlo por SMS" onPress={() => void requestPhoneCode(sentTo, "sms")} />
-          ) : (
-            <TextLink
-              label={resent ? "Te mandamos otro código" : "Mandar otro código"}
-              disabled={resent}
-              onPress={() => void resend(() => sendPhoneCode(sentTo, "sms"))}
-            />
-          )}
+          <TextLink
+            label={resent ? "Te mandamos otro código" : "Mandar otro código"}
+            disabled={resent}
+            onPress={() => void resend(() => sendPhoneCode(sentTo))}
+          />
           <TextLink label="Usar otro número" onPress={() => go({ kind: "form" })} />
         </View>
       </AuthScreen>
@@ -406,14 +402,14 @@ export default function LoginScreen() {
             <>
               <View style={styles.stack}>
                 <Field label="Tu celular" hint="Con característica, sin 0 ni 15. Te llega un código por WhatsApp. Si no tenés cuenta, se crea sola.">
-                  <PhoneInput value={phone} onChangeText={setPhone} returnKeyType="send" onSubmitEditing={() => void requestPhoneCode(mobile, "whatsapp")} />
+                  <PhoneInput value={phone} onChangeText={setPhone} returnKeyType="send" onSubmitEditing={() => void requestPhoneCode(mobile)} />
                 </Field>
                 {error && <ErrorNotice message={error} />}
                 <PrimaryButton
                   label="Mandarme el código"
                   busy={busy === "phone"}
                   disabled={!mobile || busy !== null}
-                  onPress={() => void requestPhoneCode(mobile, "whatsapp")}
+                  onPress={() => void requestPhoneCode(mobile)}
                 />
               </View>
 

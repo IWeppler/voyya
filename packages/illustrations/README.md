@@ -67,7 +67,7 @@ Sacada de las nueve primeras. Toda ilustración nueva usa estos colores (y sus m
 | `almacen` | caja con verduras, bolsa y botella | Supermercados, Almacén y supermercado |
 | `bebidas` | gaseosa, lata y jugo | Bebidas |
 | `kiosco` | papas, diario, caramelo y chicle | Kioscos, Kiosco |
-| `farmacia` | frasco, caja, blíster y cápsula | (todavía no hay rubro) |
+| `farmacia` | frasco, caja, blíster y cápsula | Farmacias |
 | `cafeteria` | taza, medialuna y grano de café | Dulces y cafetería |
 | `panaderia` | cesta con pan, baguette y espiga | Dulces y cafetería |
 | `heladeria` | pote con tres bochas y barquillo | Dulces y cafetería |

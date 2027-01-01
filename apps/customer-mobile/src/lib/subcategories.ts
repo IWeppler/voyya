@@ -11,6 +11,7 @@ const GROUP_OF: Record<string, string> = {
   kioscos: "kiosco",
   bebidas: "bebidas",
   supermercados: "almacen-y-supermercado",
+  farmacias: "farmacia",
 };
 /** «Postres» junta heladerías y quienes venden algo dulce: toma parte de un grupo, igual que la API. */
 const DESSERTS = new Set(["helados", "pasteleria", "postres", "alfajores-y-budines", "box-dulces"]);

@@ -1,10 +1,6 @@
-import { HomeOpen } from "@/components/home-open";
-import { HomeSoon } from "@/components/home-soon";
-import { getSiteInfo } from "@/lib/site-info";
+import { redirect } from "next/navigation";
 
-/** Se arma en cada visita: la apertura del admin se ve enseguida y «Abierto» nunca queda viejo. */
-export const dynamic = "force-dynamic";
-
-export default async function HomePage() {
-  return (await getSiteInfo()).open ? <HomeOpen /> : <HomeSoon />;
+/** Sin portada: la raíz abre la elección de encuestas y el alta de comercios (ADR 0139). */
+export default function HomePage() {
+  redirect("/encuesta");
 }

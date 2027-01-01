@@ -20,6 +20,7 @@ export const INTEREST_CATEGORY_LABELS = {
   KIOSK: "Kiosco",
   GROCERY: "Súper y almacén",
   PHARMACY: "Farmacia",
+  VENTURE: "Emprendimiento",
   OTHER: "Otra cosa",
 } as const;
 export type InterestCategory = keyof typeof INTEREST_CATEGORY_LABELS;

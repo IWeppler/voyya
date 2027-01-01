@@ -14,13 +14,14 @@ import { createDb } from "./client";
 const { db, close } = createDb(loadConfig().databaseUrl);
 
 const merchantCategories = [
-  // Los 6 tipos de local del inicio (ADR 0073). Emprendedores no va en el inicio: es el sello «Hecho en casa». Farmacias no sumamos (SPEC).
+  // Los 7 tipos de local del inicio (ADR 0073 y 0142). Emprendedores no va en el inicio: es el sello «Hecho en casa».
   { name: "Comida", slug: "gastronomia", commissionCategory: MerchantCategory.GASTRONOMY, sortOrder: 10, featuredOrder: 10 },
   { name: "Heladerías", slug: "heladerias", commissionCategory: MerchantCategory.GASTRONOMY, sortOrder: 20, featuredOrder: 20 },
   { name: "Panadería y pastelería", slug: "panaderias", commissionCategory: MerchantCategory.GASTRONOMY, sortOrder: 30, featuredOrder: 30 },
   { name: "Kiosco", slug: "kioscos", commissionCategory: MerchantCategory.KIOSK, sortOrder: 40, featuredOrder: 40 },
   { name: "Bebidas", slug: "bebidas", commissionCategory: MerchantCategory.KIOSK, sortOrder: 50, featuredOrder: 50 },
   { name: "Súper y almacén", slug: "supermercados", commissionCategory: MerchantCategory.SUPERMARKET, sortOrder: 60, featuredOrder: 60 },
+  { name: "Farmacias", slug: "farmacias", commissionCategory: MerchantCategory.SUPERMARKET, sortOrder: 70, featuredOrder: 70 },
   { name: "Emprendedores", slug: "emprendedores", commissionCategory: MerchantCategory.ENTREPRENEUR, sortOrder: 90 },
 ];
 
@@ -106,6 +107,18 @@ const productCategories: { name: string; slug: string; children: [name: string, 
       ["Perfumería e higiene", "perfumeria"],
       ["Mascotas", "mascotas"],
       ["Bebés", "bebes"],
+    ],
+  },
+  {
+    // Sin medicamentos (ADR 0142).
+    name: "Farmacia",
+    slug: "farmacia",
+    children: [
+      ["Higiene y cuidado personal", "cuidado-personal"],
+      ["Cremas y belleza", "cremas-y-belleza"],
+      ["Primeros auxilios", "primeros-auxilios"],
+      ["Vitaminas y suplementos", "vitaminas-y-suplementos"],
+      ["Bebés y maternidad", "bebes-y-maternidad"],
     ],
   },
 ];
