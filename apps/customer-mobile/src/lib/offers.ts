@@ -1,3 +1,5 @@
+import { formatARSWhole } from "@pedilo/domain";
+
 /**
  * Cómo se cuenta una oferta (ADR 0073): el descuento grande una sola vez y, abajo, a qué aplica con
  * nombres reales. El título que escribió el comercio solo se muestra si agrega algo.
@@ -11,8 +13,13 @@ const plain = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** La etiqueta, con el mínimo si es envío gratis: sin eso promete algo que recién se aclara al pagar. */
+export function offerLabel(offer: { label: string; discountType: string; minSubtotalMinor: number }): string {
+  return offer.discountType === "FREE_DELIVERY" && offer.minSubtotalMinor > 0 ? `${offer.label} desde ${formatARSWhole(offer.minSubtotalMinor)}` : offer.label;
+}
+
 /**
- * El título del comercio repite el descuento («10% off», «10% off en helados») o agrega algo
+ * El título del comercio repite el descuento («10% menos», «10% en helados») o agrega algo
  * («Martes de pizza»). Si trae el mismo número o el mismo descuento, no se muestra.
  */
 export function offerTitleAddsInfo(title: string, label: string): boolean {

@@ -1,5 +1,6 @@
 "use client";
 
+import { AD_IMAGE } from "@pedilo/domain";
 import { type PointerEvent, useRef } from "react";
 
 import { cn } from "@/lib/utils";
@@ -12,15 +13,15 @@ export interface Focus {
 const clamp = (n: number) => Math.min(100, Math.max(0, n));
 
 /**
- * El recorte 2:1 del banner: se arrastra la imagen para encuadrarla. La barra de abajo hace lo mismo
+ * El recorte de la foto del banner (ADR 0140): se arrastra la imagen para encuadrarla. La barra de abajo hace lo mismo
  * con el teclado. Solo se mueve en el eje que sobra.
  */
 export function AdCropFrame({ url, size, focus, onFocus }: { url: string; size: { width: number; height: number } | null; focus: Focus; onFocus: (f: Focus) => void }) {
   const drag = useRef<{ pointer: number; at: number; from: number; overflow: number } | null>(null);
-  const ratio = size ? size.width / size.height : 2;
-  const wide = ratio > 2;
-  // Una imagen que ya es 2:1 no tiene nada que mover.
-  const movable = size !== null && Math.abs(ratio - 2) > 0.02;
+  const ratio = size ? size.width / size.height : AD_IMAGE.aspect;
+  const wide = ratio > AD_IMAGE.aspect;
+  // Una imagen que ya tiene esa forma no tiene nada que mover.
+  const movable = size !== null && Math.abs(ratio - AD_IMAGE.aspect) > 0.02;
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     // Un segundo dedo no toma el arrastre.
@@ -48,14 +49,14 @@ export function AdCropFrame({ url, size, focus, onFocus }: { url: string; size: 
         onPointerUp={up}
         onPointerCancel={up}
         className={cn(
-          "relative aspect-[2/1] w-full overflow-hidden rounded-xl border bg-muted select-none",
+          "relative aspect-[6/5] w-full overflow-hidden rounded-xl border bg-muted select-none",
           movable && "cursor-grab active:cursor-grabbing",
           // A lo ancho, la página se puede seguir desplazando con el dedo.
           movable && (wide ? "touch-pan-y" : "touch-none"),
         )}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- vista previa (blob: o imagen de la API) */}
-        <img src={url} alt="Así queda tu banner" draggable={false} className="size-full object-cover" style={{ objectPosition: `${focus.x}% ${focus.y}%` }} />
+        <img src={url} alt="La foto del banner" draggable={false} className="size-full object-cover" style={{ objectPosition: `${focus.x}% ${focus.y}%` }} />
       </div>
       {movable && (
         <label className="grid gap-1.5 text-sm text-muted-foreground">

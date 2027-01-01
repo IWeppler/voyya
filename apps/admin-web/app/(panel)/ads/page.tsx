@@ -72,7 +72,7 @@ export default function AdsPage({ searchParams }: PageProps<"/ads">) {
           <div>
             <h2 className="font-medium">Destacados en la lista de comercios</h2>
             <p className="text-sm text-muted-foreground">
-              El comercio va en los primeros lugares de la lista de su ciudad, con la etiqueta «Publicidad», mientras está abierto. Lo compra desde su panel, o lo
+              El comercio va en los primeros lugares de la lista de su ciudad, en una tarjeta más grande y con el ícono de potenciado, mientras está abierto. Lo compra desde su panel, o lo
               cargás vos acá y se suma a su liquidación.
             </p>
           </div>
@@ -84,8 +84,7 @@ export default function AdsPage({ searchParams }: PageProps<"/ads">) {
       <div>
         <h2 className="font-medium">Imágenes de ofertas</h2>
         <p className="text-sm text-muted-foreground">
-          La tarjeta de la oferta en el inicio de la app, con la imagen que diseñó el comercio. La franja de abajo la tapa Voyya con el descuento: si hay algo
-          importante ahí, rechazala. No se cobra.
+          La tarjeta de la oferta en el inicio de la app, con la imagen que diseñó el comercio. Arriba a la izquierda va la etiqueta del descuento: si hay algo importante en esa esquina, no conviene aprobarla.
         </p>
       </div>
       <Suspense fallback={<TableSkeleton rows={2} />}>

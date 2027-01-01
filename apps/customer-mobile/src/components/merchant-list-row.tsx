@@ -10,10 +10,11 @@ import { RubroArt } from "@/components/rubro-art";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui";
 import { closedLabel, etaLabel, PRICE_LABEL } from "@/lib/merchant-labels";
+import { offerLabel } from "@/lib/offers";
 import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
 
 /** Envío para la fila: «Gratis» o el precio, sin la palabra; el ícono dice de qué es. */
-function deliveryText(m: CityMerchant): string | null {
+export function deliveryText(m: CityMerchant): string | null {
   if (!m.acceptsDelivery) return null;
   return m.minDeliveryFeeMinor === 0 ? "Gratis" : formatARSWhole(m.minDeliveryFeeMinor ?? 0);
 }
@@ -36,7 +37,6 @@ export const MerchantRow = memo(function MerchantRow({
   merchant: m,
   categorySlug,
   categoryName,
-  sponsored,
   favorite,
   favoritePending,
   onToggleFavorite,
@@ -48,8 +48,6 @@ export const MerchantRow = memo(function MerchantRow({
   merchant: CityMerchant;
   categorySlug: string | undefined;
   categoryName: string | undefined;
-  /** Destacado pago (ADR 0073): lleva «Publicidad», como los banners. */
-  sponsored: boolean;
   favorite: boolean;
   favoritePending: boolean;
   onToggleFavorite: (merchantId: string, favorite: boolean) => void;
@@ -70,11 +68,11 @@ export const MerchantRow = memo(function MerchantRow({
         accessibilityRole="button"
         accessibilityLabel={[
           m.displayName,
-          sponsored ? "publicidad" : null,
           m.rating ? `${rating} estrellas` : null,
           m.isNew ? "nuevo en Voyya" : null,
           m.openNow && m.delayMinutes != null ? "con demora" : null,
           m.openNow ? eta ?? "abierto" : closed,
+          m.offer ? offerLabel(m.offer) : null,
           delivery ? (m.minDeliveryFeeMinor === 0 ? "envío gratis" : `envío ${delivery}`) : null,
         ].filter(Boolean).join(", ")}
         style={({ pressed }) => [styles.merchantMain, { opacity: pressed ? 0.65 : 1 }]}
@@ -88,7 +86,7 @@ export const MerchantRow = memo(function MerchantRow({
           />
           {onPhoto && m.openNow && (
             <View style={[styles.photoTag, { backgroundColor: onPhoto.bg }]}>
-              <Text style={[styles.tagText, { color: onPhoto.fg }]} numberOfLines={1}>{onPhoto.label}</Text>
+              <Text style={[styles.photoTagText, { color: onPhoto.fg }]} numberOfLines={1}>{onPhoto.label}</Text>
             </View>
           )}
         </View>
@@ -104,11 +102,6 @@ export const MerchantRow = memo(function MerchantRow({
             )}
           </View>
           <View style={styles.kindRow}>
-            {sponsored && (
-              <View style={styles.adTag}>
-                <Text style={styles.adText}>Publicidad</Text>
-              </View>
-            )}
             {kind.length > 0 && (
               <Text style={[styles.meta, { color: t.muted }]} numberOfLines={1}>
                 {kind}
@@ -149,7 +142,7 @@ export const MerchantRow = memo(function MerchantRow({
 });
 
 /** Dato con ícono. El envío va sin la palabra: el ícono y el precio alcanzan, y el lector de pantalla lo dice completo. */
-function InfoBit({ icon, label, t, strong, free }: { icon: IconName; label: string; t: Theme; strong?: boolean; free?: boolean }) {
+export function InfoBit({ icon, label, t, strong, free }: { icon: IconName; label: string; t: Theme; strong?: boolean; free?: boolean }) {
   const color = free ? t.success : strong ? t.text : t.muted;
   return (
     <View style={styles.infoBit}>
@@ -176,15 +169,14 @@ const styles = StyleSheet.create({
   merchantMain: { flex: 1, minWidth: 0, flexDirection: "row", gap: space.md },
   favorite: { width: 36, height: 36, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", marginTop: 2 },
   photo: { width: 88, height: 88, borderRadius: radius.md, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  photoTag: { position: "absolute", left: 6, bottom: 6, maxWidth: 76, borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 2 },
+  photoTag: { position: "absolute", left: 3, bottom: 3, maxWidth: 82, borderRadius: radius.pill, paddingHorizontal: 5, paddingVertical: 2 },
+  photoTagText: { fontSize: 10.5, lineHeight: 15, fontWeight: "700", letterSpacing: -0.3 },
   body: { flex: 1, minWidth: 0, gap: 3, paddingTop: 2 },
   top: { flexDirection: "row", alignItems: "center", gap: space.sm },
   name: { flex: 1, fontFamily: font.display, fontSize: 16, fontWeight: "700", letterSpacing: -0.2 },
   rating: { fontSize: 13, fontWeight: "700" },
   kindRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   meta: { flexShrink: 1, fontSize: 13 },
-  adTag: { backgroundColor: "rgba(0,0,0,0.62)", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
-  adText: { color: "#fff", fontSize: 11, fontWeight: "600" },
   info: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md },
   infoBit: { flexDirection: "row", alignItems: "center", gap: 4 },
   infoText: { fontSize: 13 },

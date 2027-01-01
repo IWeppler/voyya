@@ -18,15 +18,11 @@ import { cn } from "@/lib/utils";
 type Image = { url: string; status: keyof typeof PROMO_IMAGE_STATUS_LABELS; rejectionReason: string | null } | null;
 
 const STATUS_VARIANT = { IN_REVIEW: "secondary", APPROVED: "default", REJECTED: "destructive" } as const;
-/** El mismo degradé que la app (offer-row.tsx). */
-const ZONE_FADE =
-  "linear-gradient(to bottom, rgb(10 20 22 / 0), rgb(10 20 22 / 0.12) 15%, rgb(10 20 22 / 0.45) 32%, rgb(10 20 22 / 0.78) 50%, rgb(10 20 22 / 0.92) 70%, rgb(10 20 22 / 0.97))";
-const ZONE_PCT = `${PROMO_IMAGE.textZone * 100}%`;
 
 /**
- * Imagen propia de una oferta para el inicio de la app (ADR 0103). El comercio la diseña como
- * quiera; la vista previa muestra la tarjeta del tamaño de la app y marca la franja de abajo, que
- * tapa Voyya con el descuento y el nombre del comercio. Cada imagen nueva pasa por revisión.
+ * Imagen propia de una oferta para el inicio de la app (ADR 0103, ADR 0140). Se ve entera:
+ * Voyya pone la etiqueta con el descuento arriba a la izquierda y el resto de los datos abajo de la foto.
+ * Cada imagen nueva pasa por revisión.
  */
 export function PromotionImageCard({
   image,
@@ -37,7 +33,7 @@ export function PromotionImageCard({
   remove,
 }: {
   image: Image;
-  /** El descuento como lo escribe la app: «20% off». */
+  /** El descuento como lo escribe la app: «20% menos». */
   label: string;
   /** Mínimo, tope y a qué aplica: también los pone la app (ADR 0128). */
   conditions: string;
@@ -53,7 +49,6 @@ export function PromotionImageCard({
   const [fileError, setFileError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [focus, setFocus] = useState({ x: 50, y: 50 });
-  const [guide, setGuide] = useState(true);
   useEffect(() => () => (preview ? URL.revokeObjectURL(preview.url) : undefined), [preview]);
 
   // Al guardar bien, la imagen local ya es la del servidor: se suelta la vista previa.
@@ -115,8 +110,8 @@ export function PromotionImageCard({
           {image && !preview && <Badge variant={STATUS_VARIANT[image.status]}>{PROMO_IMAGE_STATUS_LABELS[image.status]}</Badge>}
         </CardTitle>
         <CardDescription className="max-w-[65ch] text-pretty">
-          Diseñala como quieras: con tu foto, en Canva o con un diseñador. La franja de abajo la ocupa Voyya con el descuento, sus condiciones y el nombre de
-          tu comercio, así que no pongas nada importante ahí. La revisamos en segundos y aparece sola.
+          Una buena foto de lo que está en oferta alcanza. El descuento va en una etiqueta arriba a la izquierda, y el precio y el nombre de tu comercio, debajo.
+          La revisamos en segundos y aparece sola.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_auto]">
@@ -188,9 +183,9 @@ export function PromotionImageCard({
           <input type="hidden" name="focusY" value={focus.y} />
 
           <ul className="grid gap-1.5 text-sm text-pretty text-muted-foreground">
-            <li>Lo de arriba es tuyo: tu foto, tu logo o el texto que quieras.</li>
-            <li>No escribas el descuento en la imagen: lo pone Voyya abajo y siempre coincide con lo que se cobra.</li>
-            <li>Usá letras grandes: la tarjeta mide como un tercio de la pantalla de un celular.</li>
+            <li>Dejá libre la esquina de arriba a la izquierda: ahí va la etiqueta.</li>
+            <li>No escribas el descuento en la imagen: lo pone Voyya y siempre coincide con lo que se cobra.</li>
+            <li>No uses afiches ni logos de otras marcas.</li>
           </ul>
 
           {removeError && <p className="text-sm text-destructive">{removeError}</p>}
@@ -216,29 +211,20 @@ export function PromotionImageCard({
         </form>
 
         <aside className="grid justify-items-center gap-3 lg:sticky lg:top-[calc(5rem+var(--strip,0px))]">
-          <OfferPreview imageUrl={shownUrl} focus={preview ? focus : null} label={label} conditions={conditions} merchantName={merchantName} guide={guide} />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={guide} onChange={(e) => setGuide(e.target.checked)} className="size-4 accent-primary" />
-            Marcar la franja de Voyya
-          </label>
+          <OfferPreview imageUrl={shownUrl} focus={preview ? focus : null} label={label} conditions={conditions} merchantName={merchantName} />
         </aside>
       </CardContent>
     </Card>
   );
 }
 
-/**
- * La tarjeta como la ve el cliente, al tamaño de un celular: la imagen 2:1 y, en la franja de abajo,
- * el degradé con el descuento y el comercio (los mismos valores que usa la app). Con la guía, la
- * franja queda marcada para que se vea qué parte de la imagen se tapa.
- */
+/** La oferta como la ve el cliente en «Hoy pagás menos» (ADR 0140, offer-row.tsx), al tamaño de un celular. */
 export function OfferPreview({
   imageUrl,
   focus,
   label,
   conditions,
   merchantName,
-  guide,
   caption = "Así se ve en el inicio de la app.",
 }: {
   imageUrl: string | null;
@@ -247,34 +233,22 @@ export function OfferPreview({
   /** Mínimo, tope y a qué aplica: también los pone la app (ADR 0128). */
   conditions: string;
   merchantName: string;
-  guide: boolean;
   caption?: string;
 }) {
   return (
-    <figure className="grid w-[21rem] gap-2 max-sm:w-full">
-      <div className="relative aspect-[2/1] overflow-hidden rounded-2xl bg-muted" aria-hidden>
-        {imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:) o la ya subida
-          <img src={imageUrl} alt="" className="size-full object-cover" style={focus ? { objectPosition: `${focus.x}% ${focus.y}%` } : undefined} />
-        ) : (
-          <div className="flex size-full items-start justify-center pt-8 text-xs text-muted-foreground">{guide ? "Tu imagen va acá" : null}</div>
-        )}
-        <div className="absolute inset-x-0 bottom-0 flex flex-col justify-end" style={{ height: `calc(${ZONE_PCT} + 1.5rem)` }}>
-          <div className="absolute inset-0" style={{ backgroundImage: ZONE_FADE }} />
-          <div className="relative px-4 pb-2">
-            <p className="truncate font-heading text-[22px] leading-tight font-extrabold tracking-tight text-white">{label}</p>
-            <p className="truncate text-[13px] leading-4 font-bold text-white">{conditions}</p>
-            <p className="truncate text-xs font-semibold text-white/90">{merchantName}</p>
-          </div>
+    <figure className="grid w-[21rem] gap-3 max-sm:w-full">
+      <div aria-hidden>
+        <div className="relative aspect-[326/184] overflow-hidden rounded-[20px] bg-muted">
+          {imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:) o la ya subida
+            <img src={imageUrl} alt="" className="size-full object-cover" style={focus ? { objectPosition: `${focus.x}% ${focus.y}%` } : undefined} />
+          ) : (
+            <div className="flex size-full items-center justify-center text-xs text-muted-foreground">Tu imagen va acá</div>
+          )}
+          <span className="absolute top-3 left-3 max-w-[calc(100%-1.5rem)] truncate rounded-full bg-[#CC3914] px-3 py-1.5 text-[15px] leading-5 font-bold text-white">{label}</span>
         </div>
-        {guide && (
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 border-t-2 border-dashed border-white/90 bg-[repeating-linear-gradient(135deg,rgb(255_255_255/0.14)_0_6px,transparent_6px_12px)]"
-            style={{ height: ZONE_PCT }}
-          >
-            <span className="absolute -top-2.5 right-2 rounded bg-white px-1.5 py-px text-[10px] font-semibold text-black">Franja de Voyya</span>
-          </div>
-        )}
+        <p className="pt-3 text-[17px] leading-tight font-bold text-pretty">{conditions}</p>
+        <p className="truncate pt-0.5 text-[13px] text-muted-foreground">{merchantName}</p>
       </div>
       <figcaption className="text-center text-xs text-pretty text-muted-foreground">{caption}</figcaption>
     </figure>

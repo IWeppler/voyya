@@ -81,7 +81,7 @@ describe("promociones del comercio (ADR 0030)", () => {
     const offer = await promo({ kind: "OFFER", title: "20% en pizzas", discountType: "PERCENT", value: 20, productIds: [pizza] });
     expect(offer.statusCode).toBe(201);
     offerId = offer.json().id;
-    expect(offer.json()).toMatchObject({ label: "20% off", productIds: [pizza], live: true, code: null, perCustomerLimit: null });
+    expect(offer.json()).toMatchObject({ label: "20% menos", productIds: [pizza], live: true, code: null, perCustomerLimit: null });
 
     const coupon = await promo({ kind: "COUPON", code: " bienvenida 30 ", title: "Bienvenida", discountType: "PERCENT", value: 30 });
     expect(coupon.json()).toMatchObject({ code: "BIENVENIDA30", perCustomerLimit: 1, productIds: null });
@@ -103,9 +103,11 @@ describe("promociones del comercio (ADR 0030)", () => {
     const menu = (await req("GET", "/v1/public/merchants/pizzeria-promo")).json();
     expect(menu.offers.map((o: { title: string }) => o.title)).toEqual(["20% en pizzas"]);
     const list = (await req("GET", "/v1/public/cities/tostado/merchants")).json() as Array<{ offer: { label: string } | null }>;
-    expect(list[0]!.offer).toMatchObject({ label: "20% off" });
+    expect(list[0]!.offer).toMatchObject({ label: "20% menos" });
     const banner = (await req("GET", "/v1/public/cities/tostado/offers")).json();
     expect(banner).toEqual([expect.objectContaining({ merchant: expect.objectContaining({ slug: "pizzeria-promo" }), offer: expect.objectContaining({ title: "20% en pizzas" }) })]);
+    // Alcanza a un solo producto: el toque lo abre (ADR 0140).
+    expect(banner[0]).toMatchObject({ product: { productId: pizza, priceFrom: false }, photoUrl: null });
     expect(JSON.stringify([menu, list, banner])).not.toContain("BIENVENIDA30");
   });
 
@@ -118,7 +120,7 @@ describe("promociones del comercio (ADR 0030)", () => {
       subtotalMinor: 1_950_000,
       discountMinor: 360_000,
       totalMinor: 1_590_000,
-      promotion: { title: "20% en pizzas", label: "20% off", code: null },
+      promotion: { title: "20% en pizzas", label: "20% menos", code: null },
     });
     const orders = (await req("GET", `/v1/merchants/${merchantId}/orders?scope=active`, { token: owner })).json() as Array<{
       id: string;
@@ -244,7 +246,7 @@ describe("promos de Voyya (ADR 0047)", () => {
 
   it("bienvenida: se suma a la oferta del comercio, solo en el primer pedido, y se acredita al completarse", async () => {
     const welcome = (await platform({ kind: "WELCOME", title: "Bienvenida Voyya", benefit: "FIXED", value: 100_000 })).json();
-    expect(welcome).toMatchObject({ label: "$ 1.000 off", perCustomerLimit: 1, live: true });
+    expect(welcome).toMatchObject({ label: "$ 1.000 menos", perCustomerLimit: 1, live: true });
     const offer = (await promo({ kind: "OFFER", title: "10% en todo", discountType: "PERCENT", value: 10 })).json();
 
     const customer = await newCustomer();
@@ -254,7 +256,7 @@ describe("promos de Voyya (ADR 0047)", () => {
       discountMinor: 90_000,
       platformDiscountMinor: 100_000,
       totalMinor: 710_000,
-      platformPromotion: { title: "Bienvenida Voyya", label: "$ 1.000 off" },
+      platformPromotion: { title: "Bienvenida Voyya", label: "$ 1.000 menos" },
     });
 
     const before = await balance();
@@ -434,7 +436,7 @@ describe("imagen propia de la oferta (ADR 0103)", () => {
 
     const queue = (await req("GET", "/v1/admin/promotion-images?status=IN_REVIEW", { token: admin })).json();
     expect(queue.map((q: { promotionId: string }) => q.promotionId)).toContain(offer.id);
-    expect(queue.find((q: { promotionId: string }) => q.promotionId === offer.id)).toMatchObject({ label: "60% off", merchant: { name: "Pizzería Promo" } });
+    expect(queue.find((q: { promotionId: string }) => q.promotionId === offer.id)).toMatchObject({ label: "60% menos", merchant: { name: "Pizzería Promo" } });
 
     const approved = await req("POST", `/v1/admin/promotion-images/${offer.id}/approve`, { token: admin });
     expect(approved.json().image.status).toBe("APPROVED");

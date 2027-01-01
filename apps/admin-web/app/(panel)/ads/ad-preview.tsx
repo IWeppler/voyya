@@ -1,33 +1,27 @@
-import { AD_ISSUE_TEXT, type AdIssue, PROMO_IMAGE } from "@pedilo/domain";
+import { AD_ISSUE_TEXT, type AdIssue } from "@pedilo/domain";
 import { Sparkles } from "reicon-react";
 
-/** Un banner como en la app: 2:1, sin nada encima («Publicidad» va debajo, ADR 0107). */
+/** La foto de un banner, entera: el nombre, el precio y el botón los pone la app al lado (ADR 0140). */
 export function BannerPreview({ imageUrl, title }: { imageUrl: string | null; title: string }) {
   return (
-    <div className="relative aspect-[2/1] w-full overflow-hidden rounded-xl border bg-muted">
+    <div className="relative aspect-[6/5] w-full overflow-hidden rounded-xl border bg-muted">
       {/* eslint-disable-next-line @next/next/no-img-element -- imagen de la API */}
       {imageUrl && <img src={imageUrl} alt={title} className="size-full object-cover" />}
     </div>
   );
 }
 
-/** El mismo degradé que la app (offer-row.tsx). */
-const ZONE_FADE =
-  "linear-gradient(to bottom, rgb(10 20 22 / 0), rgb(10 20 22 / 0.12) 15%, rgb(10 20 22 / 0.45) 32%, rgb(10 20 22 / 0.78) 50%, rgb(10 20 22 / 0.92) 70%, rgb(10 20 22 / 0.97))";
-
-/** La imagen de una oferta como en la app: 2:1 y el descuento en la franja de abajo, marcada. */
+/** La oferta como en «Hoy pagás menos»: la imagen con la etiqueta del descuento y, debajo, el resto. */
 export function PromoPreview({ imageUrl, title, label, conditions, merchantName }: { imageUrl: string; title: string; label: string; conditions: string; merchantName: string }) {
-  const zone = `${PROMO_IMAGE.textZone * 100}%`;
   return (
-    <div className="relative aspect-[2/1] w-full overflow-hidden rounded-xl border bg-muted">
-      {/* eslint-disable-next-line @next/next/no-img-element -- imagen de la API */}
-      <img src={imageUrl} alt={`Imagen de la oferta «${title}»`} className="size-full object-cover" />
-      <div className="absolute inset-x-0 bottom-0 flex flex-col justify-end px-4 pb-2" style={{ height: `calc(${zone} + 1.5rem)`, backgroundImage: ZONE_FADE }}>
-        <p className="truncate text-[22px] leading-tight font-extrabold tracking-tight text-white">{label}</p>
-        <p className="truncate text-[13px] leading-4 font-bold text-white">{conditions}</p>
-        <p className="truncate text-xs font-semibold text-white/90">{merchantName}</p>
+    <div>
+      <div className="relative aspect-[2/1] w-full overflow-hidden rounded-xl border bg-muted">
+        {/* eslint-disable-next-line @next/next/no-img-element -- imagen de la API */}
+        <img src={imageUrl} alt={`Imagen de la oferta «${title}»`} className="size-full object-cover" />
+        <span className="absolute top-3 left-3 max-w-[calc(100%-1.5rem)] truncate rounded-full bg-[#CC3914] px-3 py-1 text-sm font-bold text-white">{label}</span>
       </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 border-t-2 border-dashed border-white/80" style={{ height: zone }} />
+      <p className="pt-2 font-medium text-pretty">{conditions}</p>
+      <p className="truncate text-sm text-muted-foreground">{merchantName}</p>
     </div>
   );
 }

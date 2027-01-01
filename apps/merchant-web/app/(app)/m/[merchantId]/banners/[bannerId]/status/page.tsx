@@ -100,7 +100,7 @@ async function Status({ params, searchParams }: Pick<Props, "params" | "searchPa
     <Card className="max-w-2xl">
       {view.refreshMs && <AutoRefresh everyMs={view.refreshMs} />}
       <CardContent className="grid gap-5">
-        <div className="aspect-[2/1] w-full overflow-hidden rounded-xl border bg-muted">
+        <div className="aspect-[6/5] w-full max-w-xs overflow-hidden rounded-xl border bg-muted">
           {/* eslint-disable-next-line @next/next/no-img-element -- imagen de la API */}
           {banner.imageUrl && <img src={banner.imageUrl} alt={banner.title} className="size-full object-cover" />}
         </div>

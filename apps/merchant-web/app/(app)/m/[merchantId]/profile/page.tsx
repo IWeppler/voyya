@@ -69,7 +69,7 @@ async function Profile({
         <CardContent className="grid gap-6">
           <ImageUpload
             label="Logo"
-            hint="Cuadrado, se recorta al centro."
+            hint="Es tu foto de perfil: poné el logo de tu comercio, no un plato. Cuadrado, se recorta al centro."
             currentUrl={merchant.logoUrl}
             upload={uploadMerchantImage.bind(null, merchant.id, "logo")}
             remove={removeMerchantImage.bind(null, merchant.id, "logo")}

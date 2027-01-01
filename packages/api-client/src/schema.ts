@@ -7342,8 +7342,20 @@ export interface paths {
                             homemade: boolean;
                             /** @description Tiene envío gratis vigente (sección del inicio, ADR 0073) */
                             freeDelivery: boolean;
-                            /** @description Destacado pago ahora (ADR 0073): va primero en la lista con «Publicidad», en este orden. Null si no. Solo abiertos */
+                            /** @description Destacado pago ahora (ADR 0073): va primero en la lista, marcado como potenciado. Null si no. Solo abiertos */
                             featuredRank: number | null;
+                            /** @description Solo los destacados: hasta 3 productos con foto, para su tarjeta (ADR 0140) */
+                            featuredProducts: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                imageUrl: string | null;
+                                fromPriceMinor: number;
+                                /** @description Sus opciones tienen precios distintos: el precio es «desde» */
+                                priceFrom: boolean;
+                            }[];
+                            /** @description Puesto por clientes distintos en 14 días (ADR 0140). Null si no llega al mínimo, si en la ciudad no alcanza para un ranking o si se pidió con filtros */
+                            popularRank: number | null;
                             /** @description Tipos de producto que tiene disponibles, para las subcategorías del inicio (ADR 0130) */
                             productCategoryIds: string[];
                             /** @description Su oferta vigente más llamativa (ADR 0030); null si no tiene */
@@ -7523,6 +7535,18 @@ export interface paths {
                                 /** @description Imagen propia del comercio, 2:1, aprobada por Voyya (ADR 0103). El descuento va encima, abajo */
                                 imageUrl: string | null;
                             };
+                            /** @description El producto, si la oferta alcanza a uno solo: el toque lo abre (ADR 0140) */
+                            product: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                imageUrl: string | null;
+                                fromPriceMinor: number;
+                                /** @description Sus opciones tienen precios distintos: el precio es «desde» */
+                                priceFrom: boolean;
+                            } | null;
+                            /** @description Foto de un producto en oferta; null si ninguno tiene o si es en todo el menú */
+                            photoUrl: string | null;
                         }[];
                     };
                 };
@@ -22947,7 +22971,7 @@ export interface paths {
                                 } | null;
                                 promotion: {
                                     title: string;
-                                    /** @description «20% off», «Envío gratis» */
+                                    /** @description «20% menos», «Envío gratis» */
                                     label: string;
                                     /** @description Código del cupón, si fue uno */
                                     code: string | null;
@@ -23280,7 +23304,7 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off», «Envío gratis» */
+                                /** @description «20% menos», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
@@ -23900,7 +23924,7 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off», «Envío gratis» */
+                                /** @description «20% menos», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
@@ -24884,7 +24908,7 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off», «Envío gratis» */
+                                /** @description «20% menos», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
@@ -25251,7 +25275,7 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off», «Envío gratis» */
+                                /** @description «20% menos», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
@@ -25666,7 +25690,7 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off», «Envío gratis» */
+                                /** @description «20% menos», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
@@ -25981,7 +26005,7 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off», «Envío gratis» */
+                                /** @description «20% menos», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
@@ -26341,7 +26365,7 @@ export interface paths {
                                 } | null;
                                 promotion: {
                                     title: string;
-                                    /** @description «20% off», «Envío gratis» */
+                                    /** @description «20% menos», «Envío gratis» */
                                     label: string;
                                     /** @description Código del cupón, si fue uno */
                                     code: string | null;
@@ -26708,7 +26732,7 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off», «Envío gratis» */
+                                /** @description «20% menos», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
@@ -27260,7 +27284,7 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off», «Envío gratis» */
+                                /** @description «20% menos», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
@@ -27693,7 +27717,7 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off», «Envío gratis» */
+                                /** @description «20% menos», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
@@ -28264,7 +28288,7 @@ export interface paths {
                             value: number;
                             /** @description Solo N×M: cuántas paga */
                             payQuantity: number | null;
-                            /** @description «20% off», «$ 2.000 off», «2x1» */
+                            /** @description «20% menos», «$ 2.000 menos», «2x1» */
                             label: string;
                             /** @description null = todo el menú */
                             productIds: string[] | null;
@@ -28459,7 +28483,7 @@ export interface paths {
                             value: number;
                             /** @description Solo N×M: cuántas paga */
                             payQuantity: number | null;
-                            /** @description «20% off», «$ 2.000 off», «2x1» */
+                            /** @description «20% menos», «$ 2.000 menos», «2x1» */
                             label: string;
                             /** @description null = todo el menú */
                             productIds: string[] | null;
@@ -28668,7 +28692,7 @@ export interface paths {
                             value: number;
                             /** @description Solo N×M: cuántas paga */
                             payQuantity: number | null;
-                            /** @description «20% off», «$ 2.000 off», «2x1» */
+                            /** @description «20% menos», «$ 2.000 menos», «2x1» */
                             label: string;
                             /** @description null = todo el menú */
                             productIds: string[] | null;
@@ -28851,7 +28875,7 @@ export interface paths {
                             value: number;
                             /** @description Solo N×M: cuántas paga */
                             payQuantity: number | null;
-                            /** @description «20% off», «$ 2.000 off», «2x1» */
+                            /** @description «20% menos», «$ 2.000 menos», «2x1» */
                             label: string;
                             /** @description null = todo el menú */
                             productIds: string[] | null;
@@ -29017,7 +29041,7 @@ export interface paths {
                             value: number;
                             /** @description Solo N×M: cuántas paga */
                             payQuantity: number | null;
-                            /** @description «20% off», «$ 2.000 off», «2x1» */
+                            /** @description «20% menos», «$ 2.000 menos», «2x1» */
                             label: string;
                             /** @description null = todo el menú */
                             productIds: string[] | null;
@@ -29353,7 +29377,7 @@ export interface paths {
                             value: number;
                             /** @description Solo N×M: cuántas paga */
                             payQuantity: number | null;
-                            /** @description «20% off», «$ 2.000 off», «2x1» */
+                            /** @description «20% menos», «$ 2.000 menos», «2x1» */
                             label: string;
                             /** @description null = todo el menú */
                             productIds: string[] | null;
@@ -29539,7 +29563,7 @@ export interface paths {
                             value: number;
                             /** @description Solo N×M: cuántas paga */
                             payQuantity: number | null;
-                            /** @description «20% off», «$ 2.000 off», «2x1» */
+                            /** @description «20% menos», «$ 2.000 menos», «2x1» */
                             label: string;
                             /** @description null = todo el menú */
                             productIds: string[] | null;
@@ -29709,7 +29733,7 @@ export interface paths {
                             benefit: "PERCENT" | "FIXED" | "FREE_DELIVERY";
                             /** @description Porcentaje (1–90), monto en centavos o 0 en envío gratis */
                             value: number;
-                            /** @description «20% off», «$ 2.000 off», «Envío gratis» */
+                            /** @description «20% menos», «$ 2.000 menos», «Envío gratis» */
                             label: string;
                             minSubtotalMinor: number;
                             maxDiscountMinor: number | null;
@@ -29880,7 +29904,7 @@ export interface paths {
                             benefit: "PERCENT" | "FIXED" | "FREE_DELIVERY";
                             /** @description Porcentaje (1–90), monto en centavos o 0 en envío gratis */
                             value: number;
-                            /** @description «20% off», «$ 2.000 off», «Envío gratis» */
+                            /** @description «20% menos», «$ 2.000 menos», «Envío gratis» */
                             label: string;
                             minSubtotalMinor: number;
                             maxDiscountMinor: number | null;
@@ -30063,7 +30087,7 @@ export interface paths {
                             benefit: "PERCENT" | "FIXED" | "FREE_DELIVERY";
                             /** @description Porcentaje (1–90), monto en centavos o 0 en envío gratis */
                             value: number;
-                            /** @description «20% off», «$ 2.000 off», «Envío gratis» */
+                            /** @description «20% menos», «$ 2.000 menos», «Envío gratis» */
                             label: string;
                             minSubtotalMinor: number;
                             maxDiscountMinor: number | null;
@@ -30854,6 +30878,20 @@ export interface paths {
                             imageUrl: string | null;
                             /** @description Cuándo termina la oferta: la publicidad no puede durar más */
                             endsAt: string | null;
+                            /** @description Lo que escribe la app al lado de la foto (ADR 0140) */
+                            copy: {
+                                title: string;
+                                /** @description «$ 18.500», «2 por $ 4.200» */
+                                price: string | null;
+                                /** @description El comercio o, si se promociona el comercio, su rubro */
+                                detail: string;
+                                /** @description Mínimo de compra y tope de la oferta */
+                                terms: string | null;
+                                /** @enum {string} */
+                                cta: "Pedir" | "Ver tienda";
+                                /** @description Promociona una oferta: va en coral */
+                                offer: boolean;
+                            };
                         }[];
                     };
                 };
@@ -35034,7 +35072,7 @@ export interface paths {
         };
         /**
          * Banners vigentes de la ciudad
-         * @description Se muestran con la etiqueta «Publicidad».
+         * @description Se muestran con el ícono de potenciado, que explica que el comercio paga por aparecer.
          */
         get: {
             parameters: {
@@ -35064,6 +35102,20 @@ export interface paths {
                             };
                             /** @description El producto que abre el toque; null = el comercio */
                             productId: string | null;
+                            /** @description Lo que escribe la app al lado de la foto (ADR 0140) */
+                            copy: {
+                                title: string;
+                                /** @description «$ 18.500», «2 por $ 4.200» */
+                                price: string | null;
+                                /** @description El comercio o, si se promociona el comercio, su rubro */
+                                detail: string;
+                                /** @description Mínimo de compra y tope de la oferta */
+                                terms: string | null;
+                                /** @enum {string} */
+                                cta: "Pedir" | "Ver tienda";
+                                /** @description Promociona una oferta: va en coral */
+                                offer: boolean;
+                            };
                         }[];
                     };
                 };

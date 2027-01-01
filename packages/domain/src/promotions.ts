@@ -134,11 +134,11 @@ export function splitMerchantDiscount(discountType: DiscountType | null | undefi
 /** Etiqueta del envío gratis del comercio: la copia que guarda el pedido permite reconocerlo. */
 export const FREE_DELIVERY_LABEL = "Envío gratis";
 
-/** «20% off», «$2.000 off», «2x1», «Envío gratis». */
+/** «20% menos», «$ 2.000 menos», «2x1», «Envío gratis». */
 export function discountLabel(rule: Pick<PromotionRule, "discountType" | "value" | "payQuantity">): string {
   if (rule.discountType === DiscountType.FREE_DELIVERY) return FREE_DELIVERY_LABEL;
   if (rule.discountType === DiscountType.NXM) return `${rule.value}x${rule.payQuantity ?? rule.value}`;
-  return rule.discountType === DiscountType.PERCENT ? `${rule.value}% off` : `${formatARSWhole(rule.value)} off`;
+  return rule.discountType === DiscountType.PERCENT ? `${rule.value}% menos` : `${formatARSWhole(rule.value)} menos`;
 }
 
 /**
@@ -151,6 +151,31 @@ export function offerUnitPrice(rule: PromotionRule, productId: string, unitPrice
   const off = Number(divideRoundHalfUp(BigInt(unitPriceMinor) * BigInt(rule.value), BigInt(100)));
   return unitPriceMinor - (rule.maxDiscountMinor !== null ? Math.min(off, rule.maxDiscountMinor) : off);
 }
+
+/** Lo que se termina pagando por un producto con una oferta: «2 por $ 4.200, antes $ 8.400» (ADR 0140). */
+export interface OfferDeal {
+  /** Cuántas unidades hay que llevar: 1, o N en un N×M. */
+  quantity: number;
+  wasMinor: number;
+  priceMinor: number;
+}
+
+/**
+ * El precio que la oferta deja en un producto pedido solo, con la misma cuenta que el pedido. `null`
+ * si con ese producto no alcanza (mínimo de compra), si no lo incluye o si es envío gratis.
+ */
+export function offerDeal(rule: PromotionRule, productId: string, unitPriceMinor: number): OfferDeal | null {
+  if (rule.discountType === DiscountType.FREE_DELIVERY) return null;
+  const quantity = rule.discountType === DiscountType.NXM ? rule.value : 1;
+  const wasMinor = unitPriceMinor * quantity;
+  const r = evaluatePromotion(rule, [{ productId, totalMinor: wasMinor, quantity }]);
+  if (!r.ok || r.discountMinor <= 0 || r.discountMinor >= wasMinor) return null;
+  return { quantity, wasMinor, priceMinor: wasMinor - r.discountMinor };
+}
+
+/** «$ 28.000», «2 por $ 4.200», «Desde $ 7.200». */
+export const dealPrice = (deal: Pick<OfferDeal, "quantity" | "priceMinor">, from = false): string =>
+  `${from ? "Desde " : ""}${deal.quantity > 1 ? `${deal.quantity} por ` : ""}${formatARSWhole(deal.priceMinor)}`;
 
 /** Código de cupón normalizado: mayúsculas, sin espacios. */
 export const normalizeCouponCode = (code: string) => code.trim().toUpperCase().replace(/\s+/g, "");
@@ -197,10 +222,10 @@ export function evaluatePlatformPromotion(
   return discount > 0 ? { ok: true, discountMinor: discount } : { ok: false, reason: "NOTHING_TO_DISCOUNT" };
 }
 
-/** «20% off», «$ 2.000 off», «Envío gratis». */
+/** «20% menos», «$ 2.000 menos», «Envío gratis». */
 export function platformDiscountLabel(rule: Pick<PlatformPromotionRule, "benefit" | "value">): string {
   if (rule.benefit === PlatformBenefit.FREE_DELIVERY) return "Envío gratis";
-  return rule.benefit === PlatformBenefit.PERCENT ? `${rule.value}% off` : `${formatARSWhole(rule.value)} off`;
+  return rule.benefit === PlatformBenefit.PERCENT ? `${rule.value}% menos` : `${formatARSWhole(rule.value)} menos`;
 }
 
 /** «En todo el menú», «En Muzzarella», «En Muzzarella y Napolitana», «En Muzzarella y 3 productos más». */
@@ -224,11 +249,10 @@ export const offerConditions = (o: { minSubtotalMinor: number; maxDiscountMinor?
   [offerTerms(o), offerScope(o.productNames)].filter(Boolean).join(" · ");
 
 /**
- * Imagen propia de una oferta en el inicio de la app (ADR 0103): 2:1. La franja de abajo
- * (`textZone`, fracción del alto) la tapa la app con el descuento, sus condiciones y el nombre del comercio; el
- * resto es del comercio. La usan la app y la vista previa del panel, para que coincidan.
+ * Imagen propia de una oferta en el inicio de la app (ADR 0103): 2:1. Se ve entera: la app pone el descuento en
+ * una etiqueta arriba a la izquierda y el resto de los datos debajo de la foto (ADR 0140).
  */
-export const PROMO_IMAGE = { aspect: 2, textZone: 0.45, minWidth: 720, minHeight: 360, recommendedWidth: 1080, recommendedHeight: 540, maxBytes: 2 * 1024 * 1024 } as const;
+export const PROMO_IMAGE = { aspect: 2, minWidth: 720, minHeight: 360, recommendedWidth: 1080, recommendedHeight: 540, maxBytes: 2 * 1024 * 1024 } as const;
 
 /** Lo que dice la revisión de la imagen, para el comercio y el admin. */
 export const PROMO_IMAGE_STATUS_LABELS = { IN_REVIEW: "En revisión", APPROVED: "Aprobada", REJECTED: "Rechazada" } as const;

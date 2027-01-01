@@ -19,7 +19,7 @@ export interface AdToReview {
   image: Buffer;
   merchantName: string;
   category: string;
-  /** Solo en una oferta: lo que la app escribe encima («20% off»). */
+  /** Solo en una oferta: lo que la app escribe encima («20% menos»). */
   label: string | null;
 }
 

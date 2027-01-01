@@ -9,8 +9,8 @@ import { fittedRow, useDesktop, useScreenWidth } from "@/lib/screen-width";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 /**
- * Fila de comercios del inicio (ADR 0073): «Comercios destacados» y «Abiertos ahora».
- * La portada manda; abajo el nombre y una sola línea con lo que hace distinta a la sección.
+ * Fila de comercios del inicio (ADR 0073, ADR 0140): «Populares», «Para conocer hoy» y, de madrugada,
+ * «Abiertos ahora». La portada manda, con la foto de perfil encima; abajo el nombre y una sola línea.
  */
 export function MerchantShelf({
   title,
@@ -19,7 +19,6 @@ export function MerchantShelf({
   icon,
   note,
   onOpen,
-  sponsored = false,
 }: {
   title: string;
   lede?: string;
@@ -28,8 +27,6 @@ export function MerchantShelf({
   /** Lo que dice la sección de cada comercio, debajo del nombre. */
   note: (m: CityMerchant) => string | null;
   onOpen: (slug: string) => void;
-  /** Lugar pago: cada tarjeta lleva «Publicidad», como los banners (ADR 0073). */
-  sponsored?: boolean;
 }) {
   const t = useTheme();
   if (merchants.length === 0) return null;
@@ -41,24 +38,21 @@ export function MerchantShelf({
         </Text>
         {lede ? <Text style={[styles.lede, { color: t.muted }]}>{lede}</Text> : null}
       </View>
-      <MerchantCards merchants={merchants} icon={icon} note={note} onOpen={onOpen} sponsored={sponsored} />
+      <MerchantCards merchants={merchants} icon={icon} note={note} onOpen={onOpen} />
     </View>
   );
 }
 
-/** Las tarjetas solas: la portada manda; abajo el nombre y una línea. */
-export function MerchantCards({
+function MerchantCards({
   merchants,
   icon,
   note,
   onOpen,
-  sponsored = false,
 }: {
   merchants: CityMerchant[];
   icon: IconName;
   note: (m: CityMerchant) => string | null;
   onOpen: (slug: string) => void;
-  sponsored?: boolean;
 }) {
   const t = useTheme();
   const screen = useScreenWidth();
@@ -74,16 +68,11 @@ export function MerchantCards({
             key={m.id}
             onPress={() => onOpen(m.slug)}
             accessibilityRole="button"
-            accessibilityLabel={`${sponsored ? "Publicidad: " : ""}${m.displayName}${line ? `. ${line}` : ""}`}
+            accessibilityLabel={`${m.displayName}${line ? `. ${line}` : ""}`}
             style={({ pressed }) => [styles.card, { width, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
           >
             <View style={[styles.cover, { width, backgroundColor: t.surface }]}>
-              <Photo small url={m.coverUrl ?? m.logoUrl} style={StyleSheet.absoluteFill} fallback={<Icon name={icon} size={30} color={t.muted} />} />
-              {sponsored && (
-                <View style={styles.sponsored}>
-                  <Text style={styles.sponsoredText}>Publicidad</Text>
-                </View>
-              )}
+              <Photo url={m.coverUrl ?? m.logoUrl} style={StyleSheet.absoluteFill} fallback={<Icon name={icon} size={30} color={t.muted} />} />
               {m.coverUrl && m.logoUrl && (
                 <View style={[styles.logo, { backgroundColor: t.surface, borderColor: t.background }]}>
                   <Photo small url={m.logoUrl} style={StyleSheet.absoluteFill} />
@@ -105,19 +94,17 @@ export function MerchantCards({
   );
 }
 
-const CARD = 196;
+const CARD = 236;
 
 const styles = StyleSheet.create({
-  sponsored: { position: "absolute", top: space.sm, left: space.sm, backgroundColor: "rgba(0,0,0,0.6)", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  sponsoredText: { color: "#fff", fontSize: 11, fontWeight: "600" },
-  section: { marginTop: space.xl, gap: space.md },
+  section: { marginTop: space.xl + space.sm, gap: space.md },
   header: { paddingHorizontal: space.lg, gap: 2 },
-  title: { fontFamily: font.display, fontSize: 21, fontWeight: "700", letterSpacing: -0.3 },
+  title: { fontFamily: font.display, fontSize: 24, lineHeight: 28, fontWeight: "800", letterSpacing: -0.5 },
   lede: { fontSize: 14 },
   row: { gap: space.md, paddingHorizontal: space.lg },
   card: { gap: 4 },
-  cover: { aspectRatio: 7 / 4, borderRadius: radius.md, overflow: "hidden", alignItems: "center", justifyContent: "center", marginBottom: space.xs },
-  logo: { position: "absolute", left: space.sm, bottom: space.sm, width: 36, height: 36, borderRadius: radius.pill, overflow: "hidden", borderWidth: 2 },
+  cover: { aspectRatio: 236 / 126, borderRadius: 16, overflow: "hidden", alignItems: "center", justifyContent: "center", marginBottom: space.xs },
+  logo: { position: "absolute", left: 10, bottom: 10, width: 46, height: 46, borderRadius: radius.pill, overflow: "hidden", borderWidth: 2 },
   name: { fontSize: 16, fontWeight: "700" },
   note: { fontSize: 13 },
 });

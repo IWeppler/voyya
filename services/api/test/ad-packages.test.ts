@@ -120,7 +120,7 @@ describe("publicidad por paquetes (ADR 0106)", () => {
 
     const fromSubject = () => mine("PUT", `/banners/${id}/image/from-subject`, { focusY: 30 });
     expect((await fromSubject()).json().error.details.reason).toBe("NO_SUBJECT_IMAGE");
-    await uploadProductPhoto(productId, 500);
+    await uploadProductPhoto(productId, 400);
     expect((await fromSubject()).json().error.details.reason).toBe("LOW_RESOLUTION");
     await uploadProductPhoto(productId, 1200);
     expect((await fromSubject()).json().imageUrl).toBeTruthy();
@@ -148,7 +148,11 @@ describe("publicidad por paquetes (ADR 0106)", () => {
     expect((await send(12)).json()).toMatchObject({ title: "Noche de muzza", target: "OFFER" });
     // Sin imagen propia, se propone la del producto.
     const subjects = (await mine("GET", "/banners/subjects")).json() as Array<{ target: string; imageUrl: string | null; detail: string | null }>;
-    expect(subjects.find((s) => s.target === "OFFER")).toMatchObject({ detail: "20% off", imageUrl: expect.any(String) });
+    expect(subjects.find((s) => s.target === "OFFER")).toMatchObject({
+      detail: "20% menos",
+      imageUrl: expect.any(String),
+      copy: { title: expect.stringMatching(/^20% menos en /), price: expect.stringMatching(/^\$ /), cta: "Pedir", offer: true },
+    });
   });
 
   it("el comercio se destaca solo: espera el pago sin ocupar lugar y sale al acreditarse", async () => {

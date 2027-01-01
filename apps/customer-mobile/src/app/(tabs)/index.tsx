@@ -3,14 +3,15 @@ import { addressTitle, isOrderFinal, normalizeSearch, rankSearchResults } from "
 import { useRouter } from "expo-router";
 import { type ComponentRef, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, type LayoutChangeEvent, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { GetAppBar } from "@/components/get-app";
 import { HomeAside } from "@/components/home-aside";
-import { StoreStrip } from "@/components/store-strip";
 import { BannerCarousel } from "@/components/banner-carousel";
-import { CategoryHeader, ProductSection, type TypeTile, TypeTiles } from "@/components/category-view";
-import { Discover, type DiscoverTab } from "@/components/discover";
+import { BoostSheet } from "@/components/boost";
+import { BoostedCard } from "@/components/boosted-card";
+import { CategoryHeader, ProductSection, ProductSectionSkeleton, type TypeTile, TypeTiles, TypeTilesSkeleton } from "@/components/category-view";
 import { EmptyResults, MerchantRow } from "@/components/merchant-list-row";
 import { FilterChip, FoodTypePill, OptionSheet, SectionHeader } from "@/components/home-filters";
 import { foodTypeEmoji, foodTypeIllustration, Icon, rubroEmoji, rubroIllustration } from "@/components/icon";
@@ -29,6 +30,7 @@ import { trackFeatured, useAccountOrders, useCityBanners, useCityDishes, useCity
 import { useDeliveryAddress } from "@/lib/addresses";
 import { CITY } from "@/lib/city";
 import { setHomeSearch, useHomeSearch } from "@/lib/home-search";
+import { boostedFirst, homeShops } from "@/lib/home-shops";
 import { markLaunchReady } from "@/lib/launch";
 import { etaSortKey, PRICE_HINT, PRICE_LABEL } from "@/lib/merchant-labels";
 import { categoryProducts, type IndexedProduct, typePhotos } from "@/lib/category-products";
@@ -67,6 +69,10 @@ const TOGGLES: { id: Toggle; label: string; test: (m: CityMerchant) => boolean }
   { id: "pickup", label: "Retiro", test: (m) => m.acceptsPickup },
 ];
 
+/** Con menos ofertas, «Hoy pagás menos» no llena una fila: se ven en cada comercio. */
+const MIN_OFFERS = 3;
+const HOUR = 60 * 60 * 1000;
+
 const COMPLETED = new Set(["DELIVERED", "PICKED_UP"]);
 
 const HOME_RUBROS: Partial<Record<string, { label: string; illustration?: number }>> = {
@@ -79,9 +85,9 @@ const HOME_RUBROS: Partial<Record<string, { label: string; illustration?: number
 };
 
 /**
- * Inicio (ADR 0107). Cada bloque contesta una pregunta, en este orden: qué como ahora (la campaña o
- * la hora), lo tuyo, quién se anuncia, qué pruebo, dónde pago menos y, al final, todos los comercios
- * con orden y filtros. Lo que no tiene datos no se muestra y ningún bloque repite al anterior.
+ * Inicio (ADR 0107, ADR 0140). Arriba, los banners. Después cada bloque contesta una pregunta, en este
+ * orden: qué como ahora (la campaña o la hora), lo tuyo, qué comercios hay, dónde pago menos y, al final,
+ * todos los comercios con orden y filtros, con los potenciados primeros. Lo que no tiene datos no se muestra.
  */
 export default function HomeScreen() {
   const t = useTheme();
@@ -92,7 +98,10 @@ export default function HomeScreen() {
   const columns = useListColumns(3);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const searchScrollAnchor = useRef(0);
+  /** Alto de lo que va arriba del buscador: recién pasado eso queda pegado al borde y se puede esconder. */
+  const headerHeight = useRef(0);
   const [webSearchHidden, setWebSearchHidden] = useState(false);
+  const reduced = useReducedMotion();
   const isWeb = process.env.EXPO_OS === "web";
 
   // Lo elegido en «¿Qué tenés ganas de pedir?»: un tipo de comida (ADR 0027) o un rubro. Uno a la vez.
@@ -127,15 +136,20 @@ export default function HomeScreen() {
   const moment = useCityMoment(CITY.slug);
   // Publicidad y promociones cuentan una vista recién cuando llegan a la pantalla, no al cargar.
   const [reached, setReached] = useState<Set<string>>(new Set());
-  const placed = useRef(new Map<string, number>());
+  const placed = useRef(new Map<string, () => number>());
   const viewport = useRef({ top: 0, height: 0 });
   const checkReached = () => {
     const bottom = viewport.current.top + viewport.current.height;
-    const now = [...placed.current].filter(([id, middle]) => middle <= bottom && !reached.has(id)).map(([id]) => id);
+    const now = [...placed.current].filter(([id, at]) => at() <= bottom && !reached.has(id)).map(([id]) => id);
     if (now.length) setReached((cur) => new Set([...cur, ...now]));
   };
   const place = (id: string, e: LayoutChangeEvent) => {
-    placed.current.set(id, e.nativeEvent.layout.y + e.nativeEvent.layout.height / 2);
+    const { y, height } = e.nativeEvent.layout;
+    // La lista es larga: cuenta al llegar a sus primeras tarjetas.
+    const middle = Math.min(height / 2, 120);
+    // El navegador avisa si cambia el tamaño pero no si algo de arriba lo empuja: se lee dónde está ahora.
+    const node = isWeb ? (e.nativeEvent as { target?: { offsetTop?: number } }).target : undefined;
+    placed.current.set(id, () => (node?.offsetTop ?? y) + middle);
     checkReached();
   };
   const { registered } = useAccount();
@@ -180,6 +194,15 @@ export default function HomeScreen() {
     });
   }, [pick, subId, foodTypeId, selectedRubro?.slug, productCategories.data, productIndex.data, merchants.data, offers.data]);
 
+  // Mientras llegan, se guarda su lugar. Sin descuentos en los comercios del rubro, no hay fila que esperar.
+  const typesLoading = merchants.isPending || productCategories.isPending;
+  const categoryLoading = pick !== null && (typesLoading || productIndex.isPending || offers.isPending);
+  const expectDeals = useMemo(() => {
+    if (!merchants.data || !offers.data) return true;
+    const slugs = new Set(merchants.data.map((m) => m.slug));
+    return offers.data.some((o) => o.offer.discountType !== "FREE_DELIVERY" && slugs.has(o.merchant.slug));
+  }, [merchants.data, offers.data]);
+
   const searching = normalizeSearch(query).length > 0;
   const exploring = directory && !searching;
   // Mientras llega el catálogo, se busca entre los platos y lo más pedido que ya están cargados.
@@ -217,13 +240,9 @@ export default function HomeScreen() {
     if (sort === "cheapest") {
       return [...list].sort((a, b) => Number(b.openNow) - Number(a.openNow) || (a.priceLevel ?? 4) - (b.priceLevel ?? 4));
     }
-    // Sugeridos: abiertos primero (lo resuelve la API). Sin búsqueda, los destacados pagos van
-    // arriba, con «Publicidad» (ADR 0073); la API ya deja afuera a los cerrados.
-    // Al recorrer el inicio tienen su fila justo arriba: la lista no los repite primeros.
-    if (searching || pick === null) return list;
-    const rank = (m: CityMerchant) => m.featuredRank ?? Number.MAX_SAFE_INTEGER;
-    return [...list].sort((a, b) => rank(a) - rank(b));
-  }, [merchants.data, query, localType, price, toggles, sort, searching, pick, subId, favoritesFilter, favoriteIds, matchingSlugs, categoryById]);
+    // Sugeridos: abiertos primero, lo resuelve la API.
+    return list;
+  }, [merchants.data, query, localType, price, toggles, sort, searching, subId, favoritesFilter, favoriteIds, matchingSlugs, categoryById]);
 
   // Todo lo que sale de los datos del inicio, calculado una vez por cambio de datos y no por cada
   // dibujo de la pantalla (que ocurre al scrollear, al escribir y al contar una vista).
@@ -231,31 +250,26 @@ export default function HomeScreen() {
     const all = merchants.data ?? [];
     // Filas del inicio (ADR 0073): solo comercios abiertos, para no mostrar algo que no se puede pedir.
     const openMerchants = all.filter((m) => m.openNow);
-    const freeDelivery = openMerchants.filter((m) => m.acceptsDelivery && (m.freeDelivery || m.minDeliveryFeeMinor === 0));
-    const homemade = openMerchants.filter((m) => m.homemade);
     // Los favoritos van aunque estén cerrados (al final): se buscan por nombre, no para pedir ya.
     const favorites = all.filter((m) => placeIds.has(m.id)).sort((a, b) => Number(b.openNow) - Number(a.openNow));
-    const newcomers = openMerchants.filter((m) => m.isNew);
-    // Destacados pagos (ADR 0073), en su orden: ya van arriba en la lista, y ahora también en el inicio.
-    const featured = openMerchants.filter((m) => m.featuredRank != null).sort((a, b) => a.featuredRank! - b.featuredRank!);
     const merchantBySlug = new Map(all.map((m) => [m.slug, m]));
     const activeBanners = (banners.data ?? []).filter((b) => merchantBySlug.get(b.merchant.slug)?.openNow);
     const activeOffers = (offers.data ?? []).filter((o) => merchantBySlug.get(o.merchant.slug)?.openNow);
-    const shown = new Set((moment.data?.products ?? []).map((p) => p.productId));
-    const popular = (popularProducts.data ?? []).filter((p) => !shown.has(p.productId) && p.orderCount >= 10 && merchantBySlug.get(p.merchant.slug)?.openNow);
-    const rubro = (m: CityMerchant) => categoryById.get(m.categoryId)?.name ?? null;
-    const allTabs: DiscoverTab[] = [
-      // Sin pedidos suficientes para un ranking, platos para probar.
-      popular.length >= 4 && new Set(popular.map((p) => p.merchant.slug)).size >= 3
-        ? { id: "popular", label: "Lo más pedido", products: popular }
-        : { id: "dishes", label: "Recomendados", products: (dishes.data ?? []).filter((d) => !shown.has(d.productId) && merchantBySlug.get(d.merchant.slug)?.openNow) },
-      { id: "homemade", label: "Hecho en casa", merchants: homemade, note: rubro },
-      { id: "new", label: "Nuevos", merchants: newcomers, note: rubro },
-      { id: "free", label: "Envío gratis", merchants: freeDelivery, note: rubro },
-    ];
-    const discoverTabs = allTabs.filter((tab) => ("products" in tab ? tab.products.length : tab.merchants.length) > 0);
-    return { openMerchants, favorites, featured, activeBanners, activeOffers, discoverTabs, merchantBySlug };
-  }, [merchants.data, placeIds, banners.data, offers.data, moment.data, popularProducts.data, dishes.data, categoryById]);
+    return { openMerchants, favorites, activeBanners, activeOffers, merchantBySlug };
+  }, [merchants.data, placeIds, banners.data, offers.data]);
+
+  // Potenciados (ADR 0140): dos primeros en la lista, acá y en cada rubro, con una tarjeta más grande. Ni al
+  // buscar ni al cambiar el orden: ahí manda lo que pidió la persona.
+  const [now] = useState(() => Date.now());
+  const boosting = !searching && !directory && sort === "suggested";
+  const { boosted, rest } = useMemo(() => (boosting ? boostedFirst(results, Math.floor(now / HOUR)) : { boosted: [], rest: results }), [boosting, results, now]);
+  const shops = useMemo(() => {
+    const all = merchants.data ?? [];
+    // El día de acá: a las 21 en UTC ya es mañana.
+    return homeShops(all, boostedFirst(all, Math.floor(now / HOUR)).boosted, new Date(now - 3 * HOUR).toISOString().slice(0, 10));
+  }, [merchants.data, now]);
+  const [explaining, setExplaining] = useState(false);
+  const explain = useCallback(() => setExplaining(true), [setExplaining]);
 
   // Estables, para que las filas memoizadas no se redibujen por cosas ajenas.
   const openMerchant = useCallback((slug: string) => router.push({ pathname: "/merchant/[slug]", params: { slug } }), [router]);
@@ -273,26 +287,27 @@ export default function HomeScreen() {
 
   // Medición: lo que se vende (destacados) y los bloques del inicio. Cada vista cuenta cuando el
   // bloque llega a la pantalla, no al cargar; los destacados, una vez por comercio y sesión.
-  const sponsoredList = pick !== null && !searching && sort === "suggested";
   const onHome = !directory && !searching && pick === null;
   const hasPlaces = reorders.length > 0 || home.favorites.length > 0;
   const hasCategories = (homeCategories.data?.length ?? 0) > 0;
-  const { merchantBySlug: bySlug, featured: featuredNow } = home;
-  const openFeatured = useCallback(
+  const { merchantBySlug: bySlug } = home;
+  const surface = pick === null ? "HOME" : "LIST";
+  const listPlace = `list-${pick?.id ?? "home"}`;
+  const openBoosted = useCallback(
     (slug: string) => {
       const m = bySlug.get(slug);
-      if (m) trackFeatured(m.id, "HOME", "click");
+      if (m) trackFeatured(m.id, surface, "click");
       openMerchant(slug);
     },
-    [bySlug, openMerchant],
+    [bySlug, surface, openMerchant],
   );
-  const openListMerchant = useCallback(
-    (slug: string) => {
+  const openBoostedProduct = useCallback(
+    (slug: string, productId: string) => {
       const m = bySlug.get(slug);
-      if (m && sponsoredList && m.featuredRank != null) trackFeatured(m.id, "LIST", "click");
-      openMerchant(slug);
+      if (m) trackFeatured(m.id, surface, "click");
+      openProduct(slug, productId);
     },
-    [bySlug, sponsoredList, openMerchant],
+    [bySlug, surface, openProduct],
   );
   const openPlace = useCallback(
     (slug: string) => {
@@ -308,14 +323,10 @@ export default function HomeScreen() {
     if (onHome && hasPlaces && reached.has("places")) trackOnce("home_block_viewed", { block: "your_places" });
   }, [onHome, hasPlaces, reached]);
   useEffect(() => {
-    if (!onHome || !reached.has("featured") || featuredNow.length === 0) return;
-    trackOnce("home_block_viewed", { block: "featured" });
-    for (const m of featuredNow.slice(0, 2)) trackFeatured(m.id, "HOME", "impression");
-  }, [onHome, reached, featuredNow]);
-  useEffect(() => {
-    if (!sponsoredList || !reached.has("list")) return;
-    for (const m of results.slice(0, PAGE)) if (m.featuredRank != null) trackFeatured(m.id, "LIST", "impression");
-  }, [sponsoredList, reached, results]);
+    if (boosted.length === 0 || !reached.has(listPlace)) return;
+    if (surface === "HOME") trackOnce("home_block_viewed", { block: "featured" });
+    for (const m of boosted) trackFeatured(m.id, surface, "impression");
+  }, [boosted, reached, listPlace, surface]);
 
   // La lista no se arma entera: se dibujan `PAGE` filas y se suman más al acercarse al final.
   // Al cambiar la búsqueda o los filtros se vuelve a la primera página (la clave cambia y el conteo no vale).
@@ -325,14 +336,16 @@ export default function HomeScreen() {
   const showMore = () => setPaged({ key: listKey, count: visible + PAGE });
   const contentHeight = useRef(0);
 
-  // Con comercios, categorías y el momento en pantalla (o su error), la entrada de marca ya puede irse.
-  const firstContent = !merchants.isPending && !homeCategories.isPending && !moment.isPending;
+  // Con comercios, categorías, banners y el momento en pantalla (o su error), la entrada de marca ya puede irse.
+  const firstContent = !merchants.isPending && !homeCategories.isPending && !moment.isPending && !banners.isPending;
   useEffect(() => {
     if (firstContent) markLaunchReady();
   }, [firstContent]);
 
 
-  const { openMerchants, favorites, featured, activeBanners, activeOffers, discoverTabs, merchantBySlug } = home;
+  const { openMerchants, favorites, activeBanners, activeOffers, merchantBySlug } = home;
+  const rubroOf = (m: CityMerchant) => categoryById.get(m.categoryId)?.name ?? null;
+  const coverOf = (slug: string) => merchantBySlug.get(slug)?.coverUrl;
 
   // Cerca de cinco categorías en el celular, sin agrandar demasiado los íconos en tablets.
   const wideCategory = Math.min((windowWidth - space.lg - 4 * space.sm) / 4.5, 96);
@@ -388,7 +401,6 @@ export default function HomeScreen() {
       clearFilters();
     }
   }
-  const listAt = useRef(0);
   const asideChoices = desktop
     ? [{ id: "todo", label: "Todo", emoji: "🍽️", illustration: illustrations.todo as number, selected: !directory && pick === null, onPress: returnHome }, ...choices.map((c) => ({
         ...c,
@@ -461,7 +473,8 @@ export default function HomeScreen() {
             const delta = y - searchScrollAnchor.current;
             if (y === 0 || Math.abs(delta) >= 6) {
               searchScrollAnchor.current = y;
-              setWebSearchHidden(y > 0 && delta > 0);
+              // Cerca del inicio está en su lugar: esconderlo dejaría un hueco entre la ubicación y lo de abajo.
+              setWebSearchHidden(delta > 0 && y > headerHeight.current + SEARCH_HEIGHT);
             }
           } else {
             searchScrollAnchor.current = y;
@@ -480,7 +493,7 @@ export default function HomeScreen() {
         }
       >
         {/* Encabezado: dónde entregamos + avisos. En una computadora está en el menú de arriba. */}
-        <View style={[styles.header, desktop && styles.hidden]}>
+        <View style={[styles.header, desktop && styles.hidden]} onLayout={(e) => (headerHeight.current = e.nativeEvent.layout.height)}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={address ? `Pedís desde ${addressTitle(address)}: ${address.line}. Cambiar` : `Elegí desde dónde pedís en ${CITY.name}`}
@@ -520,13 +533,7 @@ export default function HomeScreen() {
           pointerEvents={hideSearch ? "none" : "auto"}
           accessibilityElementsHidden={hideSearch}
           importantForAccessibility={hideSearch ? "no-hide-descendants" : "auto"}
-          style={{
-            display: desktop ? "none" : "flex",
-            backgroundColor: t.background,
-            paddingTop: isWeb ? space.lg : 0,
-            paddingBottom: space.sm,
-            opacity: hideSearch ? 0 : 1,
-          }}
+          style={[styles.searchBar, { backgroundColor: t.background }, desktop && styles.hidden, isWeb && webSlide(reduced), hideSearch && styles.searchBarHidden]}
         >
           <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.border }]}>
             {browsing ? (
@@ -562,6 +569,13 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        {/* Publicidad (ADR 0048, ADR 0140): los banners que compone la app con la foto del comercio. */}
+        {browsing && activeBanners.length > 0 && (
+          <View onLayout={(e) => place("ads", e)}>
+            <BannerCarousel banners={activeBanners} onScreen={reached.has("ads")} onExplain={explain} onOpen={(slug, productId) => (productId ? openProduct(slug, productId) : openMerchant(slug))} />
+          </View>
+        )}
+
         {/* Tipos de comida y rubros, en una sola fila */}
         {!directory && (
           <>
@@ -582,24 +596,18 @@ export default function HomeScreen() {
               ))}
             </ScrollView>
             )}
-            {pick && !searching && <CategoryHeader title={categoryTitle} summary={categorySummary} />}
+            {pick && !searching && <CategoryHeader title={categoryTitle} summary={categorySummary} loading={merchants.isPending} />}
             {typeTiles.length > 0 && <TypeTiles key={`types-${pick?.id}`} label={`Subcategorías de ${rubroName}`} tiles={typeTiles} />}
+            {typeTiles.length === 0 && selectedRubro && !searching && typesLoading && <TypeTilesSkeleton />}
             {pick && !searching && (
               <Fragment key={`products-${subId ?? pick.id}`}>
+                {categoryLoading && inCategory.deals.length === 0 && expectDeals && <ProductSectionSkeleton dishWidth={dishWidth} />}
                 <ProductSection title="En oferta" products={inCategory.deals} dishWidth={dishWidth} onOpen={openProduct} />
-                <ProductSection title={selectedRubro?.slug === "gastronomia" ? "Platos" : "Productos"} products={inCategory.rest} dishWidth={dishWidth} onOpen={openProduct} />
+                {/* Productos sueltos solo si eligió un tipo («Pizzas»): en el rubro entero tapaban a los comercios (ADR 0140). */}
+                {(subId || foodTypeId) && <ProductSection title={selectedRubro?.slug === "gastronomia" ? "Platos" : "Productos"} products={inCategory.rest} dishWidth={dishWidth} onOpen={openProduct} />}
               </Fragment>
             )}
           </>
-        )}
-
-        {desktop && browsing && moment.data && (
-          <StoreStrip
-            merchants={openMerchants}
-            slugOf={(m) => categoryById.get(m.categoryId)?.slug}
-            onOpen={openMerchant}
-            onSeeAll={() => scroll.current?.scrollTo({ y: listAt.current, animated: true })}
-          />
         )}
 
         {/* 1. Qué como ahora: la campaña de la ciudad o la colección de la hora. De madrugada, quién está abierto. */}
@@ -610,7 +618,7 @@ export default function HomeScreen() {
             lede={`Los que atienden a esta hora en ${CITY.name}.`}
             merchants={openMerchants}
             icon="store"
-            note={(m) => categoryById.get(m.categoryId)?.name ?? null}
+            note={rubroOf}
             onOpen={openMerchant}
           />
         )}
@@ -649,53 +657,28 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {/* 3. Publicidad (ADR 0048): una sola, con quién anuncia. */}
-        {browsing && activeBanners.length > 0 && (
-          <View onLayout={(e) => place("ads", e)}>
-            <BannerCarousel
-              banners={activeBanners}
-              onScreen={reached.has("ads")}
-              onOpen={(slug, productId) => (productId ? router.push({ pathname: "/product/[slug]/[productId]", params: { slug, productId } }) : openMerchant(slug))}
-            />
-          </View>
-        )}
-
-        {/* 4. Probar algo distinto: una fila con pestañas, sin repetir los platos del momento. */}
-        {browsing && (
-          <Discover
-            cityName={CITY.name}
-            tabs={discoverTabs}
-            dishWidth={dishWidth}
-            onOpenMerchant={openMerchant}
-            onOpenProduct={(slug, productId) => router.push({ pathname: "/product/[slug]/[productId]", params: { slug, productId, then: "merchant" } })}
+        {/* 3. Los más pedidos o, hasta que haya pedidos, los del día (ADR 0140). De madrugada ya están en «Abiertos ahora». */}
+        {browsing && !moment.isPending && shops && (shops.kind === "popular" || moment.data) && (
+          <MerchantShelf
+            title={shops.kind === "popular" ? `Populares en ${CITY.name}` : "Para conocer hoy"}
+            merchants={shops.merchants}
+            icon="store"
+            note={rubroOf}
+            onOpen={openMerchant}
           />
         )}
 
-        {/* 5. Pagar menos (ADR 0030): en su propia franja, para no confundirlas con la publicidad. */}
-        {browsing && activeOffers.length > 0 && (
+        {/* 4. Pagar menos (ADR 0030): con pocas ofertas no hay sección, se ven en cada comercio. */}
+        {browsing && activeOffers.length >= MIN_OFFERS && (
           <View onLayout={(e) => place("offers", e)}>
-            <OfferRow offers={activeOffers} onScreen={reached.has("offers")} onOpen={openMerchant} />
-          </View>
-        )}
-
-        {/* 6. Destacados pagos (ADR 0073): los primeros lugares, justo arriba de la lista. */}
-        {browsing && (
-          <View onLayout={(e) => place("featured", e)}>
-            <MerchantShelf
-              title="Comercios destacados"
-              merchants={featured}
-              icon="store"
-              sponsored
-              note={(m) => categoryById.get(m.categoryId)?.name ?? null}
-              onOpen={openFeatured}
-            />
+            <OfferRow title="Hoy pagás menos" offers={activeOffers} onScreen={reached.has("offers")} coverOf={coverOf} onOpen={openMerchant} onOpenProduct={openProduct} />
           </View>
         )}
 
         {/* Comercios: una sola lista, con orden y filtros en una fila deslizable */}
         {exploring && activeOffers.length > 0 && (
           <View onLayout={(e) => place("search-offers", e)}>
-            <OfferRow title="Ofertas para hoy" offers={activeOffers} onScreen={reached.has("search-offers")} onOpen={openMerchant} />
+            <OfferRow title="Hoy pagás menos" offers={activeOffers} onScreen={reached.has("search-offers")} coverOf={coverOf} onOpen={openMerchant} onOpenProduct={openProduct} />
           </View>
         )}
         {exploring && discoveryTerms.length > 0 && (
@@ -708,7 +691,7 @@ export default function HomeScreen() {
         )}
         {!exploring && (
           <>
-            {!searching && <View onLayout={(e) => (listAt.current = e.nativeEvent.layout.y)}><SectionHeader title={listTitle} /></View>}
+            {!searching && <SectionHeader title={listTitle} />}
             {toggleFavorite.isError && <Text accessibilityRole="alert" style={{ color: t.danger, marginHorizontal: space.lg }}>No pudimos actualizar tus favoritos. Probá de nuevo.</Text>}
             <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
               {filtersActive && <FilterChip label="Limpiar" icon="close" onPress={clearFilters} />}
@@ -746,7 +729,7 @@ export default function HomeScreen() {
             )}
             {searching && <SectionHeader title={listTitle} />}
             {merchants.isPending ? (
-              <View style={styles.state}>
+              <View style={[styles.state, styles.list]}>
                 <MerchantListSkeleton />
               </View>
             ) : merchants.isError ? (
@@ -754,9 +737,27 @@ export default function HomeScreen() {
                 <ErrorState message="No pudimos cargar los comercios. Revisá tu conexión." onRetry={() => void merchants.refetch()} />
               </View>
             ) : (
+              // La clave cambia con la categoría: los potenciados cuentan su vista al llegar acá, una vez en cada lugar.
+              <View key={listPlace} onLayout={(e) => place(listPlace, e)}>
+              {boosted.length > 0 && (
+                <View style={[styles.boosted, columns > 1 && styles.boostedRow]}>
+                  {boosted.map((m) => (
+                    <View key={m.id} style={columns > 1 && styles.boostedCell}>
+                      <BoostedCard
+                        merchant={m}
+                        categorySlug={categoryById.get(m.categoryId)?.slug}
+                        favorite={favoriteIds.has(m.id)}
+                        favoritePending={toggleFavorite.isPending && toggleFavorite.variables?.merchantId === m.id}
+                        onToggleFavorite={onToggleFavorite}
+                        onOpen={openBoosted}
+                        onOpenProduct={openBoostedProduct}
+                        onExplain={explain}
+                      />
+                    </View>
+                  ))}
+                </View>
+              )}
               <View style={[styles.list, columns > 1 && styles.grid, desktop && styles.gridBoxed]}>
-                {/* Marca dónde empieza la lista: los destacados de arriba cuentan su vista al llegar acá. */}
-                <View style={columns > 1 && { width: "100%" }} onLayout={(e) => place("list", e)} />
                 {results.length === 0 ? (
                   <EmptyResults
                     message={
@@ -782,22 +783,22 @@ export default function HomeScreen() {
                     }
                   />
                 ) : (
-                  results.slice(0, visible).map((m) => (
+                  rest.slice(0, visible).map((m) => (
                     <View key={m.id} style={columns > 1 ? { width: `${100 / columns}%`, ...(desktop ? { padding: GAP } : { paddingRight: space.xl }) } : undefined}>
                     <MerchantRow
                       boxed={desktop}
                       merchant={m}
                       categorySlug={categoryById.get(m.categoryId)?.slug}
                       categoryName={categoryById.get(m.categoryId)?.name}
-                      sponsored={sponsoredList && m.featuredRank != null}
                       favorite={favoriteIds.has(m.id)}
                       favoritePending={toggleFavorite.isPending && toggleFavorite.variables?.merchantId === m.id}
                       onToggleFavorite={onToggleFavorite}
-                      onOpen={openListMerchant}
+                      onOpen={openMerchant}
                     />
                     </View>
                   ))
                 )}
+              </View>
               </View>
             )}
           </>
@@ -834,9 +835,15 @@ export default function HomeScreen() {
         onSelect={(id) => setPrice(id ? (Number(id) as 1 | 2 | 3) : null)}
         onClose={() => setSheet(null)}
       />
+      <BoostSheet visible={explaining} onClose={() => setExplaining(false)} />
     </SafeAreaView>
   );
 }
+
+/** Lo que ocupa el buscador, con su aire. */
+const SEARCH_HEIGHT = 66;
+/** En la web se esconde corriéndose hacia arriba, como en la app; `transition` no está en los tipos de React Native. */
+const webSlide = (reduced: boolean) => ({ transitionProperty: "transform", transitionDuration: reduced ? "0ms" : "200ms", transitionTimingFunction: "cubic-bezier(0.23, 1, 0.32, 1)" }) as object;
 
 /** Media separación entre las tarjetas de comercios. */
 const GAP = 6;
@@ -848,12 +855,14 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, paddingBottom: space.xl * 2 },
   contentDesktop: { paddingBottom: space.lg },
 
-  header: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
+  header: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingTop: space.md },
   where: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4 },
   whereText: { fontSize: 16, fontWeight: "700", flexShrink: 1 },
   bell: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth },
   bellDot: { position: "absolute", top: 9, right: 10, width: 10, height: 10, borderRadius: radius.pill, borderWidth: 2 },
 
+  searchBar: { height: SEARCH_HEIGHT, paddingVertical: space.sm },
+  searchBarHidden: { transform: [{ translateY: -SEARCH_HEIGHT }] },
   search: {
     flexDirection: "row",
     alignItems: "center",
@@ -880,6 +889,9 @@ const styles = StyleSheet.create({
   chips: { gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm },
 
   state: { paddingVertical: space.xl * 2 },
+  boosted: { gap: space.lg, paddingHorizontal: space.lg, paddingBottom: space.md },
+  boostedRow: { flexDirection: "row", gap: GAP * 2, paddingBottom: GAP },
+  boostedCell: { flex: 1, minWidth: 0 },
   list: { paddingHorizontal: space.lg },
   // El aire entre columnas lo pone cada comercio a su derecha: el último sobra y se compensa acá.
   grid: { flexDirection: "row", flexWrap: "wrap", marginRight: -space.xl },

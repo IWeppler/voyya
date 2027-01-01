@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { commissionEntries, merchants } from "../src/db/schema";
+import { commissionEntries, merchants, products, productVariants } from "../src/db/schema";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
 let ctx: TestContext;
@@ -69,6 +69,21 @@ describe("Destacado en la lista de comercios (ADR 0073)", () => {
     expect(full.statusCode).toBe(409);
     expect(full.json().error.details).toMatchObject({ reason: "NO_SLOTS" });
     expect((await ranks()).get(ids[1]!)).toBe(1);
+  });
+
+  it("trae hasta tres productos con foto, solo de los destacados (ADR 0140)", async () => {
+    const add = (merchantId: string, name: string, sortOrder: number, extra: Partial<typeof products.$inferInsert> = {}) =>
+      ctx.db.insert(products).values({ merchantId, name, sortOrder, priceMinor: 100_000, imagePath: "foto.webp", ...extra }).returning();
+    await add(ids[0]!, "Sin foto", 0, { imagePath: null });
+    await add(ids[0]!, "Sin stock", 1, { available: false });
+    const [pizza] = await add(ids[0]!, "Pizza", 2);
+    await ctx.db.insert(productVariants).values([{ productId: pizza!.id, name: "Chica", priceMinor: 80_000 }, { productId: pizza!.id, name: "Grande", priceMinor: 120_000 }]);
+    for (const [i, name] of ["Empanada", "Fugazza", "Faina"].entries()) await add(ids[0]!, name, 3 + i);
+    await add(ids[2]!, "De uno sin destacar", 0);
+    const list = (await req("GET", "/v1/public/cities/tostado/merchants")).json() as Array<{ id: string; featuredProducts: Array<{ name: string }> }>;
+    const of = (id: string) => list.find((m) => m.id === id)!.featuredProducts;
+    expect(of(ids[0]!)).toMatchObject([{ name: "Pizza", fromPriceMinor: 80_000, priceFrom: true }, { name: "Empanada", priceFrom: false }, { name: "Fugazza" }]);
+    expect(of(ids[2]!)).toEqual([]);
   });
 
   it("un comercio cerrado no se muestra destacado; cancelar lo saca", async () => {

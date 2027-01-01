@@ -1,25 +1,40 @@
-import { AdPlacement } from "@pedilo/domain";
+import { type AdCopy, AdPlacement } from "@pedilo/domain";
 
+import { AdBanner, TrendArrow } from "@/components/ad-banner";
 import { cn } from "@/lib/utils";
 
 const bar = "rounded-full bg-muted";
 
-function MerchantRow({ name, wide }: { name?: string; wide?: boolean }) {
+function MerchantRow({ wide }: { wide?: boolean }) {
   return (
-    <div className={cn("flex items-center gap-2", name && "-mx-1.5 rounded-lg p-1.5 ring-2 ring-primary")}>
-      <div className={cn("size-9 shrink-0 rounded-lg", name ? "bg-primary/20" : "bg-muted")} />
+    <div className="flex items-center gap-2">
+      <div className="size-9 shrink-0 rounded-lg bg-muted" />
       <div className="grid min-w-0 flex-1 gap-1">
-        {name ? (
-          <>
-            <span className="truncate text-[11px] leading-tight font-semibold">{name}</span>
-            <span className="w-fit rounded bg-foreground/10 px-1 text-[9px] font-medium">Publicidad</span>
-          </>
-        ) : (
-          <>
-            <div className={cn(bar, "h-2", wide ? "w-28" : "w-20")} />
-            <div className={cn(bar, "h-1.5 w-16")} />
-          </>
-        )}
+        <div className={cn(bar, "h-2", wide ? "w-28" : "w-20")} />
+        <div className={cn(bar, "h-1.5 w-16")} />
+      </div>
+    </div>
+  );
+}
+
+/** La tarjeta de un comercio potenciado (ADR 0140): más grande, con la flecha y tres productos. */
+function BoostedCard({ name }: { name: string }) {
+  return (
+    <div className="-mx-1 grid gap-2 rounded-xl bg-muted p-2 ring-2 ring-primary">
+      <div className="flex items-center gap-2">
+        <div className="size-7 shrink-0 rounded-full bg-primary/25" />
+        <div className="grid min-w-0 gap-1">
+          <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight font-semibold">
+            <span className="truncate">{name}</span>
+            <TrendArrow className="size-3 shrink-0" />
+          </span>
+          <div className="h-1.5 w-16 rounded-full bg-foreground/15" />
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-1.5">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-10 rounded-md bg-foreground/10" />
+        ))}
       </div>
     </div>
   );
@@ -31,11 +46,14 @@ export function AdPhonePreview({
   merchantName,
   imageUrl,
   focus,
+  copy,
 }: {
   placement: AdPlacement;
   merchantName: string;
   imageUrl: string | null;
   focus: { x: number; y: number } | null;
+  /** Lo que dice el banner; null mientras no eligió qué promocionar. */
+  copy: AdCopy | null;
 }) {
   const banner = placement === AdPlacement.BANNER;
   return (
@@ -51,36 +69,15 @@ export function AdPhonePreview({
         </div>
         <div className="h-7 rounded-full bg-muted" />
 
-        {banner && (
-          <div className="grid gap-1.5">
-            <div className={cn(bar, "h-2.5 w-28")} />
-            <div className="grid grid-cols-2 gap-2">
-              <div className="h-12 rounded-lg bg-muted" />
-              <div className="h-12 rounded-lg bg-muted" />
-            </div>
-          </div>
-        )}
-        {banner && (
-          <div className="relative aspect-[2/1] overflow-hidden rounded-xl bg-muted">
-            {imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- vista previa (blob: o imagen de la API)
-              <img src={imageUrl} alt="" className="size-full object-cover" style={focus ? { objectPosition: `${focus.x}% ${focus.y}%` } : undefined} />
-            ) : (
-              <div className="flex size-full items-center justify-center rounded-xl border border-dashed border-foreground/20 text-[11px] text-muted-foreground">
-                Tu imagen va acá
-              </div>
-            )}
-          </div>
-        )}
-        {banner && (
-          <div className="-mt-1.5 flex justify-between gap-2 text-[10px]">
-            <span className="truncate font-semibold">{merchantName}</span>
-            <span className="text-muted-foreground">Publicidad</span>
-          </div>
-        )}
+        {banner && copy && <AdBanner imageUrl={imageUrl} focus={focus} copy={copy} />}
+        <div className="flex justify-between">
+          {[0, 1, 2, 3].map((n) => (
+            <div key={n} className="size-9 rounded-full bg-muted" />
+          ))}
+        </div>
 
         <div className={cn(bar, "h-2 w-20")} />
-        {!banner && <MerchantRow name={merchantName} />}
+        {!banner && <BoostedCard name={merchantName} />}
         <MerchantRow wide />
         <MerchantRow />
         <MerchantRow wide />

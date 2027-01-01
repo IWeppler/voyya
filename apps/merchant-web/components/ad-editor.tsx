@@ -1,13 +1,14 @@
 "use client";
 
 import type { AdPackage, AdSubject, Banner } from "@pedilo/api-client";
-import { adDurationLabel, AdPlacement, adSavingPercent, AdTarget, formatARS } from "@pedilo/domain";
+import { AD_IMAGE, adDurationLabel, AdPlacement, adSavingPercent, AdTarget, formatARS } from "@pedilo/domain";
 import { type FormState, initialFormState } from "@pedilo/web-utils";
 import { Check, ImagePlus } from "reicon-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ComponentProps, type DragEvent, useActionState, useEffect, useRef, useState } from "react";
 
+import { AdBanner } from "@/components/ad-banner";
 import { AdCropFrame, type Focus } from "@/components/ad-crop-frame";
 import { AdPhonePreview } from "@/components/ad-phone-preview";
 import { AdSubjectPicker, choiceCard, sameSubject } from "@/components/ad-subject-picker";
@@ -39,8 +40,8 @@ const CENTER: Focus = { x: 50, y: 50 };
 const STEP_OF: Record<string, number> = { targetId: 0, cityId: 1, hours: 1, startsAt: 1, file: 2 };
 
 const PLACES = [
-  { placement: AdPlacement.BANNER, label: "Banner en el inicio", hint: "Una imagen grande, debajo de las sugerencias del momento." },
-  { placement: AdPlacement.FEATURED, label: "Destacado en la lista", hint: "Tu comercio primero, arriba de la lista. No necesita imagen." },
+  { placement: AdPlacement.BANNER, label: "Banner en el inicio", hint: "Arriba de todo, con tu foto. El nombre, el precio y el botón los pone Voyya." },
+  { placement: AdPlacement.FEATURED, label: "Destacado en la lista", hint: "Tu comercio entre los primeros, en la lista y en tu rubro, con una tarjeta más grande. No necesita imagen." },
 ] as const;
 
 const whenFormat = new Intl.DateTimeFormat("es-AR", {
@@ -151,8 +152,8 @@ function Editor({
 
   const tooSmall = (p: Picture | null) => {
     if (!p) return false;
-    const width = Math.min(p.width, p.height * 2);
-    return width < specs.minWidth || width / 2 < specs.minHeight;
+    const width = Math.min(p.width, p.height * AD_IMAGE.aspect);
+    return width < specs.minWidth || width / AD_IMAGE.aspect < specs.minHeight;
   };
   const picture = source === "own" ? own : source === "subject" ? proposal : null;
   const shownUrl = source === "own" ? (own?.url ?? null) : source === "subject" ? subjectUrl : (banner?.imageUrl ?? null);
@@ -175,7 +176,7 @@ function Editor({
     input.files = transfer.files;
   }, [state]);
 
-  const steps = isBanner ? ["Qué promocionar", "Dónde y cuánto", "Imagen"] : ["Qué promocionar", "Dónde y cuánto"];
+  const steps = isBanner ? ["Qué promocionar", "Dónde y cuánto", "Foto"] : ["Qué promocionar", "Dónde y cuánto"];
   const last = steps.length - 1;
 
   // Si el servidor marca un campo, se vuelve al paso donde está (una vez por respuesta).
@@ -248,7 +249,7 @@ function Editor({
       if (later && !startsIso) return "Elegí cuándo empieza.";
       if (pack && outlasts(pack)) return "Tu oferta termina antes: elegí menos tiempo o extendé la oferta.";
     }
-    if (at === 2 && !shownUrl) return "Subí la imagen del banner.";
+    if (at === 2 && !shownUrl) return "Subí la foto del banner.";
     return at === 2 ? imageError : null;
   };
   const go = (to: number) => {
@@ -449,8 +450,13 @@ function Editor({
         {/* 3. Imagen */}
         {isBanner && (
           <section hidden={step !== 2} aria-label={steps[2]} className="grid gap-4">
-            <h2 className="text-lg font-semibold">{shownUrl ? "Así queda tu banner" : "Subí la imagen"}</h2>
-            {shownUrl && <AdCropFrame url={shownUrl} size={picture} focus={focus} onFocus={setFocus} />}
+            <h2 className="text-lg font-semibold">{shownUrl ? "Así queda tu banner" : "Subí la foto"}</h2>
+            {subject && <AdBanner imageUrl={shownUrl} focus={picture ? focus : null} copy={subject.copy} className="max-w-md" />}
+            {picture && (
+              <div className="max-w-64">
+                <AdCropFrame url={picture.url} size={picture} focus={focus} onFocus={setFocus} />
+              </div>
+            )}
             {(imageError ?? err.file) && (
               <p id="file-error" role="alert" className="text-sm text-destructive">
                 {imageError ?? err.file}
@@ -473,10 +479,10 @@ function Editor({
                 )}
               >
                 <ImagePlus className={shownUrl ? "size-4" : "size-6 text-muted-foreground"} aria-hidden />
-                <span className="font-medium">{shownUrl ? "Subir otra imagen" : "Elegí una imagen o arrastrala acá"}</span>
+                <span className="font-medium">{shownUrl ? "Subir otra foto" : "Elegí una foto o arrastrala acá"}</span>
                 {!shownUrl && (
                   <span className="max-w-[46ch] text-xs text-pretty text-muted-foreground">
-                    JPG, PNG o WebP, a lo ancho (2 a 1). Ideal {specs.recommendedWidth} × {specs.recommendedHeight} px.
+                    JPG, PNG o WebP. Ideal {specs.recommendedWidth} × {specs.recommendedHeight} px.
                   </span>
                 )}
                 <input
@@ -504,8 +510,8 @@ function Editor({
               )}
             </div>
             <p className="text-sm text-pretty text-muted-foreground">
-              Rinde más con el nombre y el precio escritos grandes en la imagen. Sin teléfonos ni links. Si promociona alcohol, sumale «Beber con moderación.
-              Prohibida su venta a menores de 18 años».
+              Subí una foto limpia, sin texto: el nombre, el precio y el botón los pone Voyya, y el precio siempre es el de tu catálogo. No uses afiches ni logos de
+              otras marcas. Si promociona alcohol, la foto tiene que llevar escrito «Beber con moderación. Prohibida su venta a menores de 18 años».
             </p>
           </section>
         )}
@@ -569,8 +575,8 @@ function Editor({
             <p className="text-sm text-pretty text-muted-foreground">
               {isBanner
                 ? specs.payOnline
-                  ? "Revisamos la imagen en segundos. Después pagás con Mercado Pago o transferencia y sale publicado."
-                  : "Revisamos la imagen y sale publicado. Se suma a tu liquidación semanal."
+                  ? "Revisamos la foto en segundos. Después pagás con Mercado Pago o transferencia y sale publicado."
+                  : "Revisamos la foto y sale publicado. Se suma a tu liquidación semanal."
                 : specs.payOnline
                   ? "Pagás con Mercado Pago o transferencia, y tu comercio pasa a los primeros lugares."
                   : "Se suma a tu liquidación semanal."}
@@ -582,13 +588,15 @@ function Editor({
       {/* En el celular solo ayuda a elegir el lugar: con la imagen ya está el recorte, grande. */}
       <aside className={cn("grid justify-items-center gap-3 lg:sticky lg:top-[calc(5rem+var(--strip,0px))]", step !== 1 && "max-lg:hidden")} aria-label="Vista previa">
         <p className="text-sm font-medium">Así lo ve el cliente</p>
-        <AdPhonePreview placement={placement} merchantName={merchantName} imageUrl={shownUrl} focus={picture ? focus : null} />
+        <AdPhonePreview placement={placement} merchantName={merchantName} imageUrl={shownUrl} focus={picture ? focus : null} copy={subject?.copy ?? null} />
         <p className="max-w-[28ch] text-center text-xs text-pretty text-muted-foreground">
           {isBanner
             ? subject && subject.target === AdTarget.PRODUCT
               ? `Al tocarlo, se abre «${subject.title}».`
+              : subject?.target === AdTarget.OFFER
+                ? "Al tocarlo, se abre el producto en oferta o, si son varios, tu comercio."
               : "Al tocarlo, se abre tu comercio."
-            : "En los primeros lugares, con tu foto y tus datos de siempre."}
+            : "Entre los primeros, con la foto de perfil y tres productos. Si no tenés tres con foto, va la portada."}
         </p>
       </aside>
     </form>

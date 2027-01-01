@@ -91,7 +91,7 @@ const orderSchema = z.object({
   promotion: z
     .object({
       title: z.string(),
-      label: z.string().describe("«20% off», «Envío gratis»"),
+      label: z.string().describe("«20% menos», «Envío gratis»"),
       code: z.string().nullable().describe("Código del cupón, si fue uno"),
       freeDelivery: z.boolean().describe("El descuento del comercio es el envío: se muestra el envío tachado"),
     })

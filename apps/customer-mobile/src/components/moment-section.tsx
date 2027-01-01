@@ -106,12 +106,12 @@ export function MomentSection({ moment, dishWidth, openCount, cityName }: { mome
 }
 
 const styles = StyleSheet.create({
-  section: { marginTop: space.lg, gap: space.md },
+  section: { marginTop: space.xl, gap: space.md },
   campaign: { backgroundColor: CAMPAIGN.background, paddingBottom: space.xl },
   campaignNoImage: { paddingTop: space.xl },
   image: { width: "100%", aspectRatio: 2 },
   header: { paddingHorizontal: space.lg, gap: 4 },
-  title: { fontFamily: font.display, fontSize: 29, lineHeight: 32, fontWeight: "800", letterSpacing: -0.7 },
+  title: { fontFamily: font.display, fontSize: 26, lineHeight: 30, fontWeight: "800", letterSpacing: -0.6 },
   summary: { flexDirection: "row", alignItems: "baseline", gap: space.sm, justifyContent: "space-between" },
   lede: { flexShrink: 1, fontSize: 15, lineHeight: 20 },
   row: { gap: space.md, paddingHorizontal: space.lg },

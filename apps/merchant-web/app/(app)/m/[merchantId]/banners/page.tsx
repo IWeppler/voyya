@@ -116,7 +116,7 @@ async function Ads({ merchantId }: { merchantId: string }) {
         return (
           <Card key={b.id}>
             <CardContent className="flex flex-col gap-4 sm:flex-row">
-              <div className="aspect-[2/1] w-full shrink-0 overflow-hidden rounded-lg border bg-muted sm:w-60">
+              <div className="aspect-[6/5] w-full max-w-60 shrink-0 overflow-hidden rounded-lg border bg-muted sm:w-44">
                 {/* eslint-disable-next-line @next/next/no-img-element -- imagen de la API */}
                 {b.imageUrl && <img src={b.imageUrl} alt={b.title} className="size-full object-cover" />}
               </div>

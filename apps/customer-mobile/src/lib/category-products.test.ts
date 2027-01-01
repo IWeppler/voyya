@@ -12,7 +12,7 @@ const product = (productId: string, slug: string, extra: { categoryId?: string |
 });
 const offer = (slug: string, extra: object = {}) => ({
   merchant: { slug },
-  offer: { label: "20% off", discountType: "PERCENT" as const, value: 20, payQuantity: null, productIds: null, minSubtotalMinor: 0, maxDiscountMinor: null, ...extra },
+  offer: { label: "20% menos", discountType: "PERCENT" as const, value: 20, payQuantity: null, productIds: null, minSubtotalMinor: 0, maxDiscountMinor: null, ...extra },
 });
 const all = { typeIds: new Set(["pizza"]), merchantSlugs: new Set(["a", "b"]), offers: [] };
 const ids = (list: { productId: string }[]) => list.map((p) => p.productId);
@@ -30,16 +30,24 @@ describe("categoryProducts", () => {
     const list = [product("1", "a"), product("2", "a"), product("3", "a"), product("4", "a"), product("5", "b")];
     const { deals, rest } = categoryProducts(list, { ...all, offers: [offer("a", { productIds: ["1", "2", "3"] })] });
     expect(ids(deals)).toEqual(["1", "2", "3"]);
-    expect(deals[0]?.deal).toEqual({ label: "20% off", priceMinor: 800_000 });
+    expect(deals[0]?.deal).toEqual({ label: "20% menos", priceMinor: 800_000 });
     expect(ids(rest)).toEqual(["5", "4"]);
   });
-  it("con pocas ofertas, van primeras entre los productos", () => {
+  it("con una sola oferta también la separa", () => {
     const { deals, rest } = categoryProducts([product("1", "a"), product("2", "b")], { ...all, offers: [offer("b")] });
-    expect(deals).toEqual([]);
-    expect(ids(rest)).toEqual(["2", "1"]);
+    expect(ids(deals)).toEqual(["2"]);
+    expect(ids(rest)).toEqual(["1"]);
+  });
+  it("el envío gratis no cuenta como producto en oferta", () => {
+    const free = offer("a", { label: "Envío gratis", discountType: "FREE_DELIVERY", value: 0 });
+    const { deals, rest } = categoryProducts([product("1", "a"), product("2", "a")], { ...all, offers: [free, offer("a", { productIds: ["2"] })] });
+    expect(deals.map((p) => [p.productId, p.deal?.label])).toEqual([["2", "20% menos"]]);
+    expect(rest.map((p) => [p.productId, p.deal])).toEqual([["1", null]]);
   });
   it("si la oferta pide un mínimo, no promete un precio", () => {
-    expect(categoryProducts([product("1", "a")], { ...all, offers: [offer("a", { minSubtotalMinor: 2_000_000 })] }).rest[0]?.deal).toEqual({ label: "20% off", priceMinor: null });
+    // Un monto fijo también dice lo que se paga, igual que en «Hoy pagás menos» y en la ficha (ADR 0140).
+    expect(categoryProducts([product("1", "a")], { ...all, offers: [offer("a", { label: "$ 4.000 menos", discountType: "FIXED", value: 400_000 })] }).deals[0]?.deal).toEqual({ label: "$ 4.000 menos", priceMinor: 600_000 });
+    expect(categoryProducts([product("1", "a")], { ...all, offers: [offer("a", { minSubtotalMinor: 2_000_000 })] }).deals[0]?.deal).toEqual({ label: "20% menos", priceMinor: null });
   });
   it("contra una API sin tipos no muestra nada", () => {
     const { categoryId: _omit, ...old } = product("1", "a");

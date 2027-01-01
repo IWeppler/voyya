@@ -42,7 +42,7 @@ export interface PromotionDto {
   value: number;
   /** Solo N×M: cuántas paga. */
   payQuantity: number | null;
-  /** «20% off», «$ 2.000 off», «2x1». */
+  /** «20% menos», «$ 2.000 menos», «2x1». */
   label: string;
   /** `null` = todo el menú. */
   productIds: string[] | null;
@@ -290,6 +290,13 @@ type LiveOffer = { row: PromotionRow; productIds: string[] | null; productNames:
 /** Vigentes y con algo para pedir: si todos sus productos están sin stock, no se muestra (ADR 0128). */
 async function visibleOffers(db: DbOrTx, by: { merchantIds: string[] } | { ids: string[] }, now: Date): Promise<LiveOffer[]> {
   return (await liveOffers(db, by, now)).filter((o) => o.productNames === null || o.productNames.length > 0);
+}
+
+/** Todas las ofertas vigentes de esos comercios, por comercio. */
+export async function publicOffersByMerchant(db: DbOrTx, merchantIds: string[], now = new Date()): Promise<Map<string, PublicOfferDto[]>> {
+  const out = new Map<string, PublicOfferDto[]>();
+  for (const o of await visibleOffers(db, { merchantIds }, now)) out.set(o.row.merchantId, [...(out.get(o.row.merchantId) ?? []), toPublic(o)]);
+  return out;
 }
 
 /** Cuáles de esas ofertas se pueden mostrar ahora (los banners que las promocionan). */
