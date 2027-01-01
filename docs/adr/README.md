@@ -125,6 +125,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0136](0136-abrir-la-web-con-un-boton.md) | La web se abre con un botón | Aceptada |
 | [0137](0137-la-app-de-clientes-en-la-web.md) | La app de clientes en el navegador | Aceptada |
 | [0138](0138-categorias-con-fotos-y-productos.md) | Las categorías del inicio muestran fotos, ofertas y productos | Aceptada |
+| [0139](0139-dominios-de-voyya.md) | Los dominios: voyya.ar es la app de clientes; la encuesta y las altas van en sumate.voyya.ar | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

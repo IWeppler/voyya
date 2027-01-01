@@ -8,8 +8,8 @@ Respuestas generales, para las dos apps:
 - **¿Se cifran en tránsito?** Sí, en producción todo va por HTTPS.
 - **¿Se usan para publicidad o para seguir a la persona en otras apps?** No.
 - **¿Se puede pedir el borrado?** Sí, en las dos apps. Dirección web: `/privacidad#eliminar-cuenta`.
-- **Política de privacidad:** https://comercios-voyya.vercel.app/privacidad
-- **Términos de uso:** https://comercios-voyya.vercel.app/terminos
+- **Política de privacidad:** https://comercios.voyya.ar/privacidad
+- **Términos de uso:** https://comercios.voyya.ar/terminos
 
 ## Voyya (clientes)
 

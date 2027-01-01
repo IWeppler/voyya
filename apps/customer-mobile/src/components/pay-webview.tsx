@@ -6,7 +6,7 @@ import { WebViewError, isServerDown } from "@/components/web-view-error";
 import { useTheme } from "@/lib/theme";
 
 /**
- * El formulario de pago de Mercado Pago dentro de la app. La página vuelve a `pedilo://…` al
+ * El formulario de pago de Mercado Pago dentro de la app. La página vuelve a `pedilo://…` (o `voyya://…`) al
  * terminar: eso cierra la pantalla. Otros esquemas (la app de Mercado Pago, `intent://`) se abren
  * afuera, porque el WebView no puede.
  */
@@ -27,13 +27,13 @@ export function PayWebView({ url, onDone }: { url: string; onDone: () => void })
         key={attempt}
         source={{ uri: url }}
         style={[styles.fill, { backgroundColor: t.background }]}
-        originWhitelist={["https://*", "http://*", "pedilo://*", "intent://*", "mercadopago://*"]}
+        originWhitelist={["https://*", "http://*", "voyya://*", "pedilo://*", "intent://*", "mercadopago://*"]}
         onLoadEnd={() => setLoading(false)}
         onError={() => setFailed(true)}
         onHttpError={(e) => isServerDown(e.nativeEvent.statusCode) && setFailed(true)}
         renderError={() => <View />}
         onShouldStartLoadWithRequest={(req) => {
-          if (req.url.startsWith("pedilo://")) {
+          if (/^(voyya|pedilo):\/\//.test(req.url)) {
             onDone();
             return false;
           }

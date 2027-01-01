@@ -16,7 +16,7 @@ import { withLimit } from "./with-limit";
  * (con el email confirmado por link). Sin cuenta no se
  * entra a la app.
  *
- * - Google: OAuth en el navegador del sistema (PKCE) y vuelta a la app por `pedilo://auth/callback`.
+ * - Google: OAuth en el navegador del sistema (PKCE) y vuelta a la app por `voyya://auth/callback`.
  * - Apple: nativo en iPhone (`expo-apple-authentication` + `signInWithIdToken`); en Android, el
  *   mismo OAuth por navegador que Google (Apple no tiene SDK para Android).
  */

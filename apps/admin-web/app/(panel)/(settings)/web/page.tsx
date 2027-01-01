@@ -9,7 +9,7 @@ import { AppVersionsForm } from "./app-versions-form";
 import { SiteInfoForm } from "./site-info-form";
 import { SiteOpening } from "./site-opening";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://voyya.vercel.app";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://sumate.voyya.ar";
 
 export default function WebSettingsPage() {
   return (

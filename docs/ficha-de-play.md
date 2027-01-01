@@ -128,7 +128,7 @@ Antes de sacarlas: batería cargada, sin notificaciones, modo claro, y comercios
 
 | Formulario | Voyya | Voyya Repartidor |
 | --- | --- | --- |
-| Política de privacidad | https://comercios-voyya.vercel.app/privacidad | La misma |
+| Política de privacidad | https://comercios.voyya.ar/privacidad | La misma |
 | Acceso a la app | Parte requiere ingresar: cargar la cuenta | Todo requiere ingresar: cargar la cuenta |
 | ¿Contiene anuncios? | **Sí**: los comercios pagan banners y lugares destacados | No |
 | Público objetivo | Solo 18 años o más | Solo 18 años o más |
