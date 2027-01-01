@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
 
 /** API publicada (ADR 0024): un build sin `EXPO_PUBLIC_API_URL` nunca queda apuntando al propio teléfono. */
-const PRODUCTION_API_URL = "https://pedilo.fly.dev";
+const PRODUCTION_API_URL = "https://api.voyya.ar";
 
 /**
  * URL de la API.
@@ -28,4 +28,4 @@ export const privacyPolicyUrl: string | null = process.env.EXPO_PUBLIC_PRIVACY_P
 export const supportEmail: string = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || "soporte@voyya.ar";
 
 /** Términos para repartidores (ADR 0126). Se aceptan al registrarse. */
-export const termsUrl = process.env.EXPO_PUBLIC_TERMS_URL || "https://comercios-voyya.vercel.app/terminos/repartidores";
+export const termsUrl = process.env.EXPO_PUBLIC_TERMS_URL || "https://comercios.voyya.ar/terminos/repartidores";

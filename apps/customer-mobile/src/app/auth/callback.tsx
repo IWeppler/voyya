@@ -18,7 +18,7 @@ async function goBackToStart(router: ReturnType<typeof useRouter>) {
 }
 
 /**
- * Vuelta de un link de ingreso (`pedilo://auth/callback?code=…`, ADR 0026): Google o Apple por
+ * Vuelta de un link de ingreso (`voyya://auth/callback?code=…`, ADR 0026): Google o Apple por
  * navegador, confirmación del email o «¿Olvidaste tu contraseña?». Canjea el código y `_layout`
  * lleva a donde corresponde. En web, Supabase lo canjea solo al cargar.
  *

@@ -17,7 +17,7 @@ type StoreOffer = StoreMenu["offers"][number];
 const DAY_NAMES = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
 function siteOrigin(): URL | null {
-  const configured = process.env.SITE_URL ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
+  const configured = process.env.SITE_URL ?? (process.env.VERCEL_ENV === "production" ? "https://comercios.voyya.ar" : process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
   if (!configured) return null;
   try {
     return new URL(configured.startsWith("http") ? configured : `https://${configured}`);

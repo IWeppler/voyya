@@ -2,7 +2,7 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 
 /** API publicada (ADR 0024): un build sin `EXPO_PUBLIC_API_URL` nunca queda apuntando al propio teléfono. */
-const PRODUCTION_API_URL = "https://pedilo.fly.dev";
+const PRODUCTION_API_URL = "https://api.voyya.ar";
 
 /**
  * URL de la API.
@@ -42,23 +42,23 @@ export const appleSignInEnabled = Platform.OS === "ios";
 export const mapsEnabled = Platform.OS === "ios" || (Platform.OS === "android" && process.env.EXPO_PUBLIC_MAPS_ENABLED === "true");
 
 /** Carta pública de un comercio (ADR 0024): lo que se comparte, porque abre en cualquier teléfono, con o sin la app. */
-const STORE_URL = (process.env.EXPO_PUBLIC_STORE_URL || "https://comercios-voyya.vercel.app").replace(/\/+$/, "");
+const STORE_URL = (process.env.EXPO_PUBLIC_STORE_URL || "https://comercios.voyya.ar").replace(/\/+$/, "");
 export const storeUrl = (slug: string) => `${STORE_URL}/comercio/${encodeURIComponent(slug)}`;
 
 /** La app en Google Play. La web la ofrece recién cuando está publicada: antes, el link no lleva a nada. */
 export const APP_STORE_URL = "https://play.google.com/store/apps/details?id=ar.voyya.customer";
 /** Adonde lleva el QR: elige la tienda según el teléfono. Si cambia, hay que regenerar `app-qr.ts`. */
-export const APP_DOWNLOAD_URL = "https://voyya-customer-mobile.vercel.app/descargar";
+export const APP_DOWNLOAD_URL = "https://voyya.ar/descargar";
 
 /** Null = todavía no se puede bajar: se dice «Muy pronto» y no se invita a nadie. */
 export const androidAppUrl: string | null = process.env.EXPO_PUBLIC_APP_PUBLISHED === "true" ? APP_STORE_URL : null;
 export const iosAppUrl: string | null = process.env.EXPO_PUBLIC_IOS_APP_URL || null;
 
 /** Web pública (ADR 0108): el alta de comercios y repartidores. */
-export const SITE_URL = (process.env.EXPO_PUBLIC_SITE_URL || "https://voyya.vercel.app").replace(/\/+$/, "");
+export const SITE_URL = (process.env.EXPO_PUBLIC_SITE_URL || "https://sumate.voyya.ar").replace(/\/+$/, "");
 export const SUPPORT_EMAIL = "soporte@voyya.ar";
 /** El pie de la web siempre la enlaza, aunque el build no traiga la variable. */
-export const privacyPageUrl = privacyPolicyUrl ?? "https://comercios-voyya.vercel.app/privacidad";
+export const privacyPageUrl = privacyPolicyUrl ?? "https://comercios.voyya.ar/privacidad";
 
 /** Redes de Voyya: cada una aparece al cargar su link. */
 export const socialLinks = (
@@ -70,4 +70,4 @@ export const socialLinks = (
 ).flatMap((s) => (s.url ? [{ id: s.id, name: s.name, url: s.url }] : []));
 
 /** Términos de uso (ADR 0123). Se aceptan al ingresar. */
-export const termsUrl = process.env.EXPO_PUBLIC_TERMS_URL || "https://comercios-voyya.vercel.app/terminos";
+export const termsUrl = process.env.EXPO_PUBLIC_TERMS_URL || "https://comercios.voyya.ar/terminos";
