@@ -14,7 +14,8 @@
 | `admin.voyya.ar` | Superadmin |
 | `api.voyya.ar` | API |
 
-- La portada de `apps/site` y sus `/tostado/...` redirigen a `voyya.ar`. `voyya.ar/tostado/{comercio}` abre el comercio.
+- `sumate.voyya.ar` no tiene portada: la raíz lleva a `/encuesta`, donde se elige la encuesta de clientes o la de comercios. Al terminar la de comercios se pasa al registro del negocio; `/comercios` redirige a esa encuesta
+  *(hasta el 01/01/2027 redirigía a `voyya.ar`)*. Sus `/tostado/...` redirigen a `voyya.ar`. `voyya.ar/tostado/{comercio}` abre el comercio.
 - La app usa `voyya://` y sigue aceptando `pedilo://`, que es a donde vuelve la página de pago.
 - En Cloudflare, `api` va sin proxy: con proxy, los límites por IP (ADR 0114) verían la de Cloudflare.
 

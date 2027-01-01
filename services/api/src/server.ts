@@ -29,6 +29,7 @@ import { canPayOnline } from "./modules/ads/payments";
 import { createOpenAiMenuReader } from "./modules/menu-photo/openai-reader";
 import { createOpenAiMenuWriter } from "./modules/menu-starter/openai-writer";
 import { fillCatalogPhotos } from "./modules/menu/catalog-photos";
+import { createWhatsAppSender } from "./modules/whatsapp/client";
 import { createPhotonPlaces } from "./modules/places/photon";
 
 const config = loadConfig();
@@ -65,6 +66,7 @@ const app = await buildApp({
   menuReader: config.openai ? createOpenAiMenuReader(config.openai) : null,
   menuWriter: config.openai ? createOpenAiMenuWriter(config.openai) : null,
   live,
+  whatsapp: config.whatsapp ? { hookSecret: config.whatsapp.hookSecret, sender: createWhatsAppSender(config.whatsapp) } : null,
   accountDeletion: {
     authInSupabase: config.auth.mode === "supabase",
     deleteAuthUser: config.supabaseAdmin ? (userId) => deleteAuthUser(config.supabaseAdmin!, userId) : null,
@@ -74,6 +76,7 @@ const app = await buildApp({
 if (config.auth.mode === "supabase" && !config.supabaseAdmin) {
   app.log.warn("Sin SUPABASE_SECRET_KEY: los clientes no pueden eliminar su cuenta desde la app.");
 }
+if (!config.whatsapp) app.log.warn("WhatsApp sin configurar (WHATSAPP_*): sin ingreso con el celular.");
 if (!config.places) app.log.warn("Autocompletado de direcciones apagado (PHOTON_URL vacío): el campo queda libre.");
 if (!config.masterCatalog) app.log.warn("Catálogo maestro sin configurar (CATALOGO_MAESTRO_SUPABASE_URL/_PUBLISHABLE_KEY): sin búsqueda en el catálogo.");
 if (!config.openai) app.log.warn("IA apagada (sin OPENAI_API_KEY): «Cargar desde la carta» no aparece y toda la publicidad la aprueba el admin.");

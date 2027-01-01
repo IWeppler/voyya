@@ -5,7 +5,8 @@ const CUSTOMER_URL = "https://voyya.ar";
 
 const nextConfig: NextConfig = {
   redirects: async () => [
-    { source: "/", destination: CUSTOMER_URL, permanent: false },
+    // La encuesta ya pide lo mismo y termina en el registro del negocio.
+    { source: "/comercios", destination: "/encuesta/comercios", permanent: false },
     { source: "/tostado/:path*", destination: `${CUSTOMER_URL}/tostado/:path*`, permanent: false },
   ],
   // Fotos en almacenamiento local (ADR 0017): la API devuelve `/media/...`, como en los paneles.

@@ -7,22 +7,25 @@ import { LocationPicker } from "@/components/location-picker";
 import { PinPreview } from "@/components/pin-preview";
 import { Text, TextInput } from "@/components/text";
 import { CITY } from "@/lib/city";
-import { mapsEnabled } from "@/lib/config";
+import { canPickOnMap } from "@/lib/config";
 import { cityCenter, type PlaceSuggestion, useAddressSuggestions } from "@/lib/places";
 import { radius, space, useTheme } from "@/lib/theme";
 
 export interface AddressValue {
   line: string;
   notes: string;
-  /** Punto marcado en el mapa (ADR 0023) para `line`. Si cambia la dirección, deja de valer. */
-  pin: (LatLng & { forLine: string }) | null;
+  /**
+   * Punto marcado en el mapa (ADR 0023) para `line`: si cambia la dirección, deja de valer. Con `forLine`
+   * en null se marcó antes de escribirla (con la ubicación) y vale para la que se escriba.
+   */
+  pin: (LatLng & { forLine: string | null }) | null;
 }
 
 /** Lo que acepta la API en las indicaciones de una dirección. */
 export const ADDRESS_NOTES_MAX = 200;
 
 export const validPinOf = (a: AddressValue): LatLng | null =>
-  a.pin && a.pin.forLine === a.line.trim() ? { lat: a.pin.lat, lng: a.pin.lng } : null;
+  a.pin && (a.pin.forLine === null || a.pin.forLine === a.line.trim()) ? { lat: a.pin.lat, lng: a.pin.lng } : null;
 
 /**
  * Dirección de entrega: calle y número, el punto en el mapa y las indicaciones. La usan el
@@ -52,6 +55,8 @@ export function AddressFields({
   // Sugerencias solo mientras el cliente escribe: al elegir una (o al abrir con datos) no se buscan.
   const [typing, setTyping] = useState(false);
   const [needsNumber, setNeedsNumber] = useState(false);
+  // El punto del GPS, hasta que el cliente escriba otra dirección: desde ahí manda lo escrito.
+  const [gps, setGps] = useState(suggestedPin);
   const { suggestions, resolve } = useAddressSuggestions(value.line, { enabled: typing, citySlug: CITY.slug });
   const line = value.line.trim();
   const pin = validPinOf(value);
@@ -65,6 +70,7 @@ export function AddressFields({
           value={value.line}
           onChange={(v) => {
             setTyping(true);
+            setGps(null);
             setNeedsNumber(false);
             onChange({ ...value, line: v });
           }}
@@ -79,8 +85,10 @@ export function AddressFields({
             onPick={async (s) => {
               setTyping(false);
               const place = await resolve(s);
+              // Un punto que ya marcó el cliente vale más que el del buscador.
+              const marked = value.pin?.forLine === null ? value.pin : null;
               if (!place) {
-                onChange({ ...value, line: s.main, pin: null });
+                onChange({ ...value, line: s.main, pin: marked });
                 return;
               }
               // Con el punto exacto (la altura está en el mapa) queda marcado; si no, el cliente lo
@@ -89,7 +97,7 @@ export function AddressFields({
               onChange({
                 ...value,
                 line: place.hasStreetNumber ? place.line : `${place.line} `,
-                pin: place.hasStreetNumber && place.precise ? { lat: place.lat, lng: place.lng, forLine: place.line } : null,
+                pin: marked ?? (place.hasStreetNumber && place.precise ? { lat: place.lat, lng: place.lng, forLine: place.line } : null),
               });
             }}
           />
@@ -107,7 +115,7 @@ export function AddressFields({
         >
           <Icon name="map" size={20} color={t.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 15, color: t.text, fontWeight: "700" }}>{mapsEnabled ? "Marcar en el mapa" : "Usar mi ubicación actual"}</Text>
+            <Text style={{ fontSize: 15, color: t.text, fontWeight: "700" }}>{canPickOnMap ? "Marcar en el mapa" : "Usar mi ubicación actual"}</Text>
             <Text style={{ fontSize: 13, color: t.muted }}>{canPin ? "Así el repartidor llega justo a tu puerta" : "Primero escribí la dirección"}</Text>
           </View>
           <Icon name="chevronRight" size={18} color={t.muted} />
@@ -124,13 +132,13 @@ export function AddressFields({
       <LocationPicker
         visible={picking}
         addressQuery={[line, cityName].filter(Boolean).join(", ")}
-        initial={pin ?? suggestedPin}
+        initial={pin ?? gps}
         fallback={fallback}
         nearby={() => cityCenter(CITY)}
-        hint={!pin && suggestedPin ? "Lo ubicamos con el GPS. Si el pin no quedó en tu puerta, mové el mapa." : undefined}
+        hint={!pin && gps ? "Es la ubicación que dio tu dispositivo. Si el pin no quedó en tu puerta, mové el mapa." : undefined}
         onClose={() => setPicking(false)}
         onConfirm={(p) => {
-          onChange({ ...value, pin: { ...p, forLine: line } });
+          onChange({ ...value, pin: { ...p, forLine: gps || !line || value.pin?.forLine === null ? null : line } });
           setPicking(false);
         }}
       />

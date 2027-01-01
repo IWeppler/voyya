@@ -96,7 +96,6 @@ export async function currentAccessToken(): Promise<string | null> {
 }
 
 export type SignInProvider = "google" | "apple";
-export type PhoneChannel = "whatsapp" | "sms";
 type Status = "loading" | "signedOut" | "signedIn";
 
 /** Resultado de intentar entrar: `null` = listo; `"cancelled"` = el usuario cerró; otro texto = error. */
@@ -116,10 +115,10 @@ interface AuthValue {
   /** Canjea el código del email por la sesión (`null` = listo; si no, el error). */
   verifyEmailCode: (email: string, code: string) => Promise<string | null>;
   /**
-   * Manda un código al celular (ADR 0077), por WhatsApp o por SMS. `phone` en formato
+   * Manda un código al celular (ADR 0077), por WhatsApp. `phone` en formato
    * internacional (+549…). Sirve para ingresar y para crear la cuenta. `null` = enviado.
    */
-  sendPhoneCode: (phone: string, channel: PhoneChannel) => Promise<string | null>;
+  sendPhoneCode: (phone: string) => Promise<string | null>;
   /** Canjea el código del celular por la sesión: el número queda verificado. */
   verifyPhoneCode: (phone: string, code: string) => Promise<string | null>;
   /** Ingresar con email y contraseña (`null` = listo; si no, qué pasó). */
@@ -314,16 +313,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Código al celular (ADR 0077): WhatsApp primero; si no le llega, SMS.
-  const sendPhoneCode = useCallback(async (phone: string, channel: PhoneChannel) => {
+  // Código al celular por WhatsApp (ADR 0141): Supabase lo genera y nuestra API lo manda. Por eso va sin `channel`.
+  const sendPhoneCode = useCallback(async (phone: string) => {
     if (!supabase) return "El ingreso no está configurado en esta versión.";
     try {
-      const { error } = await supabase.auth.signInWithOtp({ phone, options: { channel, shouldCreateUser: true } });
+      const { error } = await supabase.auth.signInWithOtp({ phone, options: { shouldCreateUser: true } });
       if (!error) return null;
       if (error.status === 429) return "Ya te mandamos un código hace poco. Esperá un minuto.";
-      return channel === "whatsapp"
-        ? "No pudimos mandarlo por WhatsApp. Probá por SMS."
-        : "No pudimos mandar el código. Revisá el número y probá de nuevo.";
+      return "No pudimos mandarte el código por WhatsApp. Revisá el número o entrá de otra forma.";
     } catch {
       return "No hay conexión. Revisala y probá de nuevo.";
     }

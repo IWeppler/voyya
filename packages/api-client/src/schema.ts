@@ -1442,11 +1442,11 @@ export interface paths {
                                         wouldUse: "YES" | "MAYBE" | "NO";
                                         /** @enum {string} */
                                         orderFrequency: "WEEKLY" | "MONTHLY" | "RARELY";
-                                        categories: ("FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER")[];
+                                        categories: ("FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "VENTURE" | "OTHER")[];
                                     } | {
                                         businessName: string;
                                         /** @enum {string} */
-                                        category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER";
+                                        category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "VENTURE" | "OTHER";
                                         /** @enum {string} */
                                         delivery: "OWN" | "HIRED" | "NONE";
                                         /** @enum {string} */
@@ -19673,11 +19673,11 @@ export interface paths {
                                         wouldUse: "YES" | "MAYBE" | "NO";
                                         /** @enum {string} */
                                         orderFrequency: "WEEKLY" | "MONTHLY" | "RARELY";
-                                        categories: ("FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER")[];
+                                        categories: ("FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "VENTURE" | "OTHER")[];
                                     } | {
                                         businessName: string;
                                         /** @enum {string} */
-                                        category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER";
+                                        category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "VENTURE" | "OTHER";
                                         /** @enum {string} */
                                         delivery: "OWN" | "HIRED" | "NONE";
                                         /** @enum {string} */
@@ -37197,7 +37197,7 @@ export interface paths {
                             wouldUse: "YES" | "MAYBE" | "NO";
                             /** @enum {string} */
                             orderFrequency: "WEEKLY" | "MONTHLY" | "RARELY";
-                            categories: ("FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER")[];
+                            categories: ("FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "VENTURE" | "OTHER")[];
                         };
                     } | {
                         /** @enum {string} */
@@ -37215,7 +37215,7 @@ export interface paths {
                         answers: {
                             businessName: string;
                             /** @enum {string} */
-                            category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER";
+                            category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "VENTURE" | "OTHER";
                             /** @enum {string} */
                             delivery: "OWN" | "HIRED" | "NONE";
                             /** @enum {string} */
@@ -38173,11 +38173,11 @@ export interface paths {
                                     wouldUse: "YES" | "MAYBE" | "NO";
                                     /** @enum {string} */
                                     orderFrequency: "WEEKLY" | "MONTHLY" | "RARELY";
-                                    categories: ("FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER")[];
+                                    categories: ("FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "VENTURE" | "OTHER")[];
                                 } | {
                                     businessName: string;
                                     /** @enum {string} */
-                                    category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER";
+                                    category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "VENTURE" | "OTHER";
                                     /** @enum {string} */
                                     delivery: "OWN" | "HIRED" | "NONE";
                                     /** @enum {string} */

@@ -3178,6 +3178,7 @@
                                                 "KIOSK",
                                                 "GROCERY",
                                                 "PHARMACY",
+                                                "VENTURE",
                                                 "OTHER"
                                               ]
                                             }
@@ -3207,6 +3208,7 @@
                                               "KIOSK",
                                               "GROCERY",
                                               "PHARMACY",
+                                              "VENTURE",
                                               "OTHER"
                                             ]
                                           },
@@ -51645,6 +51647,7 @@
                                                 "KIOSK",
                                                 "GROCERY",
                                                 "PHARMACY",
+                                                "VENTURE",
                                                 "OTHER"
                                               ]
                                             }
@@ -51674,6 +51677,7 @@
                                               "KIOSK",
                                               "GROCERY",
                                               "PHARMACY",
+                                              "VENTURE",
                                               "OTHER"
                                             ]
                                           },
@@ -100605,6 +100609,7 @@
                                 "KIOSK",
                                 "GROCERY",
                                 "PHARMACY",
+                                "VENTURE",
                                 "OTHER"
                               ]
                             }
@@ -100685,6 +100690,7 @@
                               "KIOSK",
                               "GROCERY",
                               "PHARMACY",
+                              "VENTURE",
                               "OTHER"
                             ]
                           },
@@ -102974,6 +102980,7 @@
                                         "KIOSK",
                                         "GROCERY",
                                         "PHARMACY",
+                                        "VENTURE",
                                         "OTHER"
                                       ]
                                     }
@@ -103003,6 +103010,7 @@
                                       "KIOSK",
                                       "GROCERY",
                                       "PHARMACY",
+                                      "VENTURE",
                                       "OTHER"
                                     ]
                                   },

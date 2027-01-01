@@ -20,7 +20,7 @@ export interface CustomerContact {
   addressLine: string;
   addressNotes: string;
   /** Punto marcado en el mapa para `addressLine` (ADR 0023). Si cambia la dirección, no vale. */
-  addressPin?: { lat: number; lng: number; forLine: string } | null;
+  addressPin?: { lat: number; lng: number; forLine: string | null } | null;
 }
 
 interface MyOrdersContextValue {

@@ -8,15 +8,17 @@ const HEAD = 40;
 /**
  * Pin de entrega fijo sobre un mapa: la punta (no el centro) cae en el centro del contenedor.
  * Lo usan el selector del mapa (ADR 0023) y la vista previa de la dirección. `scale` lo achica.
+ * `onLight`: el mapa es claro aunque la app esté en oscuro (el de la web).
  */
-export function MapPin({ scale = 1 }: { scale?: number }) {
+export function MapPin({ scale = 1, onLight = false }: { scale?: number; onLight?: boolean }) {
   const t = useTheme();
+  const fill = onLight ? "#151515" : t.primary;
   return (
     <View pointerEvents="none" style={[styles.wrap, { transform: [{ translateX: -HEAD / 2 }, { translateY: -(HEAD + 10) }, { scale }] }]}>
-      <View style={[styles.head, { backgroundColor: t.primary }]}>
-        <Icon name="home" size={20} color={t.primaryText} />
+      <View style={[styles.head, { backgroundColor: fill }]}>
+        <Icon name="home" size={20} color={onLight ? "#ffffff" : t.primaryText} />
       </View>
-      <View style={[styles.tip, { borderTopColor: t.primary }]} />
+      <View style={[styles.tip, { borderTopColor: fill }]} />
       <View style={styles.shadow} />
     </View>
   );

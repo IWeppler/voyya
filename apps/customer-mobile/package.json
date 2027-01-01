@@ -36,6 +36,7 @@
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
+    "leaflet": "1.9.4",
     "posthog-react-native": "^5.0.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -52,6 +53,7 @@
     "reicon-react-native": "^1.1.0"
   },
   "devDependencies": {
+    "@types/leaflet": "1.9.23",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.1"

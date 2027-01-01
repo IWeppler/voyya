@@ -55,6 +55,8 @@ La forma principal de entrar a la app es con el celular. El cliente escribe su n
 
 ## Configuración paso a paso
 
+> **Actualización 2027-01-01:** reemplazada por el [ADR 0141](0141-whatsapp-directo-con-meta.md): sin Twilio ni SMS. Los pasos vigentes están en [WHATSAPP.md](../WHATSAPP.md).
+
 Estos pasos los hace Ignacio, porque necesitan cuentas, verificación de Meta y secretos. Hasta que estén hechos, «Mandarme el código» responde con un error y se puede entrar con Google, Apple o el email.
 
 ### A. Twilio

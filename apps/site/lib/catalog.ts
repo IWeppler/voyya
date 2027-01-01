@@ -24,7 +24,6 @@ export const getMerchants = (query: { categoryId?: string; productCategoryId?: s
 export const getMoment = () => safe(async () => (await unwrap(api.GET("/v1/public/cities/{citySlug}/moment", { params: { path } }))).moment);
 export const getBanners = () => safe(() => unwrap(api.GET("/v1/public/cities/{citySlug}/banners", { params: { path } })));
 export const getOffers = () => safe(() => unwrap(api.GET("/v1/public/cities/{citySlug}/offers", { params: { path } })));
-export const getComingMerchants = () => safe(() => unwrap(api.GET("/v1/public/cities/{citySlug}/coming-merchants", { params: { path } })));
 export const getCategories = cache(() => safe(() => unwrap(api.GET("/v1/categories", {}))));
 export const getVecinos = () => safe(async () => (await unwrap(api.GET("/v1/public/survey-count"))).customers);
 export const getFreeSpots = () => safe(async () => (await unwrap(api.GET("/v1/public/survey-spots"))).spotsLeft);

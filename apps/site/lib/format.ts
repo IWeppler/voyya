@@ -37,4 +37,5 @@ export const SHORT_RUBRO: Record<string, string> = {
   panaderias: "Panadería",
   kioscos: "Kiosco",
   supermercados: "Súper",
+  farmacias: "Farmacia",
 };

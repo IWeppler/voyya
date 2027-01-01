@@ -8,6 +8,8 @@ const POSITION_LIMIT_MS = 15_000;
 /** Sin mapa nadie ve dónde cayó el punto: más impreciso que esto no sirve para marcar una casa. */
 const PRECISE_METERS = 100;
 
+export const isPrecise = (accuracy: number | null, maxMeters = PRECISE_METERS) => accuracy === null || accuracy <= maxMeters;
+
 export async function currentPosition(ask = false): Promise<LatLng | null> {
   if (!(await ensurePermission(ask))) return null;
   try {
@@ -27,7 +29,7 @@ export async function precisePosition(maxMeters = PRECISE_METERS): Promise<LatLn
   try {
     if (!(await ensurePermission(true))) return "denied";
     const { coords } = await withLimit(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), POSITION_LIMIT_MS);
-    if (coords.accuracy !== null && coords.accuracy > maxMeters) return "imprecise";
+    if (!isPrecise(coords.accuracy, maxMeters)) return "imprecise";
     return { lat: coords.latitude, lng: coords.longitude };
   } catch {
     return "unavailable";

@@ -110,6 +110,11 @@ const envSchema = z
     CATALOGO_MAESTRO_SUPABASE_PUBLISHABLE_KEY: z.string().min(20).optional(),
     /** Lectura de la carta con IA (ADR 0075). Sin la clave, «Cargar desde la carta» no aparece. */
     OPENAI_API_KEY: z.string().min(10).optional(),
+    /** Código de ingreso por WhatsApp (ADR 0141, docs/WHATSAPP.md). Las tres van juntas; sin ellas, apagado. */
+    WHATSAPP_ACCESS_TOKEN: z.string().min(20).optional(),
+    WHATSAPP_PHONE_NUMBER_ID: z.string().regex(/^\d+$/, "Es el identificador numérico, no el teléfono").optional(),
+    /** Secreto del «Send SMS Hook» de Supabase («v1,whsec_…»). */
+    SUPABASE_SMS_HOOK_SECRET: z.string().startsWith("v1,whsec_").optional(),
     CORS_ORIGINS: z.string().default("http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:8081,http://localhost:8082"),
   })
   .superRefine((env, ctx) => {
@@ -129,6 +134,14 @@ const envSchema = z
     const apple = [env.APPLE_TEAM_ID, env.APPLE_KEY_ID, env.APPLE_PRIVATE_KEY].filter(Boolean).length;
     if (apple !== 0 && apple !== 3) {
       ctx.addIssue({ code: "custom", path: ["APPLE_PRIVATE_KEY"], message: "APPLE_TEAM_ID, APPLE_KEY_ID y APPLE_PRIVATE_KEY van juntas" });
+    }
+    const whatsapp = [env.WHATSAPP_ACCESS_TOKEN, env.WHATSAPP_PHONE_NUMBER_ID, env.SUPABASE_SMS_HOOK_SECRET].filter(Boolean).length;
+    if (whatsapp !== 0 && whatsapp !== 3) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["WHATSAPP_ACCESS_TOKEN"],
+        message: "WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID y SUPABASE_SMS_HOOK_SECRET van juntas",
+      });
     }
     if (env.RESEND_API_KEY && !env.EMAIL_FROM) {
       ctx.addIssue({ code: "custom", path: ["EMAIL_FROM"], message: "Con RESEND_API_KEY, EMAIL_FROM es obligatorio" });
@@ -189,6 +202,8 @@ export interface Config {
   places: { photonUrl: string } | null;
   /** Lectura de la carta (ADR 0075). null = apagada. */
   openai: { apiKey: string } | null;
+  /** Código de ingreso por WhatsApp (ADR 0141). null = apagado. */
+  whatsapp: { accessToken: string; phoneNumberId: string; hookSecret: string } | null;
 }
 
 /** Límites anti-abuso de pedidos anónimos (ADR 0010). 0 = desactivado. */
@@ -199,8 +214,8 @@ export interface OrderLimits {
 }
 
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
-  // Una variable de Mercado Pago u OpenAI vacía en .env (p. ej. el secreto que falta cargar) cuenta como ausente.
-  const cleaned = Object.fromEntries(Object.entries(source).filter(([k, v]) => !((k.startsWith("MP_") || k === "OPENAI_API_KEY") && v?.trim() === "")));
+  // Una variable de Mercado Pago, WhatsApp u OpenAI vacía en .env (p. ej. el secreto que falta cargar) cuenta como ausente.
+  const cleaned = Object.fromEntries(Object.entries(source).filter(([k, v]) => !((k.startsWith("MP_") || k.startsWith("WHATSAPP_") || k === "SUPABASE_SMS_HOOK_SECRET" || k === "OPENAI_API_KEY") && v?.trim() === "")));
   const parsed = envSchema.safeParse(cleaned);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
@@ -283,6 +298,10 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
         : null,
     places: env.PHOTON_URL ? { photonUrl: env.PHOTON_URL.replace(/\/+$/, "") } : null,
     openai: env.OPENAI_API_KEY ? { apiKey: env.OPENAI_API_KEY } : null,
+    whatsapp:
+      env.WHATSAPP_ACCESS_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID && env.SUPABASE_SMS_HOOK_SECRET
+        ? { accessToken: env.WHATSAPP_ACCESS_TOKEN, phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID, hookSecret: env.SUPABASE_SMS_HOOK_SECRET }
+        : null,
     corsOrigins: env.CORS_ORIGINS.split(",")
       .map((o) => o.trim())
       .filter(Boolean),

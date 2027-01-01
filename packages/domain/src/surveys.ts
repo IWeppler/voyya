@@ -82,9 +82,6 @@ export const SALE_FEE_LABELS = {
 } as const;
 
 const PERSON_NAME: TextQuestion = { type: "text", key: "personName", label: "Tu nombre", max: 80 };
-/** Farmacias no sumamos por ahora: quien tenga una la escribe en «Otra cosa». */
-const { PHARMACY: _, ...withoutPharmacy } = INTEREST_CATEGORY_LABELS;
-export const SURVEY_CATEGORIES = withoutPharmacy;
 
 // Pocas pantallas, aunque alguna tenga dos preguntas: ver muchos pasos hace abandonar.
 export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
@@ -226,8 +223,9 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
     {
       id: "orders",
       questions: [
-        { type: "choice", key: "category", label: "¿Qué vendés?", title: "Rubro", options: SURVEY_CATEGORIES, max: 1 },
+        { type: "choice", key: "category", label: "¿Qué vendés?", title: "Rubro", options: INTEREST_CATEGORY_LABELS, max: 1 },
         { type: "text", key: "categoryOther", label: "¿Qué cosa?", max: 80, when: (a) => a.category === "OTHER" },
+        { type: "text", key: "ventureKind", label: "¿De qué es tu emprendimiento?", title: "De qué es el emprendimiento", max: 80, when: (a) => a.category === "VENTURE" },
         { type: "choice", key: "weeklyOrders", label: "¿Cuántos pedidos a domicilio hacés por semana?", title: "Pedidos a domicilio por semana", options: WEEKLY_ORDERS_LABELS, max: 1 },
         { type: "choice", key: "delivery", label: "¿Hoy hacés envíos?", title: "Si hacen envíos", options: MERCHANT_DELIVERY_LABELS, max: 1, when: sells },
       ],

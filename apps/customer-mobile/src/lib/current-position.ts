@@ -2,6 +2,8 @@ import type { LatLng } from "@pedilo/domain";
 import * as Location from "expo-location";
 import { Platform } from "react-native";
 
+import { isPrecise } from "./delivery-point";
+
 /**
  * Ubicación actual del teléfono para «¿Desde dónde pedís?» (ADR 0034). El permiso se pide solo
  * cuando el cliente toca «Usar mi ubicación»; para el aviso de «estás lejos» se usa únicamente si
@@ -25,7 +27,7 @@ export async function positionIfAllowed(): Promise<LatLng | null> {
 }
 
 export type LocateMeResult =
-  | { kind: "found"; location: LatLng; /** Calle y número sugeridos (en web no hay geocodificación inversa). */ line: string | null }
+  | { kind: "found"; location: LatLng; /** Alcanza para marcar una casa sin verla en un mapa. */ precise: boolean; /** Calle y número sugeridos (en web no hay geocodificación inversa). */ line: string | null }
   | { kind: "denied"; canAskAgain: boolean }
   | { kind: "services-off" }
   | { kind: "error" };
@@ -43,7 +45,7 @@ export async function locateMe(): Promise<LocateMeResult> {
       const [place] = await Location.reverseGeocodeAsync({ latitude: location.lat, longitude: location.lng }).catch(() => []);
       if (place?.street) line = [place.street, place.streetNumber].filter(Boolean).join(" ");
     }
-    return { kind: "found", location, line };
+    return { kind: "found", location, precise: isPrecise(position.coords.accuracy), line };
   } catch {
     return { kind: "error" };
   }

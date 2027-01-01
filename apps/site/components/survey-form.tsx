@@ -187,10 +187,10 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
           <p>{thanks(audience, answers)}</p>
           {signup && (
             <div className="share">
-              <p>Si querés ir adelantando, ya podés cargar tu comercio. Usá el mismo celular que nos dejaste.</p>
+              <p>Ahora sumá tu negocio: creá tu cuenta y cargá los datos. Usá el mismo celular que nos dejaste.</p>
               <div className="share-actions">
                 <a className="button" href={MERCHANT_SIGNUP_URL}>
-                  Registrar mi comercio
+                  Sumar mi negocio
                 </a>
               </div>
             </div>

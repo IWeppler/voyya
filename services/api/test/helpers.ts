@@ -48,7 +48,7 @@ const rejectRawDates = {
 
 export async function createTestContext(
   configOverrides: Partial<AppDeps["config"]> = {},
-  extra: Pick<AppDeps, "payments" | "accountDeletion" | "masterCatalog" | "places" | "menuReader" | "menuWriter"> = {},
+  extra: Pick<AppDeps, "payments" | "accountDeletion" | "masterCatalog" | "places" | "menuReader" | "menuWriter" | "whatsapp"> = {},
 ): Promise<TestContext> {
   const client = new PGlite();
   const db = drizzle(client, { schema, logger: rejectRawDates }) as unknown as Db;

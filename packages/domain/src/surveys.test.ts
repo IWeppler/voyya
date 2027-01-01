@@ -96,11 +96,17 @@ describe("cuestionarios", () => {
     expect(surveyScreens("MERCHANT", {}).length).toBeLessThanOrEqual(8);
   });
 
-  it("si vende otra cosa pregunta cuál, y farmacia no está", () => {
+  it("si vende otra cosa pregunta cuál", () => {
     expect(checkSurvey("MERCHANT", { ...merchant, category: "OTHER" })).toMatchObject({ ok: false, errors: { categoryOther: "Completá este dato." } });
     expect(checkSurvey("MERCHANT", { ...merchant, category: "OTHER", categoryOther: "Flores" })).toMatchObject({ ok: true, answers: { categoryOther: "Flores" } });
     expect(checkSurvey("MERCHANT", { ...merchant, categoryOther: "Flores" })).toEqual({ ok: true, answers: merchant });
-    expect(checkSurvey("MERCHANT", { ...merchant, category: "PHARMACY" })).toMatchObject({ ok: false });
+  });
+
+  it("farmacia se puede elegir, y a un emprendimiento le pregunta de qué es", () => {
+    expect(checkSurvey("MERCHANT", { ...merchant, category: "PHARMACY" })).toMatchObject({ ok: true });
+    expect(checkSurvey("MERCHANT", { ...merchant, category: "VENTURE" })).toMatchObject({ ok: false, errors: { ventureKind: "Completá este dato." } });
+    expect(checkSurvey("MERCHANT", { ...merchant, category: "VENTURE", ventureKind: "Velas" })).toMatchObject({ ok: true, answers: { ventureKind: "Velas" } });
+    expect(checkSurvey("MERCHANT", { ...merchant, ventureKind: "Velas" })).toEqual({ ok: true, answers: merchant });
   });
 
   it("a quien pediría por Voyya no le pregunta de qué dependería", () => {

@@ -66,6 +66,7 @@ import { onPaidOrderCancelled } from "./modules/orders/service";
 import { payPageRoutes } from "./modules/payments/pay-page";
 import { paymentRoutes } from "./modules/payments/routes";
 import { onRefundSettled, type PaymentsContext, refundCancelledOrder } from "./modules/payments/service";
+import { type WhatsAppContext, whatsappRoutes } from "./modules/whatsapp/routes";
 import type { TokenVerifier } from "./modules/identity/token-verifier";
 
 export interface AppDeps {
@@ -88,6 +89,8 @@ export interface AppDeps {
   menuWriter?: MenuWriter | null;
   /** Actualizaciones en vivo (SSE, ADR 0059). Ausente = sus rutas responden 503 y las apps consultan solas. */
   live?: LiveHub | null;
+  /** Código de ingreso por WhatsApp (ADR 0141). Ausente = su ruta responde 503. Los tests pasan un envío falso. */
+  whatsapp?: WhatsAppContext | null;
 }
 
 export const API_VERSION = "0.1.0";
@@ -107,7 +110,7 @@ export const loggedRequest = (request: FastifyRequest) => ({
  * Construye la app sin abrir puertos. `server.ts` la pone a escuchar;
  * los tests la usan con `app.inject()`.
  */
-export async function buildApp({ config, db, tokenVerifier, payments = null, accountDeletion, masterCatalog = null, places = null, menuReader = null, menuWriter = null, live = null }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ config, db, tokenVerifier, payments = null, accountDeletion, masterCatalog = null, places = null, menuReader = null, menuWriter = null, live = null, whatsapp = null }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.logLevel === "silent" ? false : { level: config.logLevel, serializers: { req: loggedRequest } },
     // Correlation ID: se respeta el x-request-id entrante o se genera uno (SPEC §16).
@@ -256,6 +259,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
     webhookSecret: payments?.webhookSecret ?? null,
     panelUrl: payments?.panelUrl ?? "http://localhost:3000",
   });
+  await app.register(whatsappRoutes, { prefix: "/v1", ctx: whatsapp });
   // Pantalla de pago (Card Payment Brick): fuera de /v1 porque es HTML, no API.
   await app.register(payPageRoutes, { webOrigins: config.corsOrigins });
 

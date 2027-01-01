@@ -21,6 +21,7 @@
     "emails:auth": "tsx src/scripts/auth-emails.ts",
     "analytics:dashboards": "tsx --env-file-if-exists=.env src/scripts/posthog-dashboards.ts",
     "analytics:check": "tsx --env-file-if-exists=.env src/scripts/check-posthog.ts",
+    "whatsapp:setup": "tsx --env-file-if-exists=.env.whatsapp src/scripts/whatsapp-setup.ts",
     "push:keys": "tsx src/scripts/push-keys.ts",
     "admin:grant": "tsx --env-file-if-exists=.env src/scripts/grant-admin.ts",
     "db:seed:demo": "tsx --env-file-if-exists=.env src/db/seed-demo.ts",

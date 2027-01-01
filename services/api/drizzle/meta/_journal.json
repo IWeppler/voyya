@@ -694,6 +694,13 @@
       "when": 1798725540104,
       "tag": "0098_apertura_de_la_web",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798838285467,
+      "tag": "0099_farmacias",
+      "breakpoints": true
     }
   ]
 }

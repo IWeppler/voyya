@@ -11,6 +11,7 @@ import { Text, TextInput } from "@/components/text";
 import { Button, Chip, Loading } from "@/components/ui";
 import { useAddressMutations, useDeliveryAddress } from "@/lib/addresses";
 import { CITY } from "@/lib/city";
+import { canPickOnMap } from "@/lib/config";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 const LABELS: AddressLabel[] = ["HOME", "WORK", "OTHER"];
@@ -22,10 +23,11 @@ const REASONS: Record<string, string> = {
 
 /**
  * Agregar o editar una dirección (ADR 0034). Con `id` edita; sin él agrega, y puede venir con el
- * punto y la calle que sugirió el GPS (`lat`, `lng`, `line`). Al agregar, queda elegida.
+ * punto y la calle que sugirió el GPS (`lat`, `lng`, `line`; `precise` si alcanza para marcar la casa).
+ * Al agregar, queda elegida.
  */
 export default function AddressEditScreen() {
-  const params = useLocalSearchParams<{ id?: string; lat?: string; lng?: string; line?: string }>();
+  const params = useLocalSearchParams<{ id?: string; lat?: string; lng?: string; line?: string; precise?: string }>();
   const { addresses, ready } = useDeliveryAddress();
   if (!ready) return <Loading />;
   const existing = params.id ? (addresses.find((a) => a.id === params.id) ?? null) : null;
@@ -37,7 +39,7 @@ function AddressEditor({
   params,
 }: {
   existing: ReturnType<typeof useDeliveryAddress>["addresses"][number] | null;
-  params: { lat?: string; lng?: string; line?: string };
+  params: { lat?: string; lng?: string; line?: string; precise?: string };
 }) {
   const t = useTheme();
   const router = useRouter();
@@ -52,8 +54,9 @@ function AddressEditor({
   const [address, setAddress] = useState<AddressValue>({
     line: initialLine,
     notes: existing?.notes ?? "",
-    // El punto del GPS no se guarda solo: el mapa se abre para que el cliente lo confirme.
-    pin: existing?.location ? { ...existing.location, forLine: initialLine } : null,
+    // Con mapa, el punto del GPS no se guarda solo: se abre para que el cliente lo confirme. Sin mapa no hay
+    // nada que confirmar: si es preciso ya queda marcado, sin pedir la ubicación otra vez.
+    pin: existing?.location ? { ...existing.location, forLine: initialLine } : gps && !canPickOnMap && params.precise ? { ...gps, forLine: null } : null,
   });
   const [error, setError] = useState<string | null>(null);
   const close = () => (router.canGoBack() ? router.back() : router.replace("/address"));
