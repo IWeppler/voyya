@@ -9,6 +9,7 @@ import { deliveryText, InfoBit } from "@/components/merchant-list-row";
 import { Photo } from "@/components/photo";
 import { RubroArt } from "@/components/rubro-art";
 import { Text } from "@/components/text";
+import { dealOf } from "@/lib/category-products";
 import { etaLabel } from "@/lib/merchant-labels";
 import { offerLabel } from "@/lib/offers";
 import { font, radius, space, useTheme } from "@/lib/theme";
@@ -98,7 +99,8 @@ export const BoostedCard = memo(function BoostedCard({
       {products.length === PRODUCTS ? (
         <View style={styles.products} pointerEvents="box-none">
           {products.map((p) => {
-            const price = `${p.priceFrom ? "Desde " : ""}${formatARSWhole(p.fromPriceMinor)}`;
+            const deal = m.offer && dealOf({ ...p, merchant: m }, [{ merchant: m, offer: m.offer }]);
+            const price = `${p.priceFrom ? "Desde " : ""}${formatARSWhole(deal?.priceMinor ?? p.fromPriceMinor)}`;
             return (
               <Pressable key={p.productId} onPress={() => onOpenProduct(m.slug, p.productId)} accessibilityRole="button" accessibilityLabel={`${p.name}, ${price}`} style={({ pressed }) => [styles.product, { opacity: pressed ? 0.7 : 1 }]}>
                 <View style={[styles.productPhoto, { backgroundColor: t.background }]}>
@@ -107,7 +109,7 @@ export const BoostedCard = memo(function BoostedCard({
                 <Text style={[styles.productName, { color: t.text }]} numberOfLines={1}>
                   {p.name}
                 </Text>
-                <Text style={[styles.productPrice, { color: t.text }]} numberOfLines={1}>
+                <Text style={[styles.productPrice, { color: deal?.priceMinor ? t.accent : t.text }]} numberOfLines={1}>
                   {price}
                 </Text>
               </Pressable>

@@ -1,4 +1,4 @@
-import type { PublicProduct } from "@pedilo/api-client";
+import { ApiError, type PublicProduct } from "@pedilo/api-client";
 import { formatARSWhole, priceSelection, SelectionError } from "@pedilo/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useMemo, useState } from "react";
@@ -37,11 +37,21 @@ export default function ProductScreen() {
     [menu.data, productId],
   );
 
+  // Abierto desde un link o al recargar la web no hay adónde volver: sigue en el comercio.
+  const toMerchant = { pathname: "/merchant/[slug]", params: { slug } } as const;
+  const close = () => (router.canGoBack() ? router.back() : router.replace(toMerchant));
+
   if (menu.isPending) return <Loading />;
   if (!product) {
+    // Un corte no es lo mismo que un producto o un comercio que ya no está (404).
+    const gone = menu.error instanceof ApiError && menu.error.status === 404;
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: t.background }}>
-        <ErrorState message="Este producto ya no está disponible." onRetry={() => router.back()} />
+        {menu.data || gone ? (
+          <ErrorState message="Este producto ya no está disponible." onRetry={gone ? () => router.replace("/") : close} retryLabel={gone ? "Ver comercios" : "Ver el comercio"} />
+        ) : (
+          <ErrorState message="No pudimos cargar este producto. Revisá tu conexión." onRetry={() => void menu.refetch()} />
+        )}
       </SafeAreaView>
     );
   }
@@ -56,13 +66,14 @@ export default function ProductScreen() {
       branchOpen={branch?.openNow ?? false}
       editing={editing}
       icon={categoryIcon(categorySlug)}
-      onClose={() => router.back()}
+      onClose={close}
       onAdded={
         then === "merchant"
           ? () => {
               if (campaign) trackCampaign(campaign, "add");
+              if (!router.canGoBack()) return router.replace(toMerchant);
               router.back();
-              router.push({ pathname: "/merchant/[slug]", params: { slug: merchant.slug } });
+              router.push(toMerchant);
             }
           : undefined
       }

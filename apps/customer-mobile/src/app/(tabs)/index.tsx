@@ -184,24 +184,26 @@ export default function HomeScreen() {
 
   // Lo que se ve de la categoría además de los comercios (ADR 0138): fotos de cada tipo, ofertas y productos.
   const photos = useMemo(() => typePhotos(productIndex.data ?? []), [productIndex.data]);
+  // Cada comercio trae su oferta más llamativa y, aparte, las demás: todas cambian el precio de algo.
+  const cityOffers = useMemo(() => (offers.data ?? []).flatMap((o) => [o.offer, ...(o.others ?? [])].map((offer) => ({ merchant: o.merchant, offer }))), [offers.data]);
   const inCategory = useMemo(() => {
     if (!pick) return { deals: [], rest: [] };
     const types = subId ? [subId] : foodTypeId ? [foodTypeId] : typesOf(selectedRubro?.slug, productCategories.data ?? []).map((c) => c.id);
     return categoryProducts(productIndex.data ?? [], {
       typeIds: new Set(types),
       merchantSlugs: new Set((merchants.data ?? []).map((m) => m.slug)),
-      offers: offers.data ?? [],
+      offers: cityOffers,
     });
-  }, [pick, subId, foodTypeId, selectedRubro?.slug, productCategories.data, productIndex.data, merchants.data, offers.data]);
+  }, [pick, subId, foodTypeId, selectedRubro?.slug, productCategories.data, productIndex.data, merchants.data, cityOffers]);
 
   // Mientras llegan, se guarda su lugar. Sin descuentos en los comercios del rubro, no hay fila que esperar.
   const typesLoading = merchants.isPending || productCategories.isPending;
   const categoryLoading = pick !== null && (typesLoading || productIndex.isPending || offers.isPending);
   const expectDeals = useMemo(() => {
-    if (!merchants.data || !offers.data) return true;
+    if (!merchants.data || offers.isPending) return true;
     const slugs = new Set(merchants.data.map((m) => m.slug));
-    return offers.data.some((o) => o.offer.discountType !== "FREE_DELIVERY" && slugs.has(o.merchant.slug));
-  }, [merchants.data, offers.data]);
+    return cityOffers.some((o) => o.offer.discountType !== "FREE_DELIVERY" && slugs.has(o.merchant.slug));
+  }, [merchants.data, offers.isPending, cityOffers]);
 
   const searching = normalizeSearch(query).length > 0;
   const exploring = directory && !searching;
@@ -581,7 +583,7 @@ export default function HomeScreen() {
           <>
             {/* Sin título: es una fila permanente y la ilustración ya dice qué es (menos alto, más inicio a la vista). */}
             {!desktop && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.row, styles.categories]} accessibilityLabel="Categorías">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.fixedRow} contentContainerStyle={[styles.row, styles.categories]} accessibilityLabel="Categorías">
               <FoodTypePill width={categoryWidth} label="Todo" emoji="🍽️" illustration={illustrations.todo} selected={pick === null} onPress={() => setPick(null)} />
               {choices.map((c) => (
                 <FoodTypePill
@@ -611,7 +613,7 @@ export default function HomeScreen() {
         )}
 
         {/* 1. Qué como ahora: la campaña de la ciudad o la colección de la hora. De madrugada, quién está abierto. */}
-        {browsing && moment.data && <MomentSection key={moment.data.campaignId ?? moment.data.title} moment={moment.data} dishWidth={dishWidth} openCount={merchants.data ? openMerchants.length : null} cityName={CITY.name} />}
+        {browsing && moment.data && <MomentSection key={moment.data.campaignId ?? moment.data.title} moment={moment.data} offers={cityOffers} dishWidth={dishWidth} openCount={merchants.data ? openMerchants.length : null} cityName={CITY.name} />}
         {browsing && !moment.isPending && !moment.data && (
           <MerchantShelf
             title="Abiertos ahora"
@@ -684,7 +686,7 @@ export default function HomeScreen() {
         {exploring && discoveryTerms.length > 0 && (
           <>
             <SectionHeader title="Ideas para buscar" />
-            <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={styles.fixedRow} contentContainerStyle={styles.chips}>
               {discoveryTerms.map((term) => <FilterChip key={term} label={term} icon="search" onPress={() => chooseTerm(term)} />)}
             </ScrollView>
           </>
@@ -693,7 +695,7 @@ export default function HomeScreen() {
           <>
             {!searching && <SectionHeader title={listTitle} />}
             {toggleFavorite.isError && <Text accessibilityRole="alert" style={{ color: t.danger, marginHorizontal: space.lg }}>No pudimos actualizar tus favoritos. Probá de nuevo.</Text>}
-            <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={styles.fixedRow} contentContainerStyle={styles.chips}>
               {filtersActive && <FilterChip label="Limpiar" icon="close" onPress={clearFilters} />}
               <FilterChip
                 label="Favoritos"
@@ -722,7 +724,7 @@ export default function HomeScreen() {
             {searching && suggestions.length > 0 && (
               <>
                 <SectionHeader title="Sugerencias para tu búsqueda" />
-                <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+                <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={styles.fixedRow} contentContainerStyle={styles.chips}>
                   {suggestions.map((term) => <FilterChip key={term} label={term} onPress={() => chooseTerm(term)} />)}
                 </ScrollView>
               </>
@@ -886,6 +888,8 @@ const styles = StyleSheet.create({
   rateNudgeStar: { fontSize: 32, lineHeight: 38 },
 
 
+  /** Con pocos resultados sobra alto, y una fila horizontal se estiraría para llenarlo. */
+  fixedRow: { flexGrow: 0 },
   chips: { gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm },
 
   state: { paddingVertical: space.xl * 2 },

@@ -7535,6 +7535,28 @@ export interface paths {
                                 /** @description Imagen propia del comercio, 2:1, aprobada por Voyya (ADR 0103). El descuento va encima, abajo */
                                 imageUrl: string | null;
                             };
+                            /** @description Sus demás ofertas vigentes: no van en el banner, pero cambian el precio de otros productos */
+                            others: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                label: string;
+                                /**
+                                 * @description NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)
+                                 * @enum {string}
+                                 */
+                                discountType: "PERCENT" | "FIXED" | "NXM" | "FREE_DELIVERY";
+                                value: number;
+                                payQuantity: number | null;
+                                productIds: string[] | null;
+                                /** @description A qué productos aplica, para mostrarlo (null = todo el menú) */
+                                productNames: string[] | null;
+                                minSubtotalMinor: number;
+                                maxDiscountMinor: number | null;
+                                endsAt: string | null;
+                                /** @description Imagen propia del comercio, 2:1, aprobada por Voyya (ADR 0103). El descuento va encima, abajo */
+                                imageUrl: string | null;
+                            }[];
                             /** @description El producto, si la oferta alcanza a uno solo: el toque lo abre (ADR 0140) */
                             product: {
                                 /** Format: uuid */
@@ -7612,6 +7634,8 @@ export interface paths {
                             imageUrl: string;
                             /** @description Precio de lista (con variantes, la más barata) */
                             fromPriceMinor: number;
+                            /** @description Sus opciones tienen precios distintos: el precio es «desde» */
+                            priceFrom: boolean;
                             merchant: {
                                 slug: string;
                                 name: string;
@@ -7681,6 +7705,7 @@ export interface paths {
                             /** @description Tipo de producto, para mostrarlo en su categoría del inicio (ADR 0138) */
                             categoryId: string | null;
                             fromPriceMinor: number;
+                            priceFrom: boolean;
                             merchant: {
                                 slug: string;
                                 name: string;
@@ -7748,6 +7773,7 @@ export interface paths {
                             name: string;
                             imageUrl: string | null;
                             fromPriceMinor: number;
+                            priceFrom: boolean;
                             orderCount: number;
                             merchant: {
                                 slug: string;
@@ -35292,6 +35318,8 @@ export interface paths {
                                     name: string;
                                     imageUrl: string | null;
                                     fromPriceMinor: number;
+                                    /** @description Sus opciones tienen precios distintos: el precio es «desde» */
+                                    priceFrom: boolean;
                                     merchant: {
                                         slug: string;
                                         name: string;

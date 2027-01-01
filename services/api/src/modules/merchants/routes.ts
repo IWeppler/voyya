@@ -12,7 +12,7 @@ import { listCityDishes, listCityOrderableProducts, listCityProductIndex, mercha
 import { POPULAR_PRODUCTS, popularCityProductCounts, popularMerchantIds } from "../orders/service";
 import { publicOfferSchema } from "../promotions/routes";
 import { featuredMerchantIdsInCity } from "../ads/featured";
-import { headlineOffers, merchantsWithFreeDelivery } from "../promotions/service";
+import { headlineOffers, merchantsWithFreeDelivery, publicOffersByMerchant } from "../promotions/service";
 import { offerShowcase } from "../promotions/showcase";
 import { publicRatingSchema } from "../ratings/routes";
 import { publicRatings } from "../ratings/service";
@@ -735,6 +735,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
             z.object({
               merchant: z.object({ slug: z.string(), name: z.string(), openNow: z.boolean(), logoUrl: z.string().nullable(), coverUrl: z.string().nullable() }),
               offer: publicOfferSchema,
+              others: z.array(publicOfferSchema).describe("Sus demás ofertas vigentes: no van en el banner, pero cambian el precio de otros productos"),
               product: showcaseProductSchema.nullable().describe("El producto, si la oferta alcanza a uno solo: el toque lo abre (ADR 0140)"),
               photoUrl: z.string().nullable().describe("Foto de un producto en oferta; null si ninguno tiene o si es en todo el menú"),
             }),
@@ -748,13 +749,15 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       if (!merchants) throw notFound("Ciudad");
       // Un comercio cerrado no se publicita (ADR 0073).
       const open = merchants.filter((m) => m.openNow);
-      const offers = await headlineOffers(db, open.map((m) => m.id));
+      const ids = open.map((m) => m.id);
+      const [offers, every] = await Promise.all([headlineOffers(db, ids), publicOffersByMerchant(db, ids)]);
       const showcase = await offerShowcase(db, open, [...offers.values()]);
       return open
         .filter((m) => offers.has(m.id))
         .map((m) => ({
           merchant: { slug: m.slug, name: m.displayName, openNow: m.openNow, logoUrl: m.logoUrl, coverUrl: m.coverUrl },
           offer: offers.get(m.id)!,
+          others: (every.get(m.id) ?? []).filter((o) => o.id !== offers.get(m.id)!.id),
           ...showcase.get(offers.get(m.id)!.id)!,
         }));
     },
@@ -778,6 +781,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
               name: z.string(),
               imageUrl: z.string(),
               fromPriceMinor: z.number().int().describe("Precio de lista (con variantes, la más barata)"),
+              priceFrom: z.boolean().describe("Sus opciones tienen precios distintos: el precio es «desde»"),
               merchant: z.object({ slug: z.string(), name: z.string(), openNow: z.boolean() }),
             }),
           ),
@@ -802,7 +806,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       params: z.object({ citySlug: z.string().min(1).max(100) }),
       response: { 200: z.array(z.object({ productId: z.uuid(), name: z.string(), imageUrl: z.string().nullable(),
         categoryId: z.uuid().nullable().describe("Tipo de producto, para mostrarlo en su categoría del inicio (ADR 0138)"),
-        fromPriceMinor: z.number().int(),
+        fromPriceMinor: z.number().int(), priceFrom: z.boolean(),
         merchant: z.object({ slug: z.string(), name: z.string(), openNow: z.boolean() }) })), 404: errorResponses[404] },
     },
   }, async (request) => {
@@ -818,7 +822,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       description: "Hasta 6 productos con al menos 3 pedidos distintos entregados o retirados en sucursales de esta ciudad. Solo productos públicos disponibles de comercios de comida aprobados con sucursal activa local. Una compra de muchas unidades cuenta una vez. 404 para ciudades inexistentes o inactivas.",
       params: z.object({ citySlug: z.string().min(1).max(100) }),
       response: { 200: z.array(z.object({ productId: z.uuid(), name: z.string(), imageUrl: z.string().nullable(),
-        fromPriceMinor: z.number().int(), orderCount: z.number().int().min(3),
+        fromPriceMinor: z.number().int(), priceFrom: z.boolean(), orderCount: z.number().int().min(3),
         merchant: z.object({ slug: z.string(), name: z.string(), openNow: z.boolean() }) })), 404: errorResponses[404] },
     },
   }, async (request) => {

@@ -22,8 +22,8 @@ function resolveApiUrl(): string {
 
 export const API_URL = resolveApiUrl();
 
-/** Política de privacidad pública (ADR 0078). Las tiendas la piden también dentro de la app. Null = sin link. */
-export const privacyPolicyUrl: string | null = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL || null;
+/** Política de privacidad pública (ADR 0078). Las tiendas la piden también dentro de la app: nunca falta. */
+export const privacyPolicyUrl: string = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL || "https://comercios.voyya.ar/privacidad";
 
 /** Ingreso con el celular (ADR 0077): dado de baja por ahora. Para volver a ofrecerlo hace falta Twilio. */
 export const phoneSignInEnabled = process.env.EXPO_PUBLIC_PHONE_SIGN_IN === "true";
@@ -58,7 +58,7 @@ export const iosAppUrl: string | null = process.env.EXPO_PUBLIC_IOS_APP_URL || n
 export const SITE_URL = (process.env.EXPO_PUBLIC_SITE_URL || "https://sumate.voyya.ar").replace(/\/+$/, "");
 export const SUPPORT_EMAIL = "soporte@voyya.ar";
 /** El pie de la web siempre la enlaza, aunque el build no traiga la variable. */
-export const privacyPageUrl = privacyPolicyUrl ?? "https://comercios.voyya.ar/privacidad";
+export const privacyPageUrl = privacyPolicyUrl;
 
 /** Redes de Voyya: cada una aparece al cargar su link. */
 export const socialLinks = (

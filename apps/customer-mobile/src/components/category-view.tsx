@@ -132,6 +132,7 @@ export function ProductSection<P extends IndexedProduct>({ title, products, dish
             name={p.name}
             imageUrl={p.imageUrl}
             priceMinor={p.fromPriceMinor}
+            priceFrom={p.priceFrom}
             deal={p.deal}
             merchantName={p.merchant.name}
             open={p.merchant.openNow}

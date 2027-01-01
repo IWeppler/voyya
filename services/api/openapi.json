@@ -19969,6 +19969,127 @@
                         ],
                         "additionalProperties": false
                       },
+                      "others": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "discountType": {
+                              "type": "string",
+                              "enum": [
+                                "PERCENT",
+                                "FIXED",
+                                "NXM",
+                                "FREE_DELIVERY"
+                              ],
+                              "description": "NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)"
+                            },
+                            "value": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "payQuantity": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "productIds": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "productNames": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "A qué productos aplica, para mostrarlo (null = todo el menú)"
+                            },
+                            "minSubtotalMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "maxDiscountMinor": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "endsAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "imageUrl": {
+                              "description": "Imagen propia del comercio, 2:1, aprobada por Voyya (ADR 0103). El descuento va encima, abajo",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "title",
+                            "label",
+                            "discountType",
+                            "value",
+                            "payQuantity",
+                            "productIds",
+                            "productNames",
+                            "minSubtotalMinor",
+                            "maxDiscountMinor",
+                            "endsAt",
+                            "imageUrl"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Sus demás ofertas vigentes: no van en el banner, pero cambian el precio de otros productos"
+                      },
                       "product": {
                         "anyOf": [
                           {
@@ -20024,6 +20145,7 @@
                     "required": [
                       "merchant",
                       "offer",
+                      "others",
                       "product",
                       "photoUrl"
                     ],
@@ -20127,6 +20249,10 @@
                         "maximum": 9007199254740991,
                         "description": "Precio de lista (con variantes, la más barata)"
                       },
+                      "priceFrom": {
+                        "type": "boolean",
+                        "description": "Sus opciones tienen precios distintos: el precio es «desde»"
+                      },
                       "merchant": {
                         "type": "object",
                         "properties": {
@@ -20153,6 +20279,7 @@
                       "name",
                       "imageUrl",
                       "fromPriceMinor",
+                      "priceFrom",
                       "merchant"
                     ],
                     "additionalProperties": false
@@ -20259,6 +20386,9 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "priceFrom": {
+                        "type": "boolean"
+                      },
                       "merchant": {
                         "type": "object",
                         "properties": {
@@ -20286,6 +20416,7 @@
                       "imageUrl",
                       "categoryId",
                       "fromPriceMinor",
+                      "priceFrom",
                       "merchant"
                     ],
                     "additionalProperties": false
@@ -20379,6 +20510,9 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "priceFrom": {
+                        "type": "boolean"
+                      },
                       "orderCount": {
                         "type": "integer",
                         "minimum": 3,
@@ -20410,6 +20544,7 @@
                       "name",
                       "imageUrl",
                       "fromPriceMinor",
+                      "priceFrom",
                       "orderCount",
                       "merchant"
                     ],
@@ -95599,6 +95734,10 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "priceFrom": {
+                                    "type": "boolean",
+                                    "description": "Sus opciones tienen precios distintos: el precio es «desde»"
+                                  },
                                   "merchant": {
                                     "type": "object",
                                     "properties": {
@@ -95625,6 +95764,7 @@
                                   "name",
                                   "imageUrl",
                                   "fromPriceMinor",
+                                  "priceFrom",
                                   "merchant"
                                 ],
                                 "additionalProperties": false

@@ -107,7 +107,7 @@ describe("promociones del comercio (ADR 0030)", () => {
     const banner = (await req("GET", "/v1/public/cities/tostado/offers")).json();
     expect(banner).toEqual([expect.objectContaining({ merchant: expect.objectContaining({ slug: "pizzeria-promo" }), offer: expect.objectContaining({ title: "20% en pizzas" }) })]);
     // Alcanza a un solo producto: el toque lo abre (ADR 0140).
-    expect(banner[0]).toMatchObject({ product: { productId: pizza, priceFrom: false }, photoUrl: null });
+    expect(banner[0]).toMatchObject({ product: { productId: pizza, priceFrom: false }, photoUrl: null, others: [] });
     expect(JSON.stringify([menu, list, banner])).not.toContain("BIENVENIDA30");
   });
 
@@ -433,6 +433,10 @@ describe("imagen propia de la oferta (ADR 0103)", () => {
     expect(res.json().image).toMatchObject({ status: "IN_REVIEW", rejectionReason: null });
     // En revisión, el inicio no la usa.
     expect((await homeOffer(offer.id))?.imageUrl).toBeNull();
+    // Las demás del comercio viajan aparte: el inicio las necesita para no mostrar un precio sin su descuento.
+    const shop = ((await req("GET", "/v1/public/cities/tostado/offers")).json() as Array<{ offer: { id: string }; others: Array<{ id: string }> }>).find((o) => o.offer.id === offer.id)!;
+    expect(shop.others.length).toBeGreaterThan(0);
+    expect(shop.others.map((o) => o.id)).not.toContain(offer.id);
 
     const queue = (await req("GET", "/v1/admin/promotion-images?status=IN_REVIEW", { token: admin })).json();
     expect(queue.map((q: { promotionId: string }) => q.promotionId)).toContain(offer.id);

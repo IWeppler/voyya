@@ -1,17 +1,19 @@
-import { offerDeal } from "@pedilo/domain";
+import { offerUnitPrice } from "@pedilo/domain";
 
-type OfferTerms = Parameters<typeof offerDeal>[0];
+type OfferTerms = Parameters<typeof offerUnitPrice>[0];
 
 export interface IndexedProduct {
   productId: string;
   name: string;
   imageUrl: string | null;
   fromPriceMinor: number;
+  /** Sus opciones tienen precios distintos: se dice «Desde». */
+  priceFrom?: boolean;
   /** Puede faltar: la API publicada antes que esta app todavía no lo manda. */
   categoryId?: string | null;
   merchant: { slug: string; name: string; openNow: boolean };
 }
-interface CityOffer {
+export interface CityOffer {
   merchant: { slug: string };
   offer: OfferTerms & { label: string };
 }
@@ -25,7 +27,7 @@ export type CategoryProduct<P> = P & { deal: Deal | null };
 const LIMIT = 48;
 
 /** Lo que conviene mostrar de un producto: el menor precio con oferta o, si depende del pedido, su etiqueta. */
-function dealOf(product: IndexedProduct, offers: CityOffer[]): Deal | null {
+export function dealOf(product: { productId: string; fromPriceMinor: number; merchant: { slug: string } }, offers: readonly CityOffer[]): Deal | null {
   let best: Deal | null = null;
   for (const { merchant, offer } of offers) {
     if (merchant.slug !== product.merchant.slug) continue;
@@ -33,8 +35,7 @@ function dealOf(product: IndexedProduct, offers: CityOffer[]): Deal | null {
     if (offer.discountType === "FREE_DELIVERY") continue;
     if (offer.productIds && !offer.productIds.includes(product.productId)) continue;
     // El precio de uno: un 2x1 no lo cambia, y su etiqueta ya lo dice.
-    const d = offerDeal(offer, product.productId, product.fromPriceMinor);
-    const priceMinor = d?.quantity === 1 ? d.priceMinor : null;
+    const priceMinor = offerUnitPrice(offer, product.productId, product.fromPriceMinor);
     if (!best || (priceMinor !== null && (best.priceMinor === null || priceMinor < best.priceMinor))) best = { label: offer.label, priceMinor };
   }
   return best;

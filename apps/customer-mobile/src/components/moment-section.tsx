@@ -9,6 +9,7 @@ import { Photo } from "@/components/photo";
 import { Text } from "@/components/text";
 import { trackCampaign } from "@/lib/api";
 import { rememberSource } from "@/lib/attribution";
+import { type CityOffer, dealOf } from "@/lib/category-products";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 /**
@@ -22,7 +23,7 @@ const CAMPAIGN = { background: "#003C3B", text: "#FFFFFF", muted: "#B5D6D1", chi
  * colección de la hora («¿Qué almorzamos hoy?»). En una campaña, cada toque queda como origen del
  * pedido y cuenta en sus números.
  */
-export function MomentSection({ moment, dishWidth, openCount, cityName }: { moment: HomeMoment; dishWidth: number; openCount: number | null; cityName: string }) {
+export function MomentSection({ moment, offers, dishWidth, openCount, cityName }: { moment: HomeMoment; /** Las de la ciudad: el precio tiene que ser el mismo que en el resto del inicio. */ offers: readonly CityOffer[]; dishWidth: number; openCount: number | null; cityName: string }) {
   const t = useTheme();
   const [expanded, setExpanded] = useState(false);
   const router = useRouter();
@@ -64,6 +65,8 @@ export function MomentSection({ moment, dishWidth, openCount, cityName }: { mome
               name={p.name}
               imageUrl={p.imageUrl}
               priceMinor={p.fromPriceMinor}
+              priceFrom={p.priceFrom}
+              deal={dealOf(p, offers)}
               merchantName={p.merchant.name}
               open={p.merchant.openNow}
               {...(campaign && { ink })}

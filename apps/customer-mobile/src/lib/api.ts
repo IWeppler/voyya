@@ -353,6 +353,8 @@ export function useMerchantMenu(slug: string) {
         .catch(() => undefined);
       return usableCache;
     },
+    // Sin carrito no hay comercio que pedir.
+    enabled: slug !== "",
     staleTime: 60 * 1000,
     retry: false,
   });

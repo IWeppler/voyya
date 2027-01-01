@@ -35,6 +35,8 @@ pueblo que recién empieza no hay pedidos para armar un ranking.
 - **Mientras carga un rubro**, unas tarjetas grises guardan el lugar de las subcategorías y de «En oferta» (esta, solo si
   algún comercio del rubro tiene descuentos), para que los comercios no salten hacia abajo.
 - **El envío gratis con mínimo** dice desde cuánto («Envío gratis desde $ 12.000»). En la foto chica de la lista va corto.
+- **Un solo precio en toda la app:** tarjetas, menú, ficha, barra y carrito descuentan con la misma cuenta. Sin cuenta, la
+  cotización de la API no está: el carrito aplica la oferta del comercio por su lado (`cart-discount.ts`).
 - **El buscador de la web** no se esconde hasta quedar pegado arriba, y se va deslizándose.
 - Los descuentos dicen «menos» y no «off».
 - Salen del inicio «Descubrí» y, en la computadora, la tira «Abiertos ahora».

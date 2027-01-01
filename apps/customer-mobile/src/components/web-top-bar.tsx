@@ -14,6 +14,7 @@ import { CITY } from "@/lib/city";
 import { setHomeSearch, useHomeSearch } from "@/lib/home-search";
 import { PAGE_WIDTH } from "@/lib/screen-width";
 import { font, radius, space, useTheme } from "@/lib/theme";
+import { useCartTotal } from "@/lib/use-cart-total";
 
 /**
  * El menú de la web en una computadora (ADR 0137): reemplaza a la barra de abajo y al encabezado del
@@ -25,7 +26,8 @@ export function WebTopBar() {
   const path = usePathname();
   const { registered, checking } = useAccount();
   const { selected: address } = useDeliveryAddress();
-  const { itemCount, subtotalMinor } = useCart();
+  const { itemCount } = useCart();
+  const totalMinor = useCartTotal();
   const active = (useAccountOrders(registered).data ?? []).filter((o) => !isOrderFinal(o.status)).length;
   // `navigate` y no `push`: ir y venir por el menú no apila pantallas.
   const go = (to: string) => router.navigate(to as never);
@@ -95,12 +97,12 @@ export function WebTopBar() {
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={itemCount > 0 ? `Ver pedido: ${itemCount} productos, ${formatARSWhole(subtotalMinor)}` : "Carrito vacío"}
+          accessibilityLabel={itemCount > 0 ? `Ver pedido: ${itemCount} productos, ${formatARSWhole(totalMinor)}` : "Carrito vacío"}
           onPress={() => go("/cart")}
           style={({ pressed }) => [styles.cart, { backgroundColor: itemCount > 0 ? t.primary : t.surface, opacity: pressed ? 0.85 : 1 }]}
         >
           <Icon name="cart" size={19} color={itemCount > 0 ? t.primaryText : t.text} />
-          <Text style={[styles.cartText, { color: itemCount > 0 ? t.primaryText : t.text }]}>{itemCount > 0 ? formatARSWhole(subtotalMinor) : "Carrito"}</Text>
+          <Text style={[styles.cartText, { color: itemCount > 0 ? t.primaryText : t.text }]}>{itemCount > 0 ? formatARSWhole(totalMinor) : "Carrito"}</Text>
           {itemCount > 0 && <Text style={[styles.count, { color: t.accentText, backgroundColor: t.accent }]}>{itemCount}</Text>}
         </Pressable>
       </View>

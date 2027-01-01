@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+    <meta name="description" content="Pedí comida, helados, súper y más a los comercios de Tostado, y seguí tu pedido hasta que llega." />
+    <meta name="theme-color" content="#02434B" />
+    <!-- Lo que se ve al compartir el link (WhatsApp, Instagram). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Voyya" />
+    <meta property="og:locale" content="es_AR" />
+    <meta property="og:title" content="Voyya, los comercios de Tostado en tu casa" />
+    <meta property="og:description" content="Elegí, pedí y seguí tu pedido hasta que llega." />
+    <meta property="og:image" content="https://voyya.ar/compartir.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- Lo que pide react-native-web: alto completo y sin el scroll del navegador. -->
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+      /* La marca mientras baja la app, igual que la entrada de `brand-splash.tsx`. React la reemplaza al arrancar. */
+      #entrada {
+        flex: 1;
+        display: grid;
+        place-items: center;
+        background: #02434b;
+      }
+      #entrada svg {
+        width: 180px;
+        height: 180px;
+      }
+      noscript {
+        position: fixed;
+        inset: auto 0 0;
+        padding: 24px;
+        text-align: center;
+        font: 16px/1.5 sans-serif;
+        color: #fff;
+        background: #02434b;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>Para usar Voyya, activá JavaScript en tu navegador.</noscript>
+    <div id="root"><div id="entrada"><svg xmlns="http://www.w3.org/2000/svg" viewBox="112 112 800 800" aria-hidden="true"><defs><linearGradient id="lit" gradientUnits="userSpaceOnUse" x1="233" y1="306" x2="608" y2="780"><stop offset="0" stop-color="#6BEFD2"/><stop offset="1" stop-color="#2AC4A7"/></linearGradient><linearGradient id="shade" gradientUnits="userSpaceOnUse" x1="739" y1="241" x2="608" y2="780"><stop offset="0" stop-color="#13B095"/><stop offset="1" stop-color="#017A6C"/></linearGradient><clipPath id="litHalf"><path d="M-100 -100 L543 -100 L543 377 L686 1263.6 L-100 1200 Z"/></clipPath><filter id="shadow" x="-40%" y="-40%" width="180%" height="190%"><feGaussianBlur in="SourceAlpha" stdDeviation="26"/><feOffset dx="14" dy="34" result="b"/><feFlood flood-color="#001a1f" flood-opacity="0.6"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter></defs><g filter="url(#shadow)"><path d="M233 306 L543 377 L739 241 L608 780 Z" fill="url(#shade)" stroke="url(#shade)" stroke-width="104" stroke-linejoin="round"/><g clip-path="url(#litHalf)"><path d="M233 306 L543 377 L739 241 L608 780 Z" fill="url(#lit)" stroke="url(#lit)" stroke-width="104" stroke-linejoin="round"/></g><path d="M248 324.96 L525.5 675.72" transform="translate(-14 -10)" stroke="#9AFFE9" stroke-opacity="0.75" stroke-width="9" stroke-linecap="round" filter="url(#soft)"/><path d="M248.5 309.55 L450 355.7" transform="translate(-4 -18)" stroke="#9AFFE9" stroke-opacity="0.5" stroke-width="7" stroke-linecap="round" filter="url(#soft)"/></g></svg></div></div>
+  </body>
+</html>

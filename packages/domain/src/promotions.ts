@@ -143,13 +143,12 @@ export function discountLabel(rule: Pick<PromotionRule, "discountType" | "value"
 
 /**
  * Precio con la oferta aplicada a un producto, para mostrarlo tachado en el menú. Solo cuando no
- * depende del resto del pedido: porcentaje, sin mínimo y alcanzando ese producto. `null` si no.
+ * depende del resto del pedido (sin mínimo) y alcanza con llevar uno: en un 2x1 no. `null` si no.
  */
 export function offerUnitPrice(rule: PromotionRule, productId: string, unitPriceMinor: number): number | null {
-  if (rule.discountType !== DiscountType.PERCENT || rule.minSubtotalMinor > 0) return null;
-  if (rule.productIds && !rule.productIds.includes(productId)) return null;
-  const off = Number(divideRoundHalfUp(BigInt(unitPriceMinor) * BigInt(rule.value), BigInt(100)));
-  return unitPriceMinor - (rule.maxDiscountMinor !== null ? Math.min(off, rule.maxDiscountMinor) : off);
+  if (rule.minSubtotalMinor > 0) return null;
+  const deal = offerDeal(rule, productId, unitPriceMinor);
+  return deal?.quantity === 1 ? deal.priceMinor : null;
 }
 
 /** Lo que se termina pagando por un producto con una oferta: «2 por $ 4.200, antes $ 8.400» (ADR 0140). */

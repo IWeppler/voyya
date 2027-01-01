@@ -16,6 +16,7 @@ export function DishCard({
   name,
   imageUrl,
   priceMinor,
+  priceFrom,
   merchantName,
   open,
   deal,
@@ -28,6 +29,8 @@ export function DishCard({
   name: string;
   imageUrl: string | null;
   priceMinor: number;
+  /** Sus opciones tienen precios distintos: el precio es «desde». */
+  priceFrom?: boolean | undefined;
   merchantName: string;
   open: boolean;
   /** Oferta que lo alcanza: con precio si es segura, solo la etiqueta si depende del pedido. */
@@ -39,11 +42,12 @@ export function DishCard({
   const t = useTheme();
   const text = ink?.text ?? t.text;
   const price = deal?.priceMinor ?? priceMinor;
+  const label = `${priceFrom ? "Desde " : ""}${formatARSWhole(price)}`;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${formatARSWhole(price)}${deal ? `, ${deal.label}` : ""}, en ${merchantName}${open ? "" : ", cerrado ahora"}`}
+      accessibilityLabel={`${name}, ${label}${deal ? `, ${deal.label}` : ""}, en ${merchantName}${open ? "" : ", cerrado ahora"}`}
       style={({ pressed }) => [styles.dish, { width, opacity: pressed ? 0.85 : 1 }]}
     >
       <View style={[styles.photo, { height: Math.round(width * 0.8), backgroundColor: t.surface }]}>
@@ -69,7 +73,7 @@ export function DishCard({
           {name}
         </Text>
         <View style={styles.prices}>
-          <Text style={[styles.price, { color: price < priceMinor ? t.accent : text }]}>{formatARSWhole(price)}</Text>
+          <Text style={[styles.price, { color: price < priceMinor ? t.accent : text }]}>{label}</Text>
           {price < priceMinor && <Text style={[styles.was, { color: ink?.muted ?? t.muted }]}>{formatARSWhole(priceMinor)}</Text>}
         </View>
         <Text style={[styles.merchant, { color: ink?.muted ?? t.muted }]} numberOfLines={1}>
