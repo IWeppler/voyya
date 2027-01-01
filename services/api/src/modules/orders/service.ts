@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 
 import {
+  isAdultSelection,
   canTransitionOrder,
   customerCanCancel,
   type EtaStage,
@@ -562,7 +563,8 @@ export async function createOrder(
   }
 
   const lines = await priceLines(db, merchant.id, input.items);
-  if (lines.some((l) => l.ageRestricted) && input.ageConfirmed !== true) {
+  const needsAge = lines.some((l) => l.ageRestricted);
+  if (needsAge && input.ageConfirmed !== true) {
     throw conflict("Este pedido tiene productos para mayores de 18: confirmá tu edad", { reason: "AGE_CONFIRMATION_REQUIRED" });
   }
 
@@ -685,7 +687,8 @@ export async function createOrder(
           deliveryLng: zone ? (input.deliveryAddress?.location?.lng ?? null) : null,
           notes: input.notes?.trim() || null,
           cashPaysWithMinor: paymentMethod === PaymentMethod.CASH ? (input.cashPaysWithMinor ?? null) : null,
-          ageConfirmed: input.ageConfirmed === true,
+          // Con esto se pide el DNI al entregar: solo si hay algo +18, aunque el cliente mande la confirmación de más.
+          ageConfirmed: needsAge,
           subtotalMinor,
           discountMinor,
           promotionId: promo?.promotionId ?? null,
@@ -797,7 +800,7 @@ async function priceLines(db: DbOrTx, merchantId: string, items: CreateOrderInpu
       notes: item.notes?.trim() || null,
       comboItems: product.comboItems.length ? product.comboItems.map((c) => ({ name: c.name, quantity: c.quantity })) : null,
       options,
-      ageRestricted: product.ageRestricted,
+      ageRestricted: isAdultSelection(product.ageRestricted, [variant?.name, ...options.map((m) => m.name)]),
     };
   });
 }

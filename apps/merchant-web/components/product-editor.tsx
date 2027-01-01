@@ -1,7 +1,7 @@
 "use client";
 
 import type { MenuProduct, MenuSection, ProductBody } from "@pedilo/api-client";
-import { needsPrice } from "@pedilo/domain";
+import { isAlcoholicProduct, needsPrice } from "@pedilo/domain";
 import { type FormState, initialFormState, minorToPesosInput, parsePesosToMinor } from "@pedilo/web-utils";
 import { ChevronDown, ImagePlus, Plus, Trash6 as Trash2 } from "reicon-react";
 import Link from "next/link";
@@ -459,8 +459,14 @@ export function ProductEditor({
               Disponible (si lo destildás, queda pausado)
             </label>
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={draft.ageRestricted} onChange={(e) => set({ ageRestricted: e.target.checked })} className="size-4 accent-primary" />
-              Solo mayores de 18 (bebidas con alcohol)
+              <input
+                type="checkbox"
+                checked={draft.ageRestricted || isAlcoholicProduct(draft.name)}
+                disabled={isAlcoholicProduct(draft.name)}
+                onChange={(e) => set({ ageRestricted: e.target.checked })}
+                className="size-4 accent-primary"
+              />
+              {isAlcoholicProduct(draft.name) ? "Solo mayores de 18: el nombre indica que tiene alcohol" : "Solo mayores de 18 (bebidas con alcohol)"}
             </label>
             {product && (
               <label className="flex items-center gap-2">

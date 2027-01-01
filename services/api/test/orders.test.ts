@@ -1090,6 +1090,33 @@ describe("reglas del checkout (ADR 0037)", () => {
     }
   });
 
+  it("+18: el comercio no lo puede destildar, y un combo o una opción con alcohol también piden la edad", async () => {
+    const url = `/v1/merchants/${merchantId}/menu/products`;
+    const create = async (payload: Body) => {
+      const res = await req("POST", url, { token: owner, payload: { priceMinor: 500_000, variants: [], modifierGroups: [], ageRestricted: false, ...payload } });
+      expect(res.statusCode).toBe(201);
+      return res.json();
+    };
+    const fernet = await create({ name: "Fernet 750" });
+    expect(fernet.ageRestricted).toBe(true);
+    const combo = await create({ name: "Previa para dos", comboItems: [{ productId: fernet.id, quantity: 1 }, { productId: cokeId, quantity: 2 }] });
+    expect(combo.ageRestricted).toBe(true);
+    const burger = await create({
+      name: "Hamburguesa con bebida",
+      modifierGroups: [{ name: "Bebida", minSelect: 1, maxSelect: 1, modifiers: [{ name: "Agua", priceDeltaMinor: 0 }, { name: "Cerveza", priceDeltaMinor: 0 }] }],
+    });
+    expect(burger.ageRestricted).toBe(false);
+    const [water, beer] = burger.modifierGroups[0].modifiers;
+    const order = (productId: string, modifierId?: string) =>
+      placeOrder(pickupBody({ items: [{ productId, modifiers: modifierId ? [{ modifierId, quantity: 1 }] : [], quantity: 1 }] }));
+    for (const res of [await order(fernet.id), await order(combo.id), await order(burger.id, beer.id)]) {
+      expect(res.json().error?.details?.reason).toBe("AGE_CONFIRMATION_REQUIRED");
+    }
+    expect((await order(burger.id, water.id)).statusCode).toBe(201);
+    // Confirmar la edad de más no hace pedir el DNI por una gaseosa.
+    expect((await placeOrder(onlyCoke({ ageConfirmed: true }))).json().order.ageConfirmed).toBe(false);
+  });
+
   it("«¿Con cuánto pagás?»: tiene que cubrir el total y queda en el pedido", async () => {
     const short = await placeOrder(onlyCoke({ cashPaysWithMinor: 100 }));
     expect(short.statusCode).toBe(400);

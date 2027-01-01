@@ -4,6 +4,7 @@ import {
   distanceMeters,
   FAR_FROM_ADDRESS_METERS,
   formatARSWhole,
+  isAdultSelection,
   type LatLng,
   zonesForDropoff,
   leadLabel,
@@ -453,7 +454,9 @@ export default function CartScreen() {
   );
   const timingOk = timing === "LATER" ? Boolean(slot) : Boolean(branch?.openNow);
   const productsById = new Map((menu.data?.sections ?? []).flatMap((s) => s.products).map((p) => [p.id, p]));
-  const ageRestricted = cart.lines.some((l) => productsById.get(l.productId)?.ageRestricted);
+  const ageRestricted = cart.lines.some((l) =>
+    isAdultSelection(productsById.get(l.productId)?.ageRestricted ?? false, [l.variantName, ...l.modifiers.map((m) => m.name)]),
+  );
   const cashPaysWith = paymentMethod !== "CASH" || cashChoice === null ? null : cashChoice === "exact" ? total : cashChoice;
   const cashShort = cashPaysWith !== null && cashPaysWith < total;
   const prepMinutes = menu.data?.merchant.prepMinutes ?? null;

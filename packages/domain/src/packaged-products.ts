@@ -144,3 +144,17 @@ export function isAlcoholicProduct(name: string): boolean {
   const kind = packagedKind(name);
   return kind !== null && ALCOHOL_KINDS.has(kind) && !COOKED_WITH.test(text);
 }
+
+/** Tipos de producto que son siempre alcohol: los `slug` coinciden con los de la base. */
+export const ALCOHOL_CATEGORY_SLUGS: readonly string[] = [...ALCOHOL_KINDS];
+
+/** Si un producto es +18: lo marcó el comercio, lo dice el nombre o su tipo. Destildarlo no alcanza (spec 001). */
+export const isAdultProduct = (p: { marked: boolean; name: string; alcoholCategory: boolean }): boolean =>
+  p.marked || isAlcoholicProduct(p.name) || (p.alcoholCategory && !NO_ALCOHOL.test(normalizeSearch(p.name)));
+
+/**
+ * Si lo elegido es +18: el producto, o la variante u opción («Hamburguesa» con «Cerveza»). El resto de las
+ * combinaciones del mismo producto las puede comprar cualquiera.
+ */
+export const isAdultSelection = (productIsAdult: boolean, chosen: Array<string | null | undefined>): boolean =>
+  productIsAdult || chosen.some((name) => !!name && isAlcoholicProduct(name));
