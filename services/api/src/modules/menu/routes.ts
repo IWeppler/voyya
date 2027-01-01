@@ -3,6 +3,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { Db } from "../../db/client";
+import { adultQuery } from "../../lib/adult-query";
 import { errorResponses } from "../../lib/errors";
 import { readUpload, uploadDescription } from "../../lib/uploads";
 import { nameSchema, nonEmptyPatch } from "../../lib/schemas";
@@ -140,6 +141,7 @@ const publicMenuSchema = z.object({
       products: z.array(publicProductSchema),
     }),
   ),
+  hasAdultProducts: z.boolean().describe("Vende algo solo para mayores de 18, aunque no venga en `sections` por no haber pedido `adult`"),
 });
 
 const itemName = z.string().trim().min(1).max(80);
@@ -271,6 +273,7 @@ export const menuRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
         summary: "Comercio aprobado con sus sucursales y su menú (público)",
         description: "404 si el comercio no existe o no está aprobado.",
         params: z.object({ slug: z.string().min(1).max(100) }),
+        querystring: z.object({ adult: adultQuery }),
         response: {
           200: publicMenuSchema.extend({
             offers: z.array(publicOfferSchema).describe("Ofertas vigentes (ADR 0030); los cupones no se publican"),
@@ -284,13 +287,14 @@ export const menuRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
       },
     },
     async (request) => {
-      const menu = await getPublicMerchantMenu(db, request.params.slug);
+      const adult = request.query.adult === "true";
+      const menu = await getPublicMerchantMenu(db, request.params.slug, adult);
       const [offers, ratings, popular] = await Promise.all([
         listPublicOffers(db, menu.merchant.id),
         publicRatings(db, [menu.merchant.id]),
         popularProductIds(db, menu.merchant.id),
       ]);
-      return { ...menu, offers, rating: ratings.get(menu.merchant.id) ?? null, popularProductIds: popular };
+      return { ...menu, offers: offers.filter((o) => adult || !o.ageRestricted), rating: ratings.get(menu.merchant.id) ?? null, popularProductIds: popular };
     },
   );
 

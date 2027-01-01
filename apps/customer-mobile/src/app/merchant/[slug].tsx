@@ -18,6 +18,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text, TextInput } from "@/components/text";
+import { AgeNotice, AlcoholLegend } from "@/components/age-notice";
 import { CartBar } from "@/components/cart-bar";
 import { Coupon } from "@/components/coupon";
 import { RubroArt } from "@/components/rubro-art";
@@ -418,11 +419,14 @@ export default function MerchantScreen() {
                         {scope}
                       </Text>
                       {terms ? <Text style={[styles.meta, { color: t.muted }]}>{terms}</Text> : null}
+                      {o.ageRestricted && <AlcoholLegend />}
                     </Coupon>
                   );
                 })}
               </ScrollView>
             )}
+
+            {menu.data.hasAdultProducts && <AgeNotice text="Tiene productos para mayores de 18." />}
 
             {!desktop && searchBox}
 
@@ -478,7 +482,7 @@ export default function MerchantScreen() {
           <Centered>
             <Icon name="store" size={40} color={t.muted} />
             <Text style={{ color: t.muted, textAlign: "center" }}>
-              {query ? `Nada coincide con «${query.trim()}».` : "Este comercio todavía no cargó su menú."}
+              {query ? `Nada coincide con «${query.trim()}».` : menu.data.hasAdultProducts ? "No hay otros productos para mostrarte." : "Este comercio todavía no cargó su menú."}
             </Text>
           </Centered>
         }

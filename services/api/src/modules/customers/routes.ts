@@ -72,7 +72,7 @@ export const customerRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         description: "Nombre, celular y si es de prueba. 400 INVALID_CONTACT.",
         security,
         params: z.object({ userId: z.uuid() }),
-        body: z.object({ name: z.string().trim().min(2).max(80), phone: z.string().trim().min(8).max(30), isTest: z.boolean() }),
+        body: z.object({ name: z.string().trim().min(2).max(80), phone: z.string().trim().min(8).max(30), isTest: z.boolean(), resetBirthDate: z.boolean().optional().describe("Borra la fecha de nacimiento, para que la cargue bien") }),
         response: { 204: z.null(), ...errorResponses },
       },
     },

@@ -701,6 +701,13 @@
       "when": 1798838285467,
       "tag": "0099_farmacias",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798845426429,
+      "tag": "0100_edad_del_cliente",
+      "breakpoints": true
     }
   ]
 }

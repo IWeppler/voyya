@@ -2,6 +2,7 @@ import { dealPrice, formatARSWhole, offerDeal, offerScope, type PromotionRule } 
 import { useEffect, useRef } from "react";
 import { type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
+import { AlcoholLegend } from "@/components/age-notice";
 import { Icon } from "@/components/icon";
 import { Photo } from "@/components/photo";
 import { Text } from "@/components/text";
@@ -12,7 +13,7 @@ import { font, radius, space, useTheme } from "@/lib/theme";
 
 export interface RowOffer {
   merchant: { slug: string; name: string; logoUrl: string | null };
-  offer: PromotionRule & { id: string; title: string; label: string; productNames: string[] | null; imageUrl?: string | null };
+  offer: PromotionRule & { id: string; title: string; label: string; productNames: string[] | null; imageUrl?: string | null; ageRestricted?: boolean };
   /** El producto, si alcanza a uno solo (ADR 0140). Una API anterior no lo manda. */
   product?: { productId: string; name: string; imageUrl: string | null; fromPriceMinor: number; priceFrom: boolean } | null;
   photoUrl?: string | null;
@@ -163,6 +164,7 @@ function OfferCard({ offer: o, width, photoUrl, onPress }: { offer: RowOffer; wi
           </View>
         )}
       </View>
+      {o.offer.ageRestricted && <AlcoholLegend style={{ marginTop: 4 }} />}
     </Pressable>
   );
 }

@@ -3,6 +3,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { Db } from "../../db/client";
+import { adultQuery } from "../../lib/adult-query";
 import { eventChannelSchema } from "../../lib/event-channel";
 import { errorResponses, errorResponseSchema, notFound } from "../../lib/errors";
 import { readUpload } from "../../lib/uploads";
@@ -596,6 +597,7 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; payments: PaymentsContex
         summary: "Banners vigentes de la ciudad",
         description: "Se muestran con el ícono de potenciado, que explica que el comercio paga por aparecer.",
         params: z.object({ citySlug: z.string().min(1).max(100) }),
+        querystring: z.object({ adult: adultQuery }),
         response: {
           200: z.array(
             z.object({
@@ -605,6 +607,7 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; payments: PaymentsContex
               merchant: z.object({ slug: z.string(), name: z.string() }),
               productId: z.uuid().nullable().describe("El producto que abre el toque; null = el comercio"),
               copy: copySchema,
+              ageRestricted: z.boolean().describe("Promociona algo para mayores de 18: solo viene con `adult`, y se muestra con la leyenda"),
             }),
           ),
           404: errorResponses[404],
@@ -612,7 +615,7 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; payments: PaymentsContex
       },
     },
     async (request) => {
-      const banners = await listCityBanners(db, request.params.citySlug);
+      const banners = await listCityBanners(db, request.params.citySlug, request.query.adult === "true");
       if (!banners) throw notFound("Ciudad");
       return banners;
     },

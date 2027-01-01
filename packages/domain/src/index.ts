@@ -38,6 +38,7 @@ export * from "./cash-desk";
 export * from "./courier-desk";
 export * from "./ad-review";
 export * from "./ads";
+export * from "./age";
 export * from "./packaged-products";
 export * from "./prohibited-products";
 export * from "./platform-credit";

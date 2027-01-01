@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 
 import {
+  isAdult,
   isAdultSelection,
   canTransitionOrder,
   customerCanCancel,
@@ -464,6 +465,13 @@ export interface CreateOrderResult {
   replayed: boolean;
 }
 
+/** La edad sale de la cuenta, no de lo que mande la app (spec 001). */
+async function assertAdult(db: Db, customerUserId: string, now: Date): Promise<void> {
+  const [profile] = await db.select({ birthDate: customerProfiles.birthDate }).from(customerProfiles).where(eq(customerProfiles.userId, customerUserId));
+  if (!profile?.birthDate) throw conflict("Indicá tu fecha de nacimiento para pedir estos productos", { reason: "BIRTH_DATE_REQUIRED" });
+  if (!isAdult(profile.birthDate, now)) throw conflict("Este pedido tiene productos que solo pueden comprar mayores de 18", { reason: "UNDERAGE" });
+}
+
 /**
  * Crea el pedido recalculando todo en el servidor: el comercio tiene que estar aprobado, la
  * sucursal abierta (o la franja programada válida y con cupo), la forma de entrega y el medio de
@@ -564,6 +572,7 @@ export async function createOrder(
 
   const lines = await priceLines(db, merchant.id, input.items);
   const needsAge = lines.some((l) => l.ageRestricted);
+  if (needsAge && opts.customerUserId) await assertAdult(db, opts.customerUserId, now);
   if (needsAge && input.ageConfirmed !== true) {
     throw conflict("Este pedido tiene productos para mayores de 18: confirmá tu edad", { reason: "AGE_CONFIRMATION_REQUIRED" });
   }

@@ -1,4 +1,4 @@
-import type { AdCopy } from "@pedilo/domain";
+import { type AdCopy, ALCOHOL_LEGEND } from "@pedilo/domain";
 import { useEffect, useRef, useState } from "react";
 import { type NativeScrollEvent, type NativeSyntheticEvent, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
@@ -20,6 +20,8 @@ export interface CarouselBanner {
   productId?: string | null;
   /** Lo que dice (ADR 0140). Una API anterior no lo manda. */
   copy?: AdCopy;
+  /** Promociona alcohol: va con la leyenda (spec 001). */
+  ageRestricted?: boolean;
 }
 
 /** Impresiones ya contadas en esta sesión de la app: una por banner. */
@@ -48,6 +50,8 @@ const COLORS = {
 } as const;
 const TEXT = "#ffffff";
 const GAP = 10;
+/** La franja de abajo con la leyenda de alcohol. */
+const LEGEND_HEIGHT = 22;
 
 /**
  * Banners de los comercios (ADR 0048, ADR 0140). Los compone la app: la foto se funde en un
@@ -146,7 +150,7 @@ function Banner({ banner: b, width, large, onPress, onExplain }: { banner: Carou
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[copy.title, copy.price, copy.detail, copy.terms, copy.cta].filter(Boolean).join(". ")}
+        accessibilityLabel={[copy.title, copy.price, copy.detail, copy.terms, copy.cta, b.ageRestricted && ALCOHOL_LEGEND].filter(Boolean).join(". ")}
         onPress={onPress}
         style={({ pressed }) => [styles.card, { width, height, backgroundColor: INK, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
       >
@@ -161,7 +165,7 @@ function Banner({ banner: b, width, large, onPress, onExplain }: { banner: Carou
           </Defs>
           <Rect width={width} height={height} fill={`url(#${shade})`} />
         </Svg>
-        <View style={[styles.copy, { left: side, top: side, bottom: side }]} pointerEvents="none">
+        <View style={[styles.copy, { left: side, top: side, bottom: b.ageRestricted ? LEGEND_HEIGHT + 8 : side }]} pointerEvents="none">
           <View>
             <Text style={[styles.title, large && (copy.title.length > 22 ? styles.titleLong : styles.titleLarge), { color: TEXT, width: upper }]} numberOfLines={copy.terms ? 2 : 3} maxFontSizeMultiplier={1.1}>
               {copy.title}
@@ -175,7 +179,7 @@ function Banner({ banner: b, width, large, onPress, onExplain }: { banner: Carou
               {copy.detail}
             </Text>
             {copy.terms && (
-              <Text style={[styles.detail, large && styles.detailLarge, { color: TEXT, width: lower }]} numberOfLines={2} maxFontSizeMultiplier={1.1}>
+              <Text style={[styles.detail, large && styles.detailLarge, { color: TEXT, width: lower }]} numberOfLines={b.ageRestricted ? 1 : 2} maxFontSizeMultiplier={1.1}>
                 {copy.terms}
               </Text>
             )}
@@ -186,6 +190,13 @@ function Banner({ banner: b, width, large, onPress, onExplain }: { banner: Carou
             </Text>
           </View>
         </View>
+        {b.ageRestricted && (
+          <View style={styles.legend} pointerEvents="none">
+            <Text style={styles.legendText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>
+              {ALCOHOL_LEGEND}
+            </Text>
+          </View>
+        )}
       </Pressable>
       <BoostMark onPhoto onExplain={onExplain} style={styles.mark} />
     </View>
@@ -206,6 +217,8 @@ const styles = StyleSheet.create({
   cta: { height: 36, borderRadius: radius.pill, paddingHorizontal: space.lg, justifyContent: "center" },
   ctaLarge: { height: 42 },
   ctaText: { fontSize: 14, fontWeight: "700" },
+  legend: { position: "absolute", left: 0, right: 0, bottom: 0, height: LEGEND_HEIGHT, justifyContent: "center", paddingHorizontal: space.md, backgroundColor: INK },
+  legendText: { color: TEXT, fontSize: 11, lineHeight: 14 },
   mark: { position: "absolute", top: 2, right: 2 },
   dots: { flexDirection: "row", justifyContent: "center", gap: 6, paddingTop: 10 },
   dot: { width: 6, height: 6, borderRadius: radius.pill },

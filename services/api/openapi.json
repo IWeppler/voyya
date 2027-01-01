@@ -703,6 +703,13 @@
                         "null"
                       ]
                     },
+                    "birthDate": {
+                      "description": "AAAA-MM-DD. null = no la cargó: no ve productos para mayores de 18",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "analyticsOptOut": {
                       "type": "boolean",
                       "description": "«No compartir datos de uso» (backlog 19.7)"
@@ -783,6 +790,7 @@
                     "displayName",
                     "phone",
                     "email",
+                    "birthDate",
                     "analyticsOptOut",
                     "addresses"
                   ],
@@ -1053,6 +1061,13 @@
                         "null"
                       ]
                     },
+                    "birthDate": {
+                      "description": "AAAA-MM-DD. null = no la cargó: no ve productos para mayores de 18",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "analyticsOptOut": {
                       "type": "boolean",
                       "description": "«No compartir datos de uso» (backlog 19.7)"
@@ -1133,6 +1148,7 @@
                     "displayName",
                     "phone",
                     "email",
+                    "birthDate",
                     "analyticsOptOut",
                     "addresses"
                   ],
@@ -1615,13 +1631,13 @@
         }
       }
     },
-    "/v1/customer/me/analytics": {
+    "/v1/customer/me/birth-date": {
       "put": {
-        "summary": "Compartir o no datos de uso",
+        "summary": "Cargar mi fecha de nacimiento",
         "tags": [
           "customers"
         ],
-        "description": "«No compartir datos de uso» (backlog 19.7, ADR 0062). Con `optOut: true` la API deja de mandar a PostHog los eventos de los pedidos de esta cuenta; la app apaga su propio envío aparte.",
+        "description": "Para ver y pedir productos para mayores de 18. Se carga una vez: 409 BIRTH_DATE_SET si ya hay otra (la corrige soporte). 404 sin perfil.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1629,12 +1645,14 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "optOut": {
-                    "type": "boolean"
+                  "birthDate": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                   }
                 },
                 "required": [
-                  "optOut"
+                  "birthDate"
                 ]
               }
             }
@@ -1661,6 +1679,13 @@
                     },
                     "email": {
                       "description": "El de la cuenta (Google, Apple o email)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "birthDate": {
+                      "description": "AAAA-MM-DD. null = no la cargó: no ve productos para mayores de 18",
                       "type": [
                         "string",
                         "null"
@@ -1746,6 +1771,361 @@
                     "displayName",
                     "phone",
                     "email",
+                    "birthDate",
+                    "analyticsOptOut",
+                    "addresses"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/customer/me/analytics": {
+      "put": {
+        "summary": "Compartir o no datos de uso",
+        "tags": [
+          "customers"
+        ],
+        "description": "«No compartir datos de uso» (backlog 19.7, ADR 0062). Con `optOut: true` la API deja de mandar a PostHog los eventos de los pedidos de esta cuenta; la app apaga su propio envío aparte.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "optOut": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "optOut"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "displayName": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "description": "El de la cuenta (Google, Apple o email)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "birthDate": {
+                      "description": "AAAA-MM-DD. null = no la cargó: no ve productos para mayores de 18",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "analyticsOptOut": {
+                      "type": "boolean",
+                      "description": "«No compartir datos de uso» (backlog 19.7)"
+                    },
+                    "addresses": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "enum": [
+                              "HOME",
+                              "WORK",
+                              "OTHER"
+                            ],
+                            "description": "Casa, Trabajo u Otra"
+                          },
+                          "name": {
+                            "description": "Nombre de una «Otra»; null en Casa y Trabajo",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "line": {
+                            "type": "string"
+                          },
+                          "notes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "location": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "lat": {
+                                    "type": "number"
+                                  },
+                                  "lng": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "lat",
+                                  "lng"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "name",
+                          "line",
+                          "notes",
+                          "location"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Direcciones guardadas (ADR 0034): Casa, Trabajo y otras, hasta 5"
+                    }
+                  },
+                  "required": [
+                    "displayName",
+                    "phone",
+                    "email",
+                    "birthDate",
                     "analyticsOptOut",
                     "addresses"
                   ],
@@ -3659,6 +4039,10 @@
                     "maxLength": 30
                   },
                   "isTest": {
+                    "type": "boolean"
+                  },
+                  "resetBirthDate": {
+                    "description": "Borra la fecha de nacimiento, para que la cargue bien",
                     "type": "boolean"
                   }
                 },
@@ -19161,6 +19545,18 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "in": "query",
+            "name": "adult",
+            "required": false,
+            "description": "Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene"
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
@@ -19540,6 +19936,10 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "ageRestricted": {
+                                "type": "boolean",
+                                "description": "Promociona algo para mayores de 18: solo viene con `adult`, y se muestra con la leyenda"
                               }
                             },
                             "required": [
@@ -19554,7 +19954,8 @@
                               "minSubtotalMinor",
                               "maxDiscountMinor",
                               "endsAt",
-                              "imageUrl"
+                              "imageUrl",
+                              "ageRestricted"
                             ],
                             "additionalProperties": false
                           },
@@ -19802,6 +20203,18 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "in": "query",
+            "name": "adult",
+            "required": false,
+            "description": "Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene"
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1,
               "maxLength": 100
             },
@@ -19953,6 +20366,10 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ageRestricted": {
+                            "type": "boolean",
+                            "description": "Promociona algo para mayores de 18: solo viene con `adult`, y se muestra con la leyenda"
                           }
                         },
                         "required": [
@@ -19967,7 +20384,8 @@
                           "minSubtotalMinor",
                           "maxDiscountMinor",
                           "endsAt",
-                          "imageUrl"
+                          "imageUrl",
+                          "ageRestricted"
                         ],
                         "additionalProperties": false
                       },
@@ -20072,6 +20490,10 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "ageRestricted": {
+                              "type": "boolean",
+                              "description": "Promociona algo para mayores de 18: solo viene con `adult`, y se muestra con la leyenda"
                             }
                           },
                           "required": [
@@ -20086,7 +20508,8 @@
                             "minSubtotalMinor",
                             "maxDiscountMinor",
                             "endsAt",
-                            "imageUrl"
+                            "imageUrl",
+                            "ageRestricted"
                           ],
                           "additionalProperties": false
                         },
@@ -20216,6 +20639,18 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "in": "query",
+            "name": "adult",
+            "required": false,
+            "description": "Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene"
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1,
               "maxLength": 100
             },
@@ -20335,6 +20770,18 @@
         ],
         "description": "Productos públicos y disponibles de los comercios aprobados con sucursal en la ciudad, de cualquier rubro, con o sin foto. Los de comercios abiertos primero; hasta 1.500. La app los filtra por nombre. 404 si la ciudad no existe.",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "in": "query",
+            "name": "adult",
+            "required": false,
+            "description": "Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene"
+          },
           {
             "schema": {
               "type": "string",
@@ -20472,6 +20919,18 @@
         ],
         "description": "Hasta 6 productos con al menos 3 pedidos distintos entregados o retirados en sucursales de esta ciudad. Solo productos públicos disponibles de comercios de comida aprobados con sucursal activa local. Una compra de muchas unidades cuenta una vez. 404 para ciudades inexistentes o inactivas.",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "in": "query",
+            "name": "adult",
+            "required": false,
+            "description": "Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene"
+          },
           {
             "schema": {
               "type": "string",
@@ -27800,6 +28259,18 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "in": "query",
+            "name": "adult",
+            "required": false,
+            "description": "Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene"
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1,
               "maxLength": 100
             },
@@ -28424,6 +28895,10 @@
                         "additionalProperties": false
                       }
                     },
+                    "hasAdultProducts": {
+                      "type": "boolean",
+                      "description": "Vende algo solo para mayores de 18, aunque no venga en `sections` por no haber pedido `adult`"
+                    },
                     "offers": {
                       "type": "array",
                       "items": {
@@ -28525,6 +29000,10 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ageRestricted": {
+                            "type": "boolean",
+                            "description": "Promociona algo para mayores de 18: solo viene con `adult`, y se muestra con la leyenda"
                           }
                         },
                         "required": [
@@ -28539,7 +29018,8 @@
                           "minSubtotalMinor",
                           "maxDiscountMinor",
                           "endsAt",
-                          "imageUrl"
+                          "imageUrl",
+                          "ageRestricted"
                         ],
                         "additionalProperties": false
                       },
@@ -28585,6 +29065,7 @@
                   "required": [
                     "merchant",
                     "sections",
+                    "hasAdultProducts",
                     "offers",
                     "rating",
                     "popularProductIds"
@@ -60552,7 +61033,7 @@
                     ]
                   },
                   "ageConfirmed": {
-                    "description": "Confirma ser mayor de 18. 409 AGE_CONFIRMATION_REQUIRED si el pedido tiene productos +18 y falta",
+                    "description": "Confirma ser mayor de 18. Con productos +18: 409 BIRTH_DATE_REQUIRED sin fecha de nacimiento en la cuenta, UNDERAGE si es menor y AGE_CONFIRMATION_REQUIRED si falta esto",
                     "type": "boolean"
                   },
                   "scheduledFor": {
@@ -62958,7 +63439,7 @@
                     ]
                   },
                   "ageConfirmed": {
-                    "description": "Confirma ser mayor de 18. 409 AGE_CONFIRMATION_REQUIRED si el pedido tiene productos +18 y falta",
+                    "description": "Confirma ser mayor de 18. Con productos +18: 409 BIRTH_DATE_REQUIRED sin fecha de nacimiento en la cuenta, UNDERAGE si es menor y AGE_CONFIRMATION_REQUIRED si falta esto",
                     "type": "boolean"
                   },
                   "scheduledFor": {
@@ -95347,6 +95828,18 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "in": "query",
+            "name": "adult",
+            "required": false,
+            "description": "Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene"
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1,
               "maxLength": 100
             },
@@ -95451,6 +95944,10 @@
                         ],
                         "additionalProperties": false,
                         "description": "Lo que escribe la app al lado de la foto (ADR 0140)"
+                      },
+                      "ageRestricted": {
+                        "type": "boolean",
+                        "description": "Promociona algo para mayores de 18: solo viene con `adult`, y se muestra con la leyenda"
                       }
                     },
                     "required": [
@@ -95459,7 +95956,8 @@
                       "title",
                       "merchant",
                       "productId",
-                      "copy"
+                      "copy",
+                      "ageRestricted"
                     ],
                     "additionalProperties": false
                   }
@@ -95636,6 +96134,18 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "in": "query",
+            "name": "adult",
+            "required": false,
+            "description": "Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene"
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1,
               "maxLength": 100
             },
@@ -95713,6 +96223,10 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "ageRestricted": {
+                              "type": "boolean",
+                              "description": "Campaña con algo para mayores de 18: se muestra con la leyenda"
                             },
                             "products": {
                               "type": "array",
@@ -95816,6 +96330,7 @@
                             "subtitle",
                             "imageUrl",
                             "sponsorName",
+                            "ageRestricted",
                             "products",
                             "merchants"
                           ],

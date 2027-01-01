@@ -304,7 +304,7 @@ const createOrderBody = z.object({
   ageConfirmed: z
     .boolean()
     .optional()
-    .describe("Confirma ser mayor de 18. 409 AGE_CONFIRMATION_REQUIRED si el pedido tiene productos +18 y falta"),
+    .describe("Confirma ser mayor de 18. Con productos +18: 409 BIRTH_DATE_REQUIRED sin fecha de nacimiento en la cuenta, UNDERAGE si es menor y AGE_CONFIRMATION_REQUIRED si falta esto"),
   scheduledFor: z.iso
     .datetime({ offset: true })
     .optional()

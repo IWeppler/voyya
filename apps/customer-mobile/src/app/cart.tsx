@@ -99,6 +99,8 @@ const REASON_MESSAGES: Record<string, string> = {
   OUT_OF_ZONE: "Tu dirección queda fuera de la zona de envío del comercio.",
   WRONG_ZONE: "Tu dirección queda en otra zona de envío. Revisá el costo y confirmá de nuevo.",
   AGE_CONFIRMATION_REQUIRED: "Confirmá que sos mayor de 18 para pedir estos productos.",
+  BIRTH_DATE_REQUIRED: "Indicá tu fecha de nacimiento y confirmá de nuevo.",
+  UNDERAGE: "Tu pedido tiene productos que solo pueden comprar mayores de 18. Sacalos para seguir.",
 };
 
 /** Billetes para sugerir con cuánto pagar (en pesos). */
@@ -361,6 +363,7 @@ export default function CartScreen() {
         const reason = (err.details as { reason?: string } | undefined)?.reason;
         if (reason === "IDEMPOTENCY_KEY_REUSED") void pendingCheckout.forget(user!.id, cart!.merchantSlug);
         setError((reason && REASON_MESSAGES[reason]) ?? err.message);
+        if (reason === "BIRTH_DATE_REQUIRED") router.push("/age");
         if (reason === "TOTAL_CHANGED" || reason === "PROMOTION_UNAVAILABLE" || reason?.startsWith("COUPON_")) void quote.refetch();
         if (reason === "SLOT_FULL" || reason === "SLOT_UNAVAILABLE") {
           setStep("order");
@@ -455,7 +458,7 @@ export default function CartScreen() {
   const timingOk = timing === "LATER" ? Boolean(slot) : Boolean(branch?.openNow);
   const productsById = new Map((menu.data?.sections ?? []).flatMap((s) => s.products).map((p) => [p.id, p]));
   const ageRestricted = cart.lines.some((l) =>
-    isAdultSelection(productsById.get(l.productId)?.ageRestricted ?? false, [l.variantName, ...l.modifiers.map((m) => m.name)]),
+    isAdultSelection(productsById.get(l.productId)?.ageRestricted ?? false, [l.productName, l.variantName, ...l.modifiers.map((m) => m.name)]),
   );
   const cashPaysWith = paymentMethod !== "CASH" || cashChoice === null ? null : cashChoice === "exact" ? total : cashChoice;
   const cashShort = cashPaysWith !== null && cashPaysWith < total;
@@ -854,7 +857,7 @@ export default function CartScreen() {
                 )}
 
                 {ageRestricted && (
-                  <DetailRow icon="warning" title="Productos para mayores de 18" detail="Al recibirlo te pueden pedir el DNI.">
+                  <DetailRow icon="warning" title="Productos para mayores de 18" detail="Al recibirlo te van a pedir el DNI.">
                     <Pressable
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked: ageOk }}

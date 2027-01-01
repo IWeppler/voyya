@@ -1,5 +1,5 @@
 import type { CityMerchant } from "@pedilo/api-client";
-import { addressTitle, isOrderFinal, normalizeSearch, rankSearchResults } from "@pedilo/domain";
+import { addressTitle, isAlcoholicProduct, isOrderFinal, normalizeSearch, rankSearchResults } from "@pedilo/domain";
 import { useRouter } from "expo-router";
 import { type ComponentRef, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, type LayoutChangeEvent, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -16,6 +16,7 @@ import { EmptyResults, MerchantRow } from "@/components/merchant-list-row";
 import { FilterChip, FoodTypePill, OptionSheet, SectionHeader } from "@/components/home-filters";
 import { foodTypeEmoji, foodTypeIllustration, Icon, rubroEmoji, rubroIllustration } from "@/components/icon";
 import { MerchantShelf } from "@/components/merchant-shelf";
+import { AgeNotice } from "@/components/age-notice";
 import { MomentSection } from "@/components/moment-section";
 import { OfferRow } from "@/components/offer-row";
 import { illustrations } from "@pedilo/illustrations";
@@ -684,6 +685,7 @@ export default function HomeScreen() {
             <OfferRow title="Hoy pagás menos" offers={activeOffers} onScreen={reached.has("search-offers")} coverOf={coverOf} onOpen={openMerchant} onOpenProduct={openProduct} />
           </View>
         )}
+        {searching && isAlcoholicProduct(query) && <AgeNotice text="Las bebidas con alcohol son solo para mayores de 18." />}
         {exploring && discoveryTerms.length > 0 && (
           <>
             <SectionHeader title="Ideas para buscar" />

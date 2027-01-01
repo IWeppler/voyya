@@ -2,7 +2,8 @@ import { ApiError, createApiClient, fetchWithTimeout, type paths, unwrap } from 
 import { isOrderFinal } from "@pedilo/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { currentAccessToken, signedInUserId } from "./auth";
+import { type AgeStatus, ageStatus, useDeviceBirthDate } from "./age";
+import { currentAccessToken, signedInUserId, useAuth } from "./auth";
 import { API_URL } from "./config";
 import { kv } from "./storage";
 import { setOfflineStatus } from "./network-status";
@@ -41,6 +42,16 @@ export const api = createApiClient({
     }
   },
 });
+
+/** Si puede ver productos +18 (spec 001): por la fecha de su cuenta o, sin cuenta, la de este celular. */
+export function useAge(): AgeStatus {
+  const signedIn = useAuth().status === "signedIn";
+  const profile = useCustomerProfile(signedIn).data;
+  return ageStatus({ signedIn, profile, device: useDeviceBirthDate() });
+}
+
+/** La API esconde lo +18 salvo que se lo pidan. */
+export const adultOnly = (adult: boolean) => (adult ? ({ adult: "true" } as const) : {});
 
 /** Perfil del cliente con cuenta. `null` = entró pero todavía no completó nombre y teléfono. */
 export function useCustomerProfile(enabled: boolean) {
@@ -159,14 +170,16 @@ export function useHomeCategories() {
  * solo los de ese rubro. Se pueden combinar.
  */
 export function useCityMerchants(citySlug: string | null, foodTypeId: string | null, rubroId: string | null = null, collection?: "postres") {
+  const adult = useAge() === "adult";
   return useQuery({
-    queryKey: ["city-merchants", citySlug, foodTypeId, rubroId, collection],
+    queryKey: ["city-merchants", citySlug, foodTypeId, rubroId, collection, adult],
     queryFn: () =>
       unwrap(
         api.GET("/v1/public/cities/{citySlug}/merchants", {
           params: {
             path: { citySlug: citySlug! },
             query: {
+              ...adultOnly(adult),
               ...(foodTypeId && { productCategoryId: foodTypeId }),
               ...(rubroId && { categoryId: rubroId }),
               ...(collection && { collection }),
@@ -199,9 +212,10 @@ export function useOrderQuote(body: QuoteBody | null) {
 
 /** Ofertas vigentes de la ciudad, para el banner del inicio (ADR 0030). */
 export function useCityOffers(citySlug: string | null) {
+  const adult = useAge() === "adult";
   return useQuery({
-    queryKey: ["city-offers", citySlug],
-    queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/offers", { params: { path: { citySlug: citySlug! } } })),
+    queryKey: ["city-offers", citySlug, adult],
+    queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/offers", { params: { path: { citySlug: citySlug! }, query: adultOnly(adult) } })),
     enabled: citySlug !== null,
     staleTime: 2 * 60 * 1000,
   });
@@ -209,9 +223,10 @@ export function useCityOffers(citySlug: string | null) {
 
 /** Banners de los comercios en la home (ADR 0048). */
 export function useCityBanners(citySlug: string | null) {
+  const adult = useAge() === "adult";
   return useQuery({
-    queryKey: ["city-banners", citySlug],
-    queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/banners", { params: { path: { citySlug: citySlug! } } })),
+    queryKey: ["city-banners", citySlug, adult],
+    queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/banners", { params: { path: { citySlug: citySlug! }, query: adultOnly(adult) } })),
     enabled: citySlug !== null,
     staleTime: 5 * 60 * 1000,
   });
@@ -246,9 +261,10 @@ export function trackOffer(promotionId: string, kind: "impression" | "click") {
  * hora del día, así que se vuelve a pedir seguido.
  */
 export function useCityMoment(citySlug: string | null) {
+  const adult = useAge() === "adult";
   return useQuery({
-    queryKey: ["city-moment", citySlug],
-    queryFn: async () => (await unwrap(api.GET("/v1/public/cities/{citySlug}/moment", { params: { path: { citySlug: citySlug! } } }))).moment,
+    queryKey: ["city-moment", citySlug, adult],
+    queryFn: async () => (await unwrap(api.GET("/v1/public/cities/{citySlug}/moment", { params: { path: { citySlug: citySlug! }, query: adultOnly(adult) } }))).moment,
     enabled: citySlug !== null,
     staleTime: 2 * 60 * 1000,
   });
@@ -261,9 +277,10 @@ export function trackCampaign(campaignId: string, kind: "impression" | "click" |
 
 /** «Platos para probar»: productos con foto de los comercios de la ciudad (ADR 0028). */
 export function useCityDishes(citySlug: string | null) {
+  const adult = useAge() === "adult";
   return useQuery({
-    queryKey: ["city-dishes", citySlug],
-    queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/dishes", { params: { path: { citySlug: citySlug! } } })),
+    queryKey: ["city-dishes", citySlug, adult],
+    queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/dishes", { params: { path: { citySlug: citySlug! }, query: adultOnly(adult) } })),
     enabled: citySlug !== null,
     staleTime: 5 * 60 * 1000,
   });
@@ -271,9 +288,10 @@ export function useCityDishes(citySlug: string | null) {
 
 /** Catálogo de la ciudad (hasta 1.500 productos) para que la búsqueda del inicio encuentre cualquier plato. */
 export function useCityProductIndex(citySlug: string | null, enabled = true) {
+  const adult = useAge() === "adult";
   return useQuery({
-    queryKey: ["city-product-index", citySlug],
-    queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/product-index", { params: { path: { citySlug: citySlug! } } })),
+    queryKey: ["city-product-index", citySlug, adult],
+    queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/product-index", { params: { path: { citySlug: citySlug! }, query: adultOnly(adult) } })),
     enabled: enabled && citySlug !== null,
     staleTime: 5 * 60 * 1000,
   });
@@ -281,9 +299,10 @@ export function useCityProductIndex(citySlug: string | null, enabled = true) {
 
 /** Distinct completed orders at this city's branches; never substitutes a photo-based selection. */
 export function useCityPopularProducts(citySlug: string | null) {
+  const adult = useAge() === "adult";
   return useQuery({
-    queryKey: ["city-popular-products", citySlug],
-    queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/popular-products", { params: { path: { citySlug: citySlug! } } })),
+    queryKey: ["city-popular-products", citySlug, adult],
+    queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/popular-products", { params: { path: { citySlug: citySlug! }, query: adultOnly(adult) } })),
     enabled: citySlug !== null,
     staleTime: 5 * 60 * 1000,
   });
@@ -325,11 +344,12 @@ export function useOrder(orderId: string, token: string | undefined, live = fals
 
 export function useMerchantMenu(slug: string) {
   const queryClient = useQueryClient();
-  const queryKey = ["merchant-menu", slug] as const;
+  const adult = useAge() === "adult";
+  const queryKey = ["merchant-menu", slug, adult] as const;
   return useQuery({
     queryKey,
     queryFn: async () => {
-      const cacheKey = `merchant-menu:${slug}`;
+      const cacheKey = `merchant-menu:${slug}${adult ? ":adult" : ""}`;
       const cachedRaw = await kv.get(cacheKey).catch(() => null);
       let cached: { savedAt: number; data: paths["/v1/public/merchants/{slug}"]["get"]["responses"][200]["content"]["application/json"] } | null = null;
       try {
@@ -340,7 +360,7 @@ export function useMerchantMenu(slug: string) {
       const usableCache = cached && Date.now() - cached.savedAt < 7 * 24 * 60 * 60 * 1000 ? cached.data : undefined;
 
       const refresh = async () => {
-        const data = await unwrap(api.GET("/v1/public/merchants/{slug}", { params: { path: { slug } } }));
+        const data = await unwrap(api.GET("/v1/public/merchants/{slug}", { params: { path: { slug }, query: adultOnly(adult) } }));
         await kv.set(cacheKey, JSON.stringify({ savedAt: Date.now(), data })).catch(() => undefined);
         return data;
       };

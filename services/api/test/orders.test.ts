@@ -1071,10 +1071,25 @@ describe("eliminar la cuenta del cliente (backlog 1.7)", () => {
 describe("reglas del checkout (ADR 0037)", () => {
   const onlyCoke = (over: Body = {}) => pickupBody({ items: [{ productId: cokeId, modifiers: [], quantity: 1 }], ...over });
 
+  it("+18: la edad sale de la cuenta: sin fecha o siendo menor no se puede pedir, aunque diga que es mayor", async () => {
+    await ctx.db.update(products).set({ ageRestricted: true }).where(eq(products.id, cokeId));
+    try {
+      const tryAs = async (birthDate: string | null) => {
+        await ctx.db.update(customerProfiles).set({ birthDate });
+        return (await placeOrder(onlyCoke({ ageConfirmed: true }))).json().error?.details?.reason ?? "OK";
+      };
+      expect(await tryAs(null)).toBe("BIRTH_DATE_REQUIRED");
+      expect(await tryAs(new Date().toISOString().slice(0, 10).replace(/^\d{4}/, (y) => String(Number(y) - 17)))).toBe("UNDERAGE");
+      expect(await tryAs("1990-05-20")).toBe("OK");
+    } finally {
+      await ctx.db.update(products).set({ ageRestricted: false }).where(eq(products.id, cokeId));
+    }
+  });
+
   it("+18: sin confirmar la edad no se puede pedir; confirmada, queda en el pedido", async () => {
     await ctx.db.update(products).set({ ageRestricted: true }).where(eq(products.id, cokeId));
     try {
-      const menu = (await req("GET", "/v1/public/merchants/pizzeria-don-pepe")).json();
+      const menu = (await req("GET", "/v1/public/merchants/pizzeria-don-pepe?adult=true")).json();
       const coke = menu.sections.flatMap((s: { products: Array<{ id: string; ageRestricted: boolean }> }) => s.products).find((p: { id: string }) => p.id === cokeId);
       expect(coke.ageRestricted).toBe(true);
 

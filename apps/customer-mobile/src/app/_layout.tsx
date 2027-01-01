@@ -7,6 +7,7 @@ import * as Notifications from "expo-notifications";
 import { Stack, usePathname, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 
+import { AgeSync } from "@/components/age-notice";
 import { BrandSplash } from "@/components/brand-splash";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -185,6 +186,7 @@ function Routes() {
   return (
     <>
       {registered && <AccountSync />}
+      {registered && <AgeSync />}
       {needsRegister && user && <RegisterPrompt userId={user.id} />}
       <ReconnectRefresh />
       <ConnectionBanner />
@@ -213,6 +215,7 @@ function Routes() {
           <Stack.Screen name="address-edit" options={MODAL} />
           <Stack.Screen name="login" options={MODAL} />
           <Stack.Screen name="register" options={MODAL} />
+          <Stack.Screen name="age" options={MODAL} />
         </Stack.Protected>
         <Stack.Protected guard={registered}>
           {/* Con cuenta. */}

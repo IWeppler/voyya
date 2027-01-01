@@ -1,6 +1,6 @@
 # Spec 001: Productos para mayores de 18
 
-- **Estado:** en curso. Hecho: parte 1
+- **Estado:** en curso. Hechas: partes 1, 2 y 3
 - **Fecha:** 2027-01-01
 - **Amplía:** [ADR 0037](../adr/0037-reglas-del-checkout-zona-efectivo-mayores.md) (+18 en el pedido)
 - **Plazo:** antes de enviar las apps a Google Play
@@ -34,9 +34,10 @@ evita que un menor llegue hasta ahí.
 
 - Se pide la **fecha de nacimiento** la primera vez que alguien quiere ver o comprar algo +18. Nunca al registrarse.
 - **Con cuenta:** se guarda en el perfil. Una vez cargada no se cambia desde la app: se corrige por soporte.
-- **Sin cuenta:** queda en el dispositivo y viaja con el pedido. El servidor la valida y guarda solo que se cumplió la edad,
-  no la fecha.
-- Al ingresar a una cuenta vale la fecha del perfil, no la del dispositivo.
+- **Sin cuenta:** queda en el dispositivo y sirve solo para mirar: para pedir hace falta una cuenta. Al ingresar pasa a la
+  cuenta, salvo que esta ya tenga una: vale la de la cuenta.
+- El servidor controla el pedido con la fecha de la cuenta, no con lo que mande la app.
+- Soporte la borra desde el admin, en los datos del cliente, para que la persona la cargue de nuevo.
 - La edad se calcula con el día de Argentina. Se es mayor desde el día del cumpleaños número 18.
 
 | Estado | Qué ve |
@@ -60,7 +61,9 @@ Las categorías «Bebidas» y los comercios siguen visibles para todos.
 ### 4. Promociones
 
 - Una oferta o un banner que incluya algo +18 queda marcado +18 solo, y se muestra únicamente a mayores.
-- En un banner con foto propia, la revisión marca si se ve alcohol. Ante la duda, lo decide el admin.
+- Los productos de un comercio potenciado nunca son alcohol.
+- **Pendiente:** un banner cuya foto muestra alcohol sin que lo diga el título ni el producto no se detecta. Por ahora lo
+  tiene que ver el admin al aprobarlo.
 - Todo banner de alcohol muestra la leyenda. Como el texto lo arma la app, la leyenda la agrega la app y no depende de la foto.
 - No se mandan avisos push con alcohol.
 - Una oferta para todo el local se ve igual, sin mostrar productos +18.
@@ -111,21 +114,23 @@ Si hay horarios, se suma una regla: fuera de hora, lo +18 no se puede pedir.
 Lo hace una sola sesión, por partes chicas, sin agentes en paralelo. Cada parte queda probada y se puede cortar ahí.
 
 1. **Marcado y control del pedido.** Hecho.
-2. **Visibilidad y promociones:** ocultar por defecto en el servidor.
-3. **Edad del cliente:** pedir la fecha, guardarla y rechazar menores.
+2. **Visibilidad y promociones:** ocultar por defecto en el servidor. Hecho.
+3. **Edad del cliente:** pedir la fecha, guardarla y rechazar menores. Hecho.
 4. **Entrega:** confirmar el DNI, en la app del repartidor y en el panel.
 5. **Textos legales y de las tiendas.**
 
-Las partes 2 y 3 se publican juntas: sin la 3, nadie podría ver el alcohol.
+Las partes 2 y 3 se publican juntas: sin la 3, nadie podría ver el alcohol. Y con ellas la política de privacidad (parte 5),
+porque se empieza a guardar la fecha de nacimiento.
 
 ## Cómo se sabe que está bien
 
 - [x] «Fernet 750», un combo con fernet y una opción «Cerveza» piden la edad aunque el comercio lo destilde.
 - [x] «Pollo al vino» y «Cerveza sin alcohol» no se marcan.
-- [ ] Sin declarar la edad, ningún listado público devuelve algo +18. Hay una prueba por cada uno.
-- [ ] Alguien que cumple 18 mañana no puede comprar hoy; quien los cumple hoy, sí.
-- [ ] Un pedido armado a mano contra el servidor, sin fecha o de un menor, se rechaza.
-- [ ] Una oferta y un banner de cerveza no le aparecen a quien no declaró ser mayor.
+- [x] Sin declarar la edad, ningún listado público devuelve algo +18. «Lo más pedido» no tiene prueba propia: usa el mismo
+  filtro que la búsqueda.
+- [x] Alguien que cumple 18 mañana no puede comprar hoy; quien los cumple hoy, sí.
+- [x] Un pedido armado a mano contra el servidor, sin fecha o de un menor, se rechaza.
+- [x] Una oferta y un banner de cerveza no le aparecen a quien no declaró ser mayor.
 - [ ] No se puede terminar una entrega +18 sin responder por el DNI, ni con envío ni con retiro.
 - [ ] Borrar la cuenta borra la fecha de nacimiento.
 

@@ -61,7 +61,7 @@ const product = async (mId: string, name: string, categoryId: string | null, ext
 
 const cityMerchants = async (productCategoryId?: string) =>
   (
-    (await req("GET", `/v1/public/cities/tostado/merchants${productCategoryId ? `?productCategoryId=${productCategoryId}` : ""}`)).json() as Array<{
+    (await req("GET", `/v1/public/cities/tostado/merchants?adult=true${productCategoryId ? `&productCategoryId=${productCategoryId}` : ""}`)).json() as Array<{
       id: string;
     }>
   ).map((m) => m.id);
@@ -101,7 +101,7 @@ describe("tipos de comida (ADR 0027)", () => {
   });
 
   it("cada comercio dice qué tipos de producto tiene disponibles, sin los pausados (ADR 0130)", async () => {
-    const list = (await req("GET", "/v1/public/cities/tostado/merchants")).json() as Array<{ id: string; productCategoryIds: string[] }>;
+    const list = (await req("GET", "/v1/public/cities/tostado/merchants?adult=true")).json() as Array<{ id: string; productCategoryIds: string[] }>;
     const of = (id: string) => list.find((m) => m.id === id)!.productCategoryIds;
     expect(of(merchantId).sort()).toEqual([ids.hamburguesas, ids.cervezas].sort());
     expect(of(otherMerchantId)).toEqual([ids.pizzas]);
@@ -160,9 +160,12 @@ describe("tipos de comida (ADR 0027)", () => {
       .set({ imagePath: "merchants/x/foto.webp" })
       .where(inArray(products.id, all.map((p) => p.id)));
 
-    const dishes = (await req("GET", "/v1/public/cities/tostado/dishes")).json() as Array<{ name: string; merchant: { slug: string }; imageUrl: string }>;
+    const dishes = (await req("GET", "/v1/public/cities/tostado/dishes?adult=true")).json() as Array<{ name: string; merchant: { slug: string }; imageUrl: string }>;
     const names = dishes.map((d) => d.name);
     expect(names).not.toContain("Hamburguesa pausada");
+    // Sin pedirlo, la cerveza no viene (spec 001).
+    const forAll = (await req("GET", "/v1/public/cities/tostado/dishes")).json() as Array<{ name: string }>;
+    expect(forAll.map((d) => d.name).sort()).toEqual(names.filter((n) => n !== "Quilmes 1 L").sort());
     expect(names).toEqual(expect.arrayContaining(["Doble cheddar", "Quilmes 1 L", "Triple bacon", "Muzzarella"]));
     // Una vuelta por comercio: los dos primeros son de comercios distintos.
     expect(dishes[0]!.merchant.slug).not.toBe(dishes[1]!.merchant.slug);

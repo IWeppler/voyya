@@ -3,6 +3,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { Db } from "../../db/client";
+import { adultQuery } from "../../lib/adult-query";
 import { eventChannelSchema } from "../../lib/event-channel";
 import { errorResponses, notFound } from "../../lib/errors";
 import { readUpload } from "../../lib/uploads";
@@ -114,6 +115,7 @@ export const campaignRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         description:
           "La campaña activa de mayor prioridad que se muestra a esta hora en la ciudad; si no hay, la colección del momento del día (desayuno, almuerzo, merienda, cena). Solo productos que se pueden pedir ahora. `moment: null` si no hay nada. 404 si la ciudad no existe.",
         params: z.object({ citySlug: z.string().min(1).max(100) }),
+        querystring: z.object({ adult: adultQuery }),
         response: {
           200: z.object({
             moment: z
@@ -125,6 +127,7 @@ export const campaignRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
                 subtitle: z.string().nullable(),
                 imageUrl: z.string().nullable(),
                 sponsorName: z.string().nullable(),
+                ageRestricted: z.boolean().describe("Campaña con algo para mayores de 18: se muestra con la leyenda"),
                 products: z.array(productSchema),
                 merchants: z.array(z.object({ slug: z.string(), name: z.string(), logoUrl: z.string().nullable(), coverUrl: z.string().nullable() })),
               })
@@ -135,7 +138,7 @@ export const campaignRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       },
     },
     async (request) => {
-      const moment = await cityMoment(db, request.params.citySlug);
+      const moment = await cityMoment(db, request.params.citySlug, undefined, undefined, request.query.adult === "true");
       if (moment === undefined) throw notFound("Ciudad");
       return { moment };
     },

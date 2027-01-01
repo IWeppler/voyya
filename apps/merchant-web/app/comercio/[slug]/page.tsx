@@ -178,6 +178,8 @@ async function PublicStore({ params }: { params: PageProps<"/comercio/[slug]">["
             <p className="text-sm text-[var(--pedilo-muted)]">Los precios pueden cambiar al hacer el pedido.</p>
           </div>
 
+          {store.hasAdultProducts && <p className="mb-6 text-sm text-[var(--pedilo-muted)]">También tiene productos para mayores de 18. Se ven en la app, con tu fecha de nacimiento.</p>}
+
           {store.sections.length > 1 && (
             <nav aria-label="Secciones de la carta" className="sticky top-0 z-10 -mx-4 mb-6 flex gap-2 overflow-x-auto border-y border-[var(--pedilo-border)] bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
               {store.sections.map((section, index) => {
@@ -265,7 +267,6 @@ function ProductRow({ product, offers }: { product: StoreProduct; offers: StoreO
       <div className="flex min-w-0 flex-col items-start">
         <div className="flex flex-wrap items-center gap-2">
           <h4 className="font-bold leading-snug">{product.name}</h4>
-          {product.ageRestricted && <span className="rounded-full bg-[var(--pedilo-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--pedilo-muted)]">+18</span>}
           {!product.available && <span className="rounded-full bg-[var(--pedilo-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--pedilo-muted)]">Pausado</span>}
         </div>
         {product.description && <p className="mt-1 line-clamp-2 text-sm leading-5 text-[var(--pedilo-muted)]">{product.description}</p>}

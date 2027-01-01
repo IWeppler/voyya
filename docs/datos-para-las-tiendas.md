@@ -7,7 +7,8 @@ Respuestas generales, para las dos apps:
 - **¿Se recopilan datos?** Sí.
 - **¿Se cifran en tránsito?** Sí, en producción todo va por HTTPS.
 - **¿Se usan para publicidad o para seguir a la persona en otras apps?** No.
-- **¿Se puede pedir el borrado?** Sí, en las dos apps. Dirección web: `/privacidad#eliminar-cuenta`.
+- **¿Se puede pedir el borrado?** Sí, en las dos apps. Dirección web: https://comercios.voyya.ar/privacidad#eliminar-cuenta
+- **¿Se pueden borrar datos sin eliminar la cuenta?** Sí, en las dos apps. Dirección web: https://comercios.voyya.ar/privacidad#eliminar-datos
 - **Política de privacidad:** https://comercios.voyya.ar/privacidad
 - **Términos de uso:** https://comercios.voyya.ar/terminos
 

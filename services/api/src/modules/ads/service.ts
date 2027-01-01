@@ -1,4 +1,4 @@
-import { type AdCopy, adCopy, adDurationLabel, AdPlacement, AdReviewKind, AdTarget, formatARSWhole } from "@pedilo/domain";
+import { type AdCopy, adCopy, adDurationLabel, isAlcoholicProduct, AdPlacement, AdReviewKind, AdTarget, formatARSWhole } from "@pedilo/domain";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
@@ -85,6 +85,8 @@ export interface PublicBannerDto {
   productId: string | null;
   /** Lo que escribe la app al lado de la foto (ADR 0140). */
   copy: AdCopy;
+  /** Promociona algo +18: solo lo ven mayores, con la leyenda (spec 001). */
+  ageRestricted: boolean;
 }
 
 export interface BannerInput {
@@ -619,7 +621,7 @@ export async function rejectBanner(db: Db, bannerId: string, reason: string, act
 // ---------------------------------------------------------------------------
 
 /** Banners vigentes de la ciudad: aprobados, sin pausa, dentro de fechas y de comercios aprobados. */
-export async function listCityBanners(db: Db, citySlug: string, now = new Date()): Promise<PublicBannerDto[] | null> {
+export async function listCityBanners(db: Db, citySlug: string, adult = false, now = new Date()): Promise<PublicBannerDto[] | null> {
   const city = await findActiveCityBySlug(db, citySlug);
   if (!city) return null;
   const rows = await db
@@ -641,7 +643,7 @@ export async function listCityBanners(db: Db, citySlug: string, now = new Date()
   const bySlug = new Map((merchants ?? []).map((m) => [m.id, m]));
   const [opens, offersBy, categories] = await Promise.all([bannerProducts(db, rows), publicOffersByMerchant(db, [...bySlug.keys()], now), listPublicCategories(db, "MERCHANT")]);
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
-  const products = new Map((await listCityOrderableProducts(db, [...bySlug.values()], [...new Set(opens.values())])).map((p) => [p.productId, p]));
+  const products = new Map((await listCityOrderableProducts(db, [...bySlug.values()], [...new Set(opens.values())], true)).map((p) => [p.productId, p]));
   return rows.flatMap((b) => {
     const m = bySlug.get(b.merchantId);
     // Un comercio cerrado no se publicita (ADR 0073).
@@ -657,7 +659,9 @@ export async function listCityBanners(db: Db, citySlug: string, now = new Date()
         ? adCopy({ target: AdTarget.PRODUCT, merchantName: m.displayName, product, offers })
         : // El producto ya no está: el banner sigue, con el comercio.
           adCopy({ target: AdTarget.MERCHANT, merchantName: m.displayName, category: categoryName.get(m.categoryId) ?? "" });
-    return [{ id: b.id, imageUrl: mediaUrl(b.imagePath)!, title: b.title, merchant: { slug: m.slug, name: m.displayName }, productId: product?.productId ?? null, copy }];
+    const ageRestricted = Boolean(product?.ageRestricted || offer?.ageRestricted) || [b.title, copy.title, copy.detail].some((text) => text && isAlcoholicProduct(text));
+    if (ageRestricted && !adult) return [];
+    return [{ id: b.id, ageRestricted, imageUrl: mediaUrl(b.imagePath)!, title: b.title, merchant: { slug: m.slug, name: m.displayName }, productId: product?.productId ?? null, copy }];
   });
 }
 

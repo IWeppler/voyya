@@ -187,6 +187,7 @@ export default async function MerchantPage({ params }: PageProps<"/tostado/[come
             </nav>
           )}
           <div>
+            {page.hasAdultProducts && <p className="meta">También tiene productos para mayores de 18. Se ven en la app, con tu fecha de nacimiento.</p>}
             {sections.map((s, i) => (
               <section key={s.id ?? "otros"} id={`s-${i}`} aria-label={s.name}>
                 <h2>{s.name}</h2>
@@ -200,7 +201,6 @@ export default async function MerchantPage({ params }: PageProps<"/tostado/[come
                           {p.variants.length > 0 ? "Desde " : ""}
                           {formatARSWhole(p.fromPriceMinor)}
                         </span>
-                        {p.ageRestricted && <span className="meta">Solo mayores de 18</span>}
                         {!p.available && <span className="status">No disponible</span>}
                       </span>
                       {p.imageUrl && (

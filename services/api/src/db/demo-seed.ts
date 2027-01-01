@@ -14,7 +14,7 @@ import { and, count, eq, sql } from "drizzle-orm";
 
 import { slugify } from "../lib/slug";
 import { reviewCourier, registerCourier, getDeliveriesForOrders, acceptOffer, courierUpdateStatus, updateMyCourier, hasCourierProfile, onDeliveryStatusChange } from "../modules/deliveries/service";
-import { addCustomerAddress, saveCustomerProfile, type AuthContext } from "../modules/identity/service";
+import { addCustomerAddress, saveCustomerProfile, setCustomerBirthDate, type AuthContext } from "../modules/identity/service";
 import { approveMerchant, createBranch, createZone, registerMerchant, replaceBranchHours, setHomemade, submitMerchant, updateMerchantProfile } from "../modules/merchants/service";
 import { createProduct, createSection, getPublicMerchantMenu } from "../modules/menu/service";
 import { applyDeliveryEvent, createOrder, requestOrderDelivery, transitionMerchantOrder } from "../modules/orders/service";
@@ -145,7 +145,7 @@ export async function seedDemo(db: Db, opts: { orderTokenSecret: string }): Prom
   }
 
   async function menuOf(merchantName: string) {
-    const menu = await getPublicMerchantMenu(db, slugify(merchantName)).catch(() => null);
+    const menu = await getPublicMerchantMenu(db, slugify(merchantName), true).catch(() => null);
     if (!menu) throw new Error(`El comercio demo ${merchantName} no está publicado`);
     return menu;
   }
@@ -262,6 +262,7 @@ export async function seedDemo(db: Db, opts: { orderTokenSecret: string }): Prom
     await ensureUser(c.user);
     const auth = authFor(c.user);
     await saveCustomerProfile(db, auth, { displayName: c.name, phone: c.phone });
+    await setCustomerBirthDate(db, auth, "1990-05-20");
     const [{ n } = { n: 0 }] = await db.select({ n: count() }).from(customerAddresses).where(eq(customerAddresses.userId, auth.userId));
     if (n > 0) return false;
     for (const a of c.addresses) {

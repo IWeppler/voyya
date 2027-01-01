@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 
 import { confirmAlert, showAlert } from "@/lib/alert";
-import { api } from "@/lib/api";
+import { adultOnly, api, useAge } from "@/lib/api";
 import { type CartLine, useCart } from "@/lib/cart";
 
 export interface PreviousOrder {
@@ -20,6 +20,7 @@ export interface PreviousOrder {
 export function useReorder() {
   const router = useRouter();
   const { cart, loaded: cartLoaded, replaceWith } = useCart();
+  const adult = useAge() === "adult";
   const [reorderingId, setReorderingId] = useState<string | null>(null);
 
   const buildCartFromOrder = async (order: PreviousOrder) => {
@@ -28,7 +29,7 @@ export function useReorder() {
       const previous = await unwrap(api.GET("/v1/public/orders/{orderId}", {
         params: { path: { orderId: order.id }, header: { "x-order-token": order.trackingToken } },
       }));
-      const menu = await unwrap(api.GET("/v1/public/merchants/{slug}", { params: { path: { slug: order.merchantSlug } } }));
+      const menu = await unwrap(api.GET("/v1/public/merchants/{slug}", { params: { path: { slug: order.merchantSlug }, query: adultOnly(adult) } }));
       const branch = menu.merchant.branches.find((candidate) => candidate.id === previous.branch.id) ?? menu.merchant.branches[0];
       if (!branch) {
         showAlert("No se puede pedir acá", "Este comercio no tiene una sucursal disponible para tomar pedidos.");
