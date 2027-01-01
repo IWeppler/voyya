@@ -46,6 +46,17 @@ const packageSchema = z.object({
   recommended: z.boolean(),
 });
 
+const copySchema = z
+  .object({
+    title: z.string(),
+    price: z.string().nullable().describe("«$ 18.500», «2 por $ 4.200»"),
+    detail: z.string().describe("El comercio o, si se promociona el comercio, su rubro"),
+    terms: z.string().nullable().describe("Mínimo de compra y tope de la oferta"),
+    cta: z.enum(["Pedir", "Ver tienda"]),
+    offer: z.boolean().describe("Promociona una oferta: va en coral"),
+  })
+  .describe("Lo que escribe la app al lado de la foto (ADR 0140)");
+
 const bannerSchema = z.object({
   id: z.uuid(),
   merchantId: z.uuid(),
@@ -173,6 +184,7 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; payments: PaymentsContex
               priceMinor: z.number().int().nullable(),
               imageUrl: z.string().nullable(),
               endsAt: z.string().nullable().describe("Cuándo termina la oferta: la publicidad no puede durar más"),
+              copy: copySchema,
             }),
           ),
           ...errorResponses,
@@ -582,7 +594,7 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; payments: PaymentsContex
       schema: {
         tags: ["ads"],
         summary: "Banners vigentes de la ciudad",
-        description: "Se muestran con la etiqueta «Publicidad».",
+        description: "Se muestran con el ícono de potenciado, que explica que el comercio paga por aparecer.",
         params: z.object({ citySlug: z.string().min(1).max(100) }),
         response: {
           200: z.array(
@@ -592,6 +604,7 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; payments: PaymentsContex
               title: z.string(),
               merchant: z.object({ slug: z.string(), name: z.string() }),
               productId: z.uuid().nullable().describe("El producto que abre el toque; null = el comercio"),
+              copy: copySchema,
             }),
           ),
           404: errorResponses[404],

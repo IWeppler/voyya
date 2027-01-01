@@ -90,8 +90,8 @@ afterAll(async () => {
 describe("banners (ADR 0048)", () => {
   let bannerId: string;
 
-  it("borrador: ciudad propia, imagen 2:1 con resolución mínima", async () => {
-    expect((await req("GET", `${base()}/specs`, { token: owner })).json()).toMatchObject({ minWidth: 720, minHeight: 360 });
+  it("borrador: ciudad propia, foto casi cuadrada con resolución mínima", async () => {
+    expect((await req("GET", `${base()}/specs`, { token: owner })).json()).toMatchObject({ minWidth: 480, minHeight: 400 });
     expect((await draft({ cityId: otherCityId })).statusCode).toBe(400);
     const created = await draft();
     expect(created.statusCode).toBe(201);
@@ -105,7 +105,7 @@ describe("banners (ADR 0048)", () => {
     const ok = await upload(`${base()}/${bannerId}/image?focusY=0`, await image(1600, 1200));
     expect(ok.statusCode, ok.body).toBe(200);
     const stored = await ctx.app.inject({ method: "GET", url: ok.json().imageUrl });
-    expect(await sharp(stored.rawPayload).metadata()).toMatchObject({ width: 1080, height: 540, format: "webp" });
+    expect(await sharp(stored.rawPayload).metadata()).toMatchObject({ width: 960, height: 800, format: "webp" });
   });
 
   it("revisión: rechazo con motivo, se corrige y se reenvía; aprobado se cobra y se ve", async () => {
@@ -134,7 +134,9 @@ describe("banners (ADR 0048)", () => {
       "APPROVED",
     ]);
     expect((await balance()) - before).toBe(1_400_000);
-    expect(await publicBanners()).toMatchObject([{ id: bannerId, merchant: { name: "Pizzería Banner" } }]);
+    expect(await publicBanners()).toMatchObject([
+      { id: bannerId, merchant: { name: "Pizzería Banner" }, productId: null, copy: { title: "Pizzería Banner", price: null, detail: "Gastronomía", cta: "Ver tienda", offer: false } },
+    ]);
   });
 
   it("métricas, pausa y contenido bloqueado; cupo por ciudad", async () => {

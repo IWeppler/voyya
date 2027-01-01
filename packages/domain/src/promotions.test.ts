@@ -6,7 +6,9 @@ import {
   evaluatePlatformPromotion,
   evaluatePromotion,
   normalizeCouponCode,
+  dealPrice,
   offerConditions,
+  offerDeal,
   offerUnitPrice,
   platformDiscountLabel,
   type PromotionRule,
@@ -56,13 +58,28 @@ describe("promociones (ADR 0030)", () => {
   });
 
   it("etiqueta, precio tachado y código", () => {
-    expect(discountLabel(rule({ value: 20 }))).toBe("20% off");
-    expect(discountLabel(rule({ discountType: "FIXED", value: 200_000 }))).toBe("$ 2.000 off");
+    expect(discountLabel(rule({ value: 20 }))).toBe("20% menos");
+    expect(discountLabel(rule({ discountType: "FIXED", value: 200_000 }))).toBe("$ 2.000 menos");
     expect(offerUnitPrice(rule({ value: 20 }), "pizza", 900_000)).toBe(720_000);
     expect(offerUnitPrice(rule({ value: 20, productIds: ["coca"] }), "pizza", 900_000)).toBeNull();
     expect(offerUnitPrice(rule({ value: 20, minSubtotalMinor: 1 }), "pizza", 900_000)).toBeNull();
     expect(offerUnitPrice(rule({ discountType: "FIXED", value: 100 }), "pizza", 900_000)).toBeNull();
     expect(normalizeCouponCode(" pizza 10 ")).toBe("PIZZA10");
+  });
+
+  it("lo que se paga por un producto con la oferta (ADR 0140)", () => {
+    const fixed = offerDeal(rule({ discountType: "FIXED", value: 400_000, productIds: ["parrillada"] }), "parrillada", 3_200_000);
+    expect(fixed).toEqual({ quantity: 1, wasMinor: 3_200_000, priceMinor: 2_800_000 });
+    expect(dealPrice(fixed!)).toBe("$ 28.000");
+    const two = offerDeal(rule({ discountType: "NXM", value: 2, payQuantity: 1 }), "cucurucho", 420_000);
+    expect(two).toEqual({ quantity: 2, wasMinor: 840_000, priceMinor: 420_000 });
+    expect(dealPrice(two!)).toBe("2 por $ 4.200");
+    expect(dealPrice(offerDeal(rule({ value: 20 }), "pizza", 900_000)!, true)).toBe("Desde $ 7.200");
+    // No incluye el producto, no llega al mínimo, es el envío o lo dejaría gratis.
+    expect(offerDeal(rule({ productIds: ["otro"] }), "pizza", 900_000)).toBeNull();
+    expect(offerDeal(rule({ minSubtotalMinor: 1_200_000 }), "pizza", 900_000)).toBeNull();
+    expect(offerDeal(rule({ discountType: "FREE_DELIVERY", value: 0 }), "pizza", 900_000)).toBeNull();
+    expect(offerDeal(rule({ discountType: "FIXED", value: 900_000 }), "pizza", 900_000)).toBeNull();
   });
 
   it("N×M (2x1, 3x2): junta gustos, gratis las más baratas de cada grupo", () => {

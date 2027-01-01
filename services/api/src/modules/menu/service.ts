@@ -775,7 +775,12 @@ export interface CityDishDto {
   merchant: { slug: string; name: string; openNow: boolean };
 }
 
-export interface CityProductDto extends Omit<CityDishDto, "imageUrl"> { imageUrl: string | null; categoryId: string | null }
+export interface CityProductDto extends Omit<CityDishDto, "imageUrl"> {
+  imageUrl: string | null;
+  categoryId: string | null;
+  /** Sus opciones tienen precios distintos: `fromPriceMinor` es «desde». */
+  priceFrom: boolean;
+}
 
 /** De esos productos, los que hoy se pueden pedir en la ciudad, tengan o no foto. */
 export async function listCityOrderableProducts(
@@ -803,10 +808,36 @@ export async function listCityOrderableProducts(
     const choices = byProduct.get(product.id) ?? [];
     if (choices.length && !choices.some((variant) => variant.available)) return [];
     const merchant = byMerchant.get(product.merchantId)!;
-    return [{ productId: product.id, name: product.name, imageUrl: mediaUrl(product.imagePath), categoryId: product.categoryId,
+    const prices = new Set(choices.filter((variant) => variant.available).map((variant) => variant.priceMinor));
+    return [{ priceFrom: prices.size > 1, productId: product.id, name: product.name, imageUrl: mediaUrl(product.imagePath), categoryId: product.categoryId,
       fromPriceMinor: fromPriceMinor({ priceMinor: product.priceMinor, variants: choices }),
       merchant: { slug: merchant.slug, name: merchant.displayName, openNow: merchant.openNow } }];
   });
+}
+
+/** Los primeros productos con foto de cada comercio, para la tarjeta de los potenciados (ADR 0140). */
+export async function showcaseProducts(
+  db: DbOrTx,
+  cityMerchants: Array<{ id: string; slug: string; displayName: string; openNow: boolean }>,
+  perMerchant: number,
+): Promise<Map<string, CityProductDto[]>> {
+  const out = new Map<string, CityProductDto[]>();
+  if (cityMerchants.length === 0) return out;
+  const rows = await db
+    .select({ id: products.id })
+    .from(products)
+    .where(and(inArray(products.merchantId, cityMerchants.map((m) => m.id)), eq(products.active, true), eq(products.available, true), isNotNull(products.imagePath)))
+    .orderBy(asc(products.sortOrder), asc(products.name), asc(products.id));
+  const found = new Map((await listCityOrderableProducts(db, cityMerchants, rows.map((r) => r.id))).map((p) => [p.productId, p]));
+  const idOf = new Map(cityMerchants.map((m) => [m.slug, m.id]));
+  for (const { id } of rows) {
+    const p = found.get(id);
+    if (!p) continue;
+    const key = idOf.get(p.merchant.slug)!;
+    const list = out.get(key) ?? [];
+    if (list.length < perMerchant) out.set(key, [...list, p]);
+  }
+  return out;
 }
 
 /** Tope del índice de búsqueda: alcanza para el catálogo de un pueblo y cuida el peso de la respuesta. */

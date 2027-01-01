@@ -1,4 +1,4 @@
-import { adDurationLabel, AdPlacement, AdReviewKind, AdTarget, formatARSWhole } from "@pedilo/domain";
+import { type AdCopy, adCopy, adDurationLabel, AdPlacement, AdReviewKind, AdTarget, formatARSWhole } from "@pedilo/domain";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
@@ -7,10 +7,12 @@ import { BANNER, media, mediaBytes, mediaPath, mediaUrl, processBanner } from ".
 import { currentReviews, enqueueImageReview, type ImageReviewDto } from "../ad-review/queue";
 import { type Actor, type MaybeActor, recordAudit } from "../audit/service";
 import { adjustForAd, chargeAdFee } from "../billing/service";
+import { listPublicCategories } from "../catalog/service";
 import { findActiveCityBySlug } from "../geography/service";
 import { getMerchantAccess, getMerchantNames, listApprovedMerchantsInCity, merchantCityIds, merchantHiddenReason } from "../merchants/service";
 import { enqueueAdNotification } from "../notifications/service";
-import { visibleOfferIds } from "../promotions/service";
+import { listCityOrderableProducts } from "../menu/service";
+import { publicOffersByMerchant, visibleOfferIds } from "../promotions/service";
 import type { EventChannel } from "../../lib/event-channel";
 import { type AdBannerRow, AdBannerStatus, adBannerEvents, adBanners, adBannerStats, adPackages, adSettings } from "./schema";
 import { nextFreeStart, peakOverlap } from "./slots";
@@ -20,14 +22,14 @@ import { bannerProducts, resolveSubject, subjectImagePath } from "./subjects";
  * Banners de los comercios (ADR 0048).
  *
  * 1. El dueño elige qué promociona (su comercio, un producto o una oferta), la ciudad y un paquete
- *    (ADR 0106), y pone la imagen: la foto de lo que promociona o una propia, 2:1, mínimo 720 × 360,
- *    hasta 2 MB; se recorta alrededor del punto que elige.
+ *    (ADR 0106), y pone la foto: la de lo que promociona o una propia, mínimo 480 × 400, hasta 2 MB; se
+ *    recorta alrededor del punto que elige. El texto lo arma Voyya (ADR 0140).
  * 2. Lo envía a revisión con el precio del paquete.
  * 3. La IA mira la imagen (ADR 0105). Si está bien, queda aprobada; si tiene dudas decide el admin,
  *    que también puede bajar uno publicado. Un rechazado se corrige y se reenvía.
  * 4. El comercio lo paga con Mercado Pago (`payments.ts`) y se publica solo. Sin la cuenta de
  *    Voyya configurada, se publica al aprobarse y se suma a la liquidación.
- * 5. Publicado, se ve entre sus fechas en la home de la ciudad, con la etiqueta «Publicidad». El
+ * 5. Publicado, se ve entre sus fechas en la home de la ciudad, con el ícono de potenciado. El
  *    contenido ya no se cambia: el comercio solo puede pausarlo.
  */
 
@@ -81,6 +83,8 @@ export interface PublicBannerDto {
   merchant: { slug: string; name: string };
   /** El producto que abre el toque; null = el comercio. */
   productId: string | null;
+  /** Lo que escribe la app al lado de la foto (ADR 0140). */
+  copy: AdCopy;
 }
 
 export interface BannerInput {
@@ -635,13 +639,25 @@ export async function listCityBanners(db: Db, citySlug: string, now = new Date()
   // Solo de comercios aprobados (uno suspendido deja de mostrarse).
   const merchants = await listApprovedMerchantsInCity(db, citySlug, { merchantIds: [...new Set(rows.map((r) => r.merchantId))], now });
   const bySlug = new Map((merchants ?? []).map((m) => [m.id, m]));
-  const [opens, offersOn] = await Promise.all([bannerProducts(db, rows), visibleOfferIds(db, rows.flatMap((b) => b.promotionId ?? []), now)]);
+  const [opens, offersBy, categories] = await Promise.all([bannerProducts(db, rows), publicOffersByMerchant(db, [...bySlug.keys()], now), listPublicCategories(db, "MERCHANT")]);
+  const categoryName = new Map(categories.map((c) => [c.id, c.name]));
+  const products = new Map((await listCityOrderableProducts(db, [...bySlug.values()], [...new Set(opens.values())])).map((p) => [p.productId, p]));
   return rows.flatMap((b) => {
-    // Una oferta pausada, terminada o sin productos no se promociona: el cliente no la encontraría (ADR 0128).
-    if (b.target === AdTarget.OFFER && !offersOn.has(b.promotionId ?? "")) return [];
     const m = bySlug.get(b.merchantId);
     // Un comercio cerrado no se publicita (ADR 0073).
-    return m && m.openNow && b.imagePath ? [{ id: b.id, imageUrl: mediaUrl(b.imagePath)!, title: b.title, merchant: { slug: m.slug, name: m.displayName }, productId: opens.get(b.id) ?? null }] : [];
+    if (!m?.openNow || !b.imagePath) return [];
+    const offers = offersBy.get(m.id) ?? [];
+    const offer = b.target === AdTarget.OFFER ? offers.find((o) => o.id === b.promotionId) : undefined;
+    // Una oferta pausada, terminada o sin productos no se promociona: el cliente no la encontraría (ADR 0128).
+    if (b.target === AdTarget.OFFER && !offer) return [];
+    const product = products.get(opens.get(b.id) ?? "") ?? null;
+    const copy = offer
+      ? adCopy({ target: AdTarget.OFFER, merchantName: m.displayName, offer, product })
+      : product
+        ? adCopy({ target: AdTarget.PRODUCT, merchantName: m.displayName, product, offers })
+        : // El producto ya no está: el banner sigue, con el comercio.
+          adCopy({ target: AdTarget.MERCHANT, merchantName: m.displayName, category: categoryName.get(m.categoryId) ?? "" });
+    return [{ id: b.id, imageUrl: mediaUrl(b.imagePath)!, title: b.title, merchant: { slug: m.slug, name: m.displayName }, productId: product?.productId ?? null, copy }];
   });
 }
 

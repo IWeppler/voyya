@@ -19373,7 +19373,60 @@
                             "type": "null"
                           }
                         ],
-                        "description": "Destacado pago ahora (ADR 0073): va primero en la lista con «Publicidad», en este orden. Null si no. Solo abiertos"
+                        "description": "Destacado pago ahora (ADR 0073): va primero en la lista, marcado como potenciado. Null si no. Solo abiertos"
+                      },
+                      "featuredProducts": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "productId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "imageUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "fromPriceMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "priceFrom": {
+                              "type": "boolean",
+                              "description": "Sus opciones tienen precios distintos: el precio es «desde»"
+                            }
+                          },
+                          "required": [
+                            "productId",
+                            "name",
+                            "imageUrl",
+                            "fromPriceMinor",
+                            "priceFrom"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Solo los destacados: hasta 3 productos con foto, para su tarjeta (ADR 0140)"
+                      },
+                      "popularRank": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Puesto por clientes distintos en 14 días (ADR 0140). Null si no llega al mínimo, si en la ciudad no alcanza para un ranking o si se pidió con filtros"
                       },
                       "productCategoryIds": {
                         "type": "array",
@@ -19590,6 +19643,8 @@
                       "homemade",
                       "freeDelivery",
                       "featuredRank",
+                      "featuredProducts",
+                      "popularRank",
                       "productCategoryIds",
                       "offer",
                       "rating",
@@ -19913,11 +19968,64 @@
                           "imageUrl"
                         ],
                         "additionalProperties": false
+                      },
+                      "product": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "productId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "imageUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "fromPriceMinor": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "priceFrom": {
+                                "type": "boolean",
+                                "description": "Sus opciones tienen precios distintos: el precio es «desde»"
+                              }
+                            },
+                            "required": [
+                              "productId",
+                              "name",
+                              "imageUrl",
+                              "fromPriceMinor",
+                              "priceFrom"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "El producto, si la oferta alcanza a uno solo: el toque lo abre (ADR 0140)"
+                      },
+                      "photoUrl": {
+                        "description": "Foto de un producto en oferta; null si ninguno tiene o si es en todo el menú",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
                       "merchant",
-                      "offer"
+                      "offer",
+                      "product",
+                      "photoUrl"
                     ],
                     "additionalProperties": false
                   }
@@ -60855,7 +60963,7 @@
                                 },
                                 "label": {
                                   "type": "string",
-                                  "description": "«20% off», «Envío gratis»"
+                                  "description": "«20% menos», «Envío gratis»"
                                 },
                                 "code": {
                                   "description": "Código del cupón, si fue uno",
@@ -61931,7 +62039,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off», «Envío gratis»"
+                              "description": "«20% menos», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -64008,7 +64116,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off», «Envío gratis»"
+                              "description": "«20% menos», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -66867,7 +66975,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off», «Envío gratis»"
+                              "description": "«20% menos», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -68293,7 +68401,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off», «Envío gratis»"
+                              "description": "«20% menos», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -69536,7 +69644,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off», «Envío gratis»"
+                              "description": "«20% menos», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -70776,7 +70884,7 @@
                               },
                               "label": {
                                 "type": "string",
-                                "description": "«20% off», «Envío gratis»"
+                                "description": "«20% menos», «Envío gratis»"
                               },
                               "code": {
                                 "description": "Código del cupón, si fue uno",
@@ -72211,7 +72319,7 @@
                                   },
                                   "label": {
                                     "type": "string",
-                                    "description": "«20% off», «Envío gratis»"
+                                    "description": "«20% menos», «Envío gratis»"
                                   },
                                   "code": {
                                     "description": "Código del cupón, si fue uno",
@@ -73677,7 +73785,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off», «Envío gratis»"
+                              "description": "«20% menos», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -75262,7 +75370,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off», «Envío gratis»"
+                              "description": "«20% menos», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -76611,7 +76719,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off», «Envío gratis»"
+                              "description": "«20% menos», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -78236,7 +78344,7 @@
                       },
                       "label": {
                         "type": "string",
-                        "description": "«20% off», «$ 2.000 off», «2x1»"
+                        "description": "«20% menos», «$ 2.000 menos», «2x1»"
                       },
                       "productIds": {
                         "anyOf": [
@@ -78846,7 +78954,7 @@
                     },
                     "label": {
                       "type": "string",
-                      "description": "«20% off», «$ 2.000 off», «2x1»"
+                      "description": "«20% menos», «$ 2.000 menos», «2x1»"
                     },
                     "productIds": {
                       "anyOf": [
@@ -79467,7 +79575,7 @@
                     },
                     "label": {
                       "type": "string",
-                      "description": "«20% off», «$ 2.000 off», «2x1»"
+                      "description": "«20% menos», «$ 2.000 menos», «2x1»"
                     },
                     "productIds": {
                       "anyOf": [
@@ -79952,7 +80060,7 @@
                     },
                     "label": {
                       "type": "string",
-                      "description": "«20% off», «$ 2.000 off», «2x1»"
+                      "description": "«20% menos», «$ 2.000 menos», «2x1»"
                     },
                     "productIds": {
                       "anyOf": [
@@ -80413,7 +80521,7 @@
                     },
                     "label": {
                       "type": "string",
-                      "description": "«20% off», «$ 2.000 off», «2x1»"
+                      "description": "«20% menos», «$ 2.000 menos», «2x1»"
                     },
                     "productIds": {
                       "anyOf": [
@@ -81231,7 +81339,7 @@
                     },
                     "label": {
                       "type": "string",
-                      "description": "«20% off», «$ 2.000 off», «2x1»"
+                      "description": "«20% menos», «$ 2.000 menos», «2x1»"
                     },
                     "productIds": {
                       "anyOf": [
@@ -81705,7 +81813,7 @@
                     },
                     "label": {
                       "type": "string",
-                      "description": "«20% off», «$ 2.000 off», «2x1»"
+                      "description": "«20% menos», «$ 2.000 menos», «2x1»"
                     },
                     "productIds": {
                       "anyOf": [
@@ -82134,7 +82242,7 @@
                       },
                       "label": {
                         "type": "string",
-                        "description": "«20% off», «$ 2.000 off», «Envío gratis»"
+                        "description": "«20% menos», «$ 2.000 menos», «Envío gratis»"
                       },
                       "minSubtotalMinor": {
                         "type": "integer",
@@ -82687,7 +82795,7 @@
                     },
                     "label": {
                       "type": "string",
-                      "description": "«20% off», «$ 2.000 off», «Envío gratis»"
+                      "description": "«20% menos», «$ 2.000 menos», «Envío gratis»"
                     },
                     "minSubtotalMinor": {
                       "type": "integer",
@@ -83252,7 +83360,7 @@
                     },
                     "label": {
                       "type": "string",
-                      "description": "«20% off», «$ 2.000 off», «Envío gratis»"
+                      "description": "«20% menos», «$ 2.000 menos», «Envío gratis»"
                     },
                     "minSubtotalMinor": {
                       "type": "integer",
@@ -84986,6 +85094,53 @@
                           "string",
                           "null"
                         ]
+                      },
+                      "copy": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string"
+                          },
+                          "price": {
+                            "description": "«$ 18.500», «2 por $ 4.200»",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "detail": {
+                            "type": "string",
+                            "description": "El comercio o, si se promociona el comercio, su rubro"
+                          },
+                          "terms": {
+                            "description": "Mínimo de compra y tope de la oferta",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cta": {
+                            "type": "string",
+                            "enum": [
+                              "Pedir",
+                              "Ver tienda"
+                            ]
+                          },
+                          "offer": {
+                            "type": "boolean",
+                            "description": "Promociona una oferta: va en coral"
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "price",
+                          "detail",
+                          "terms",
+                          "cta",
+                          "offer"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Lo que escribe la app al lado de la foto (ADR 0140)"
                       }
                     },
                     "required": [
@@ -84995,7 +85150,8 @@
                       "detail",
                       "priceMinor",
                       "imageUrl",
-                      "endsAt"
+                      "endsAt",
+                      "copy"
                     ],
                     "additionalProperties": false
                   }
@@ -95047,7 +95203,7 @@
         "tags": [
           "ads"
         ],
-        "description": "Se muestran con la etiqueta «Publicidad».",
+        "description": "Se muestran con el ícono de potenciado, que explica que el comercio paga por aparecer.",
         "parameters": [
           {
             "schema": {
@@ -95109,6 +95265,53 @@
                           }
                         ],
                         "description": "El producto que abre el toque; null = el comercio"
+                      },
+                      "copy": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string"
+                          },
+                          "price": {
+                            "description": "«$ 18.500», «2 por $ 4.200»",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "detail": {
+                            "type": "string",
+                            "description": "El comercio o, si se promociona el comercio, su rubro"
+                          },
+                          "terms": {
+                            "description": "Mínimo de compra y tope de la oferta",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cta": {
+                            "type": "string",
+                            "enum": [
+                              "Pedir",
+                              "Ver tienda"
+                            ]
+                          },
+                          "offer": {
+                            "type": "boolean",
+                            "description": "Promociona una oferta: va en coral"
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "price",
+                          "detail",
+                          "terms",
+                          "cta",
+                          "offer"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Lo que escribe la app al lado de la foto (ADR 0140)"
                       }
                     },
                     "required": [
@@ -95116,7 +95319,8 @@
                       "imageUrl",
                       "title",
                       "merchant",
-                      "productId"
+                      "productId",
+                      "copy"
                     ],
                     "additionalProperties": false
                   }

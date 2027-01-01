@@ -8,11 +8,12 @@ import { readUpload, uploadDescription } from "../../lib/uploads";
 import { idParamsSchema, nameSchema, nonEmptyPatch } from "../../lib/schemas";
 import { listPublicCategories } from "../catalog/service";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
-import { listCityDishes, listCityOrderableProducts, listCityProductIndex, merchantIdsSellingCategory, merchantPriceLevels, productCategoriesByMerchant } from "../menu/service";
-import { POPULAR_PRODUCTS, popularCityProductCounts } from "../orders/service";
+import { listCityDishes, listCityOrderableProducts, listCityProductIndex, merchantIdsSellingCategory, merchantPriceLevels, productCategoriesByMerchant, showcaseProducts } from "../menu/service";
+import { POPULAR_PRODUCTS, popularCityProductCounts, popularMerchantIds } from "../orders/service";
 import { publicOfferSchema } from "../promotions/routes";
 import { featuredMerchantIdsInCity } from "../ads/featured";
 import { headlineOffers, merchantsWithFreeDelivery } from "../promotions/service";
+import { offerShowcase } from "../promotions/showcase";
 import { publicRatingSchema } from "../ratings/routes";
 import { publicRatings } from "../ratings/service";
 import {
@@ -255,6 +256,15 @@ const actorOf = (request: Parameters<typeof authOf>[0]) => ({
 // ---------------------------------------------------------------------------
 // Rutas
 // ---------------------------------------------------------------------------
+
+/** Un producto para mostrar en una tarjeta del inicio. */
+const showcaseProductSchema = z.object({
+  productId: z.uuid(),
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+  fromPriceMinor: z.number().int(),
+  priceFrom: z.boolean().describe("Sus opciones tienen precios distintos: el precio es «desde»"),
+});
 
 export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
   // --- Comercio (dueño / miembros) ---
@@ -618,7 +628,15 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
                 .number()
                 .int()
                 .nullable()
-                .describe("Destacado pago ahora (ADR 0073): va primero en la lista con «Publicidad», en este orden. Null si no. Solo abiertos"),
+                .describe("Destacado pago ahora (ADR 0073): va primero en la lista, marcado como potenciado. Null si no. Solo abiertos"),
+              featuredProducts: z
+                .array(showcaseProductSchema)
+                .describe("Solo los destacados: hasta 3 productos con foto, para su tarjeta (ADR 0140)"),
+              popularRank: z
+                .number()
+                .int()
+                .nullable()
+                .describe("Puesto por clientes distintos en 14 días (ADR 0140). Null si no llega al mínimo, si en la ciudad no alcanza para un ranking o si se pidió con filtros"),
               productCategoryIds: z.array(z.uuid()).describe("Tipos de producto que tiene disponibles, para las subcategorías del inicio (ADR 0130)"),
               offer: publicOfferSchema.nullable().describe("Su oferta vigente más llamativa (ADR 0030); null si no tiene"),
               rating: publicRatingSchema,
@@ -654,16 +672,19 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       });
       if (!list) throw notFound("Ciudad");
       const ids = list.map((m) => m.id);
-      const [levels, offers, ratings, freeDelivery, featured, productCategories] = await Promise.all([
+      const filtered = Boolean(categoryId ?? collection ?? productCategoryId);
+      const [levels, offers, ratings, freeDelivery, featured, productCategories, popular] = await Promise.all([
         merchantPriceLevels(db, ids),
         headlineOffers(db, ids),
         publicRatings(db, ids),
         merchantsWithFreeDelivery(db, ids),
         // Solo los abiertos: un comercio cerrado no se publicita (ADR 0073).
-        featuredMerchantIdsInCity(db, request.params.citySlug, list.filter((m) => m.openNow).map((m) => m.id)),
+        featuredMerchantIdsInCity(db, request.params.citySlug, list.filter((m) => m.openNow).map((m) => m.id)).then(async (rank) => ({ rank, products: await showcaseProducts(db, list.filter((x) => rank.includes(x.id)), 3) })),
         productCategoriesByMerchant(db, ids),
+        filtered ? [] : listBranchIdsInCity(db, request.params.citySlug, ids).then((branchIds) => popularMerchantIds(db, branchIds)),
       ]);
-      const featuredRank = new Map(featured.map((id, i) => [id, i]));
+      const featuredRank = new Map(featured.rank.map((id, i) => [id, i]));
+      const popularRank = new Map(popular.map((id, i) => [id, i]));
       return list.map((m) => ({
         ...m,
         priceLevel: levels.get(m.id) ?? null,
@@ -671,6 +692,8 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         rating: ratings.get(m.id) ?? null,
         freeDelivery: freeDelivery.has(m.id),
         featuredRank: featuredRank.get(m.id) ?? null,
+        featuredProducts: featured.products.get(m.id) ?? [],
+        popularRank: popularRank.get(m.id) ?? null,
         productCategoryIds: productCategories.get(m.id) ?? [],
       }));
     },
@@ -712,6 +735,8 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
             z.object({
               merchant: z.object({ slug: z.string(), name: z.string(), openNow: z.boolean(), logoUrl: z.string().nullable(), coverUrl: z.string().nullable() }),
               offer: publicOfferSchema,
+              product: showcaseProductSchema.nullable().describe("El producto, si la oferta alcanza a uno solo: el toque lo abre (ADR 0140)"),
+              photoUrl: z.string().nullable().describe("Foto de un producto en oferta; null si ninguno tiene o si es en todo el menú"),
             }),
           ),
           404: errorResponses[404],
@@ -724,11 +749,13 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       // Un comercio cerrado no se publicita (ADR 0073).
       const open = merchants.filter((m) => m.openNow);
       const offers = await headlineOffers(db, open.map((m) => m.id));
+      const showcase = await offerShowcase(db, open, [...offers.values()]);
       return open
         .filter((m) => offers.has(m.id))
         .map((m) => ({
           merchant: { slug: m.slug, name: m.displayName, openNow: m.openNow, logoUrl: m.logoUrl, coverUrl: m.coverUrl },
           offer: offers.get(m.id)!,
+          ...showcase.get(offers.get(m.id)!.id)!,
         }));
     },
   );

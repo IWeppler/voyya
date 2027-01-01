@@ -6,6 +6,7 @@ import { DishCard } from "@/components/dish-card";
 import { foodTypeEmoji, foodTypeIllustration } from "@/components/icon";
 import { Photo } from "@/components/photo";
 import { CollectionToggle, ProductCollection } from "@/components/product-collection";
+import { Bone } from "@/components/skeleton";
 import { Text } from "@/components/text";
 import type { CategoryProduct, IndexedProduct } from "@/lib/category-products";
 import { useDesktop } from "@/lib/screen-width";
@@ -13,13 +14,14 @@ import { font, radius, space, useColorSchemeName, useTheme } from "@/lib/theme";
 
 /** Piezas de una categoría del inicio (ADR 0138): título, subcategorías con foto y productos. */
 
-export function CategoryHeader({ title, summary }: { title: string; summary: string | null }) {
+export function CategoryHeader({ title, summary, loading }: { title: string; summary: string | null; loading: boolean }) {
   const t = useTheme();
   const desktop = useDesktop();
   return (
     <View style={styles.header}>
       <Text style={[styles.title, desktop && styles.titleDesktop, { color: t.text }]} accessibilityRole="header">{title}</Text>
       {summary && <Text style={[styles.summary, { color: t.muted }]}>{summary}</Text>}
+      {!summary && loading && <Bone width={190} height={14} style={styles.summaryBone} />}
     </View>
   );
 }
@@ -73,6 +75,42 @@ export function TypeTiles({ label, tiles }: { label: string; tiles: TypeTile[] }
   );
 }
 
+/** El lugar de las subcategorías mientras llegan los productos, para que los comercios no salten hacia abajo. */
+export function TypeTilesSkeleton() {
+  const width = useDesktop() ? 124 : 96;
+  return (
+    <View style={[styles.tiles, styles.bones]} accessibilityLabel="Cargando subcategorías" accessible>
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <View key={i} style={{ width, gap: 6, alignItems: "center" }}>
+          <Bone width={width - 8} height={Math.round(width * 0.72)} style={styles.tileBone} />
+          <Bone width="60%" height={12} style={styles.labelBone} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** El lugar de la fila «En oferta», con las mismas medidas que sus tarjetas. */
+export function ProductSectionSkeleton({ dishWidth }: { dishWidth: number }) {
+  return (
+    <View style={styles.section} accessibilityLabel="Cargando ofertas" accessible>
+      <View style={styles.sectionHead}>
+        <Bone width={110} height={26} />
+      </View>
+      <View style={[styles.productBones, styles.bones]}>
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <View key={i} style={{ width: dishWidth, gap: space.sm }}>
+            <Bone height={Math.round(dishWidth * 0.8)} style={{ borderRadius: radius.lg }} />
+            <Bone width="75%" height={16} />
+            <Bone width="45%" height={16} />
+            <Bone width="60%" height={12} />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export function ProductSection<P extends IndexedProduct>({ title, products, dishWidth, onOpen }: { title: string; products: CategoryProduct<P>[]; dishWidth: number; onOpen: (slug: string, productId: string) => void }) {
   const t = useTheme();
   const [expanded, setExpanded] = useState(false);
@@ -116,6 +154,12 @@ const styles = StyleSheet.create({
   tileArt: { width: "76%", height: "88%" },
   tileEmoji: { fontSize: 34, lineHeight: 42 },
   tileLabel: { fontSize: 13, lineHeight: 16, textAlign: "center" },
+  bones: { flexDirection: "row", overflow: "hidden" },
+  tileBone: { borderRadius: radius.md, marginTop: 4, marginBottom: 4 },
+  // Casi siempre hay un nombre de dos renglones.
+  labelBone: { marginTop: 2, marginBottom: 18 },
+  summaryBone: { marginTop: 3, marginBottom: 3 },
+  productBones: { gap: space.md, paddingHorizontal: space.lg },
   section: { marginTop: space.xl, gap: space.md },
   sectionHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: space.lg },
   sectionTitle: { fontFamily: font.display, fontSize: 21, fontWeight: "700", letterSpacing: -0.3 },

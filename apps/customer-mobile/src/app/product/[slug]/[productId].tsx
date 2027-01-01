@@ -8,9 +8,11 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Text, TextInput } from "@/components/text";
 import { Photo } from "@/components/photo";
 import { categoryIcon, Icon, type IconName } from "@/components/icon";
+import { OfferTicket } from "@/components/offer-ticket";
 import { Badge, ErrorState, Loading } from "@/components/ui";
 import { trackCampaign, useMerchantCategories, useMerchantMenu } from "@/lib/api";
 import { type CartLine, useCart } from "@/lib/cart";
+import { addedDiscount, productTicket, type ProductOffer } from "@/lib/product-offer";
 import { useDesktop } from "@/lib/screen-width";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
@@ -49,6 +51,7 @@ export default function ProductScreen() {
   return (
     <ProductDetail
       product={product}
+      offers={menu.data!.offers}
       merchant={{ merchantSlug: merchant.slug, merchantName: merchant.displayName, branchId: branch?.id ?? "" }}
       branchOpen={branch?.openNow ?? false}
       editing={editing}
@@ -69,6 +72,7 @@ export default function ProductScreen() {
 
 function ProductDetail({
   product,
+  offers,
   merchant,
   branchOpen,
   editing,
@@ -77,6 +81,7 @@ function ProductDetail({
   onAdded,
 }: {
   product: PublicProduct;
+  offers: ProductOffer[];
   merchant: { merchantSlug: string; merchantName: string; branchId: string };
   branchOpen: boolean;
   editing?: CartLine;
@@ -130,7 +135,20 @@ function ProductDetail({
   const otherMerchant = !editing && cart && cart.merchantSlug !== merchant.merchantSlug ? cart.merchantName : null;
   // Editar una línea que ya está en el pedido no exige que el comercio esté abierto.
   const canAdd = result.ok && (Boolean(editing) || branchOpen) && merchant.branchId !== "";
-  const basePrice = product.variants.length > 0 ? `desde ${formatARSWhole(product.fromPriceMinor)}` : formatARSWhole(product.priceMinor);
+  const base = product.variants.length > 0 ? product.fromPriceMinor : product.priceMinor;
+  const from = product.variants.length > 0 ? "desde " : "";
+
+  // La oferta (ADR 0140): con la misma cuenta que el pedido, contando lo que ya hay en el carrito de este comercio.
+  const inCart = (cart?.merchantSlug === merchant.merchantSlug ? cart.lines : [])
+    .filter((l) => l.key !== editing?.key)
+    .map((l) => ({ productId: l.productId, totalMinor: l.unitPriceMinor * l.quantity, quantity: l.quantity }));
+  const ticket = productTicket(offers, product.id, result.ok ? result.unitPriceMinor : base, inCart, quantity);
+  // El precio de uno: un 2x1 no lo cambia, lo cuenta el talonario.
+  const unitOffer = addedDiscount(offers, inCart, { productId: product.id, totalMinor: base, quantity: 1 });
+  const basePrice = unitOffer.offer?.discountType === "NXM" ? base : base - unitOffer.discountMinor;
+  const discount = total === null ? 0 : addedDiscount(offers, inCart, { productId: product.id, totalMinor: total, quantity }).discountMinor;
+  // Si lo que suma es gratis (el segundo de un 2x1), «$ 0» en el botón confunde: va el precio y lo explica el talonario.
+  const toPay = total === null || discount >= total ? total : total - discount;
 
   const addToCart = () => {
     if (!result.ok) return;
@@ -189,7 +207,15 @@ function ProductDetail({
 
           <View style={[styles.sheet, { backgroundColor: t.background }]}>
             <Text style={[styles.title, { color: t.text }]}>{product.name}</Text>
-            <Text style={[styles.basePrice, { color: t.text }]}>{basePrice}</Text>
+            <View style={styles.prices}>
+              <Text style={[styles.basePrice, basePrice < base && styles.dealPrice, { color: basePrice < base ? t.accent : t.text }]}>{`${from}${formatARSWhole(basePrice)}`}</Text>
+              {basePrice < base && (
+                <Text style={[styles.was, { color: t.muted }]} accessibilityLabel={`Antes ${formatARSWhole(base)}`}>
+                  {formatARSWhole(base)}
+                </Text>
+              )}
+            </View>
+            {ticket && <OfferTicket ticket={ticket} />}
             {product.description && <Text style={[styles.description, { color: t.muted }]}>{product.description}</Text>}
             {product.comboItems.length > 0 && (
               <Text style={[styles.description, { color: t.muted }]}>
@@ -316,7 +342,7 @@ function ProductDetail({
               <Text style={[styles.addText, styles.addLabel, { color: t.primaryText }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
                 {editing ? "Guardar cambios" : otherMerchant ? "Empezar carrito nuevo" : "Agregar"}
               </Text>
-              {total !== null && <Text style={[styles.addText, styles.addPrice, { color: t.primaryText }]}>{formatARSWhole(total)}</Text>}
+              {toPay !== null && <Text style={[styles.addText, styles.addPrice, { color: t.primaryText }]}>{formatARSWhole(toPay)}</Text>}
             </Pressable>
           </View>
         </View>
@@ -538,6 +564,9 @@ const styles = StyleSheet.create({
   sheet: { padding: space.lg, paddingTop: space.xl, gap: space.sm },
   title: { fontFamily: font.display, fontSize: 28, lineHeight: 31, fontWeight: "800", letterSpacing: -0.5 },
   basePrice: { fontFamily: font.display, fontSize: 18, fontWeight: "700" },
+  prices: { flexDirection: "row", alignItems: "baseline", gap: space.sm },
+  dealPrice: { fontSize: 20 },
+  was: { fontSize: 15, textDecorationLine: "line-through" },
   ageNote: { flexDirection: "row", alignItems: "center", gap: space.sm },
   description: { fontSize: 15, lineHeight: 21 },
 

@@ -1,14 +1,16 @@
-import { AdTarget, discountLabel, PromotionKind } from "@pedilo/domain";
+import { type AdCopy, adCopy, AdTarget, discountLabel, PromotionKind } from "@pedilo/domain";
 import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
 import { badRequest } from "../../lib/errors";
 import { mediaUrl } from "../../lib/media";
+import { categories } from "../catalog/schema";
 import { products } from "../menu/schema";
+import { listCityOrderableProducts } from "../menu/service";
 import { merchants } from "../merchants/schema";
 import { getMerchantAccess } from "../merchants/service";
 import { promotions } from "../promotions/schema";
-import { productsOf } from "../promotions/service";
+import { productsOf, publicOffersByMerchant } from "../promotions/service";
 import type { AdBannerRow } from "./schema";
 
 /**
@@ -21,13 +23,15 @@ export interface AdSubjectDto {
   /** Null si es el comercio. */
   id: string | null;
   title: string;
-  /** «20% off» en una oferta. */
+  /** «20% menos» en una oferta. */
   detail: string | null;
   /** Precio de un producto. */
   priceMinor: number | null;
   imageUrl: string | null;
   /** Cuándo termina la oferta: la publicidad no puede durar más. */
   endsAt: string | null;
+  /** Lo que va a decir el banner (ADR 0140). */
+  copy: AdCopy;
 }
 
 /** La foto de una oferta es la propia (ADR 0103) o, si no tiene, la de uno de sus productos. */
@@ -61,7 +65,11 @@ const promotable = (merchantId: string, now: Date) =>
 export async function listAdSubjects(db: Db, merchantId: string, userId: string, now = new Date()): Promise<AdSubjectDto[]> {
   await getMerchantAccess(db, merchantId, userId);
   const [[merchant], offers, items] = await Promise.all([
-    db.select({ name: merchants.displayName, cover: merchants.coverPath }).from(merchants).where(eq(merchants.id, merchantId)),
+    db
+      .select({ name: merchants.displayName, slug: merchants.slug, cover: merchants.coverPath, category: categories.name })
+      .from(merchants)
+      .innerJoin(categories, eq(categories.id, merchants.categoryId))
+      .where(eq(merchants.id, merchantId)),
     db.select().from(promotions).where(promotable(merchantId, now)).orderBy(desc(promotions.createdAt)),
     db
       .select({ id: products.id, name: products.name, priceMinor: products.priceMinor, imagePath: products.imagePath })
@@ -70,10 +78,29 @@ export async function listAdSubjects(db: Db, merchantId: string, userId: string,
       // Primero los que tienen foto: ya traen la imagen del banner.
       .orderBy(sql`${products.imagePath} IS NULL`, asc(products.sortOrder), asc(products.name)),
   ]);
-  const images = await offerImages(db, offers);
+  const shop = { id: merchantId, slug: merchant!.slug, displayName: merchant!.name, openNow: true };
+  const [images, byOffer, live, orderable] = await Promise.all([
+    offerImages(db, offers),
+    productsOf(db, offers.map((o) => o.id)),
+    publicOffersByMerchant(db, [merchantId], now),
+    listCityOrderableProducts(db, [shop], items.map((p) => p.id)),
+  ]);
+  const byId = new Map(orderable.map((p) => [p.productId, p]));
+  const merchantName = merchant!.name;
+  const offerCopy = (o: (typeof offers)[number]) => {
+    const productIds = o.allProducts ? null : (byOffer.get(o.id) ?? []);
+    const inOffer = (productIds ?? []).flatMap((id) => byId.get(id) ?? []);
+    const rule = { discountType: o.discountType, value: o.value, payQuantity: o.payQuantity, productIds, minSubtotalMinor: o.minSubtotalMinor, maxDiscountMinor: o.maxDiscountMinor };
+    return adCopy({
+      target: AdTarget.OFFER,
+      merchantName,
+      offer: { ...rule, label: discountLabel(o), productNames: productIds && inOffer.map((p) => p.name) },
+      product: inOffer.length === 1 ? inOffer[0]! : null,
+    });
+  };
   const none = { detail: null, priceMinor: null, endsAt: null };
   return [
-    { ...none, target: AdTarget.MERCHANT, id: null, title: merchant!.name, imageUrl: mediaUrl(merchant!.cover) },
+    { ...none, target: AdTarget.MERCHANT, id: null, title: merchantName, imageUrl: mediaUrl(merchant!.cover), copy: adCopy({ target: AdTarget.MERCHANT, merchantName, category: merchant!.category }) },
     ...offers.map((o) => ({
       ...none,
       target: AdTarget.OFFER,
@@ -82,8 +109,9 @@ export async function listAdSubjects(db: Db, merchantId: string, userId: string,
       detail: discountLabel(o),
       imageUrl: mediaUrl(images.get(o.id)),
       endsAt: o.endsAt?.toISOString() ?? null,
+      copy: offerCopy(o),
     })),
-    ...items.map((p) => ({ ...none, target: AdTarget.PRODUCT, id: p.id, title: p.name, priceMinor: p.priceMinor, imageUrl: mediaUrl(p.imagePath) })),
+    ...items.map((p) => ({ ...none, target: AdTarget.PRODUCT, id: p.id, title: p.name, priceMinor: p.priceMinor, imageUrl: mediaUrl(p.imagePath), copy: adCopy({ target: AdTarget.PRODUCT, merchantName, product: byId.get(p.id) ?? { productId: p.id, name: p.name, fromPriceMinor: p.priceMinor, priceFrom: false }, offers: live.get(merchantId) ?? [] }) })),
   ];
 }
 

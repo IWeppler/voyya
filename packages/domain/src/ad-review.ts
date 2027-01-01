@@ -26,7 +26,7 @@ export const AD_ISSUE_TEXT: Record<AdIssue, { label: string; reason: string | nu
   UNREADABLE: { label: "No se lee el texto", reason: "El texto no se lee bien en un celular. Usá menos texto y más grande." },
   LOW_QUALITY: {
     label: "Se ve mal",
-    reason: "La imagen tiene poca resolución o se ve pixelada. Subí una foto más nítida de al menos 1080 × 540 px.",
+    reason: "La imagen tiene poca resolución o se ve pixelada. Subí una foto más nítida.",
   },
   NOT_BUSINESS: {
     label: "No parece del comercio",
@@ -34,7 +34,7 @@ export const AD_ISSUE_TEXT: Record<AdIssue, { label: string; reason: string | nu
   },
   PRICE_CLAIM: {
     label: "Precio o descuento dudoso",
-    reason: "El descuento no dice hasta cuándo vale o el precio no coincide con el de tu menú.",
+    reason: "La imagen escribe un precio o un descuento: no lo pongas, lo agrega Voyya al lado de la foto y siempre es el de tu menú.",
     only: "BANNER",
   },
   ALCOHOL_NOTICE: {
@@ -47,9 +47,10 @@ export const AD_ISSUE_TEXT: Record<AdIssue, { label: string; reason: string | nu
     reason: "La imagen escribe un descuento o un precio: no lo pongas, lo agrega Voyya y siempre coincide con lo que se cobra.",
     only: "PROMO_IMAGE",
   },
+  // El nombre quedó de cuando el descuento iba abajo (ADR 0140): está guardado en las revisiones hechas.
   BOTTOM_ZONE: {
-    label: "Algo importante en la franja de abajo",
-    reason: "Hay texto o algo importante en la franja de abajo, que tapa el descuento. Dejá esa parte libre.",
+    label: "La etiqueta del descuento tapa algo",
+    reason: "Hay texto o algo importante arriba a la izquierda, donde va la etiqueta del descuento. Dejá esa esquina libre.",
     only: "PROMO_IMAGE",
   },
   OTHER: { label: "Otra duda", reason: null },

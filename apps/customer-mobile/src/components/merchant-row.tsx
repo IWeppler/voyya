@@ -7,6 +7,7 @@ import { RubroArt } from "@/components/rubro-art";
 import { Photo } from "@/components/photo";
 import { Text } from "@/components/text";
 import { closedLabel, etaLabel } from "@/lib/merchant-labels";
+import { offerLabel } from "@/lib/offers";
 import { formatARSWhole } from "@pedilo/domain";
 import { radius, space, type Theme, useTheme } from "@/lib/theme";
 
@@ -60,7 +61,7 @@ export function MerchantRow({
           <View style={styles.top}>
             <Text style={[styles.name, { color: t.text }]} numberOfLines={1}>{m.displayName}</Text>
             {m.openNow && m.delayMinutes != null && <Tag text="Con demora" t={t} accent />}
-            {m.offer && <Tag text={m.offer.label} t={t} solid />}
+            {m.offer && <Tag text={offerLabel(m.offer)} t={t} solid />}
             {m.isNew && <Tag text="Nuevo" t={t} brand />}
             {m.homemade && <Tag text="Hecho en casa" t={t} brand />}
             {m.scheduledOnly && <Tag text="Por encargo" t={t} />}

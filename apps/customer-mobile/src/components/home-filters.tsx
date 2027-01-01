@@ -152,11 +152,12 @@ export function OptionSheet({
 const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: font.display,
-    fontSize: 21,
-    fontWeight: "700",
-    letterSpacing: -0.3,
+    fontSize: 24,
+    lineHeight: 28,
+    fontWeight: "800",
+    letterSpacing: -0.5,
     paddingHorizontal: space.lg,
-    marginTop: space.xl,
+    marginTop: space.xl + space.sm,
     marginBottom: space.md,
   },
   pill: { alignItems: "center", gap: 4 },

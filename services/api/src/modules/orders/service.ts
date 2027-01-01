@@ -156,7 +156,7 @@ export interface OrderDto {
   subtotalMinor: number;
   /** Descuento de una promo del comercio (ADR 0030). */
   discountMinor: number;
-  /** Promo aplicada: título, «20% off» y el código si fue un cupón. */
+  /** Promo aplicada: título, «20% menos» y el código si fue un cupón. */
   /** `freeDelivery`: el descuento del comercio es el envío. */
   promotion: { title: string; label: string; code: string | null; freeDelivery: boolean } | null;
   /** Promo de Voyya (ADR 0047): se suma a la del comercio; la paga Voyya. */
@@ -2255,6 +2255,41 @@ export async function popularCityProductCounts(db: DbOrTx, branchIds: string[], 
     .having(sql`count(distinct ${orders.id}) >= ${POPULAR_PRODUCTS.minOrders}`)
     .orderBy(desc(orderCount), asc(orderItems.productId));
   return rows.map((row) => ({ productId: row.productId!, orderCount: row.orderCount }));
+}
+
+/**
+ * «Populares» del inicio (ADR 0140): los comercios con más clientes distintos en 14 días. Hace falta que
+ * varios tengan unos cuantos: con pocos pedidos, el ranking sería azar.
+ */
+export const POPULAR_MERCHANTS = { days: 14, minCustomers: 5, minMerchants: 3 } as const;
+
+/**
+ * Comercios por clientes distintos con pedidos completados en esas sucursales, el primero arriba. Cuenta
+ * personas (por teléfono, que sirve también sin cuenta) y no pedidos, para que uno que pide todos los
+ * días no lo decida. Vacío si no alcanza para un ranking.
+ */
+export async function popularMerchantIds(db: DbOrTx, branchIds: string[], now = new Date()): Promise<string[]> {
+  if (!branchIds.length) return [];
+  const since = new Date(now.getTime() - POPULAR_MERCHANTS.days * 24 * 60 * 60 * 1000);
+  const completed = [OrderStatus.DELIVERED, OrderStatus.PICKED_UP];
+  const customers = sql<number>`count(distinct right(regexp_replace(${orders.customerPhone}, '[^0-9]', '', 'g'), 10))::int`;
+  const rows = await db
+    .select({ merchantId: orders.merchantId, customers })
+    .from(orders)
+    .innerJoin(orderEvents, eq(orderEvents.orderId, orders.id))
+    .where(
+      and(
+        inArray(orders.branchId, branchIds),
+        inArray(orders.status, completed),
+        inArray(orderEvents.toStatus, completed),
+        gte(orderEvents.createdAt, since),
+        lte(orderEvents.createdAt, now),
+      ),
+    )
+    .groupBy(orders.merchantId)
+    .orderBy(desc(customers), asc(orders.merchantId));
+  const ranked = rows.filter((r) => r.customers >= POPULAR_MERCHANTS.minCustomers).map((r) => r.merchantId);
+  return ranked.length >= POPULAR_MERCHANTS.minMerchants ? ranked : [];
 }
 
 /**

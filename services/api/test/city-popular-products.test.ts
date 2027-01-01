@@ -197,3 +197,39 @@ describe("Catálogo de la ciudad para buscar", () => {
     expect((await request("GET", "/v1/public/cities/no-existe/product-index")).statusCode).toBe(404);
   });
 });
+
+describe("Comercios populares (ADR 0140)", () => {
+  it("cuenta personas y no pedidos, y espera a que haya varios con suficientes", async () => {
+    const { popularMerchantIds } = await import("../src/modules/orders/service");
+    const shops = [await shop("Popular A", "20-22222222-3", cityId), await shop("Popular B", "20-33333333-4", cityId), await shop("Popular C", "20-44444444-5", cityId)];
+    const branches = shops.map((s) => s.branchId);
+    const buy = async (s: Shop, phones: string[], at = now) => {
+      const productId = await product(s, `Producto de ${s.displayName}`);
+      for (const customerPhone of phones) {
+        const id = randomUUID();
+        await ctx.db.insert(orders).values({ ...template, id, idempotencyKey: randomUUID(), merchantId: s.id, branchId: s.branchId, merchantName: s.displayName,
+          merchantSlug: s.slug, code: `C-${id.slice(0, 6)}`, status: "PICKED_UP", customerPhone, createdAt: at });
+        await ctx.db.insert(orderItems).values({ orderId: id, productId, productName: "Producto", unitPriceMinor: 150000, quantity: 1, totalMinor: 150000 });
+        await ctx.db.insert(orderEvents).values({ orderId: id, fromStatus: "READY_FOR_PICKUP", toStatus: "PICKED_UP", actorType: "SYSTEM", createdAt: at });
+      }
+    };
+    const people = (n: number) => Array.from({ length: n }, (_, i) => `349155510${i}`);
+    await buy(shops[0]!, people(5));
+    await buy(shops[1]!, people(7));
+    // Muchos pedidos de la misma persona, escrita de dos formas, son una sola.
+    await buy(shops[2]!, [...Array<string>(6).fill("3491 555100"), "+54 9 3491 555-100", ...people(4)]);
+    expect(await popularMerchantIds(ctx.db, branches, now)).toEqual([]);
+    // Una quinta persona, pero hace más de 14 días, tampoco.
+    await buy(shops[2]!, ["3491999999"], new Date(now.getTime() - 15 * day));
+    expect(await popularMerchantIds(ctx.db, branches, now)).toEqual([]);
+    await buy(shops[2]!, ["3491888888"]);
+    const ranked = await popularMerchantIds(ctx.db, branches, now);
+    expect(ranked[0]).toBe(shops[1]!.id);
+    expect([...ranked].sort()).toEqual(shops.map((s) => s.id).sort());
+
+    const list = (await request("GET", "/v1/public/cities/tostado/merchants")).json() as Array<{ id: string; popularRank: number | null }>;
+    expect(list.find((m) => m.id === shops[1]!.id)?.popularRank).toBe(0);
+    const filtered = (await request("GET", `/v1/public/cities/tostado/merchants?categoryId=${categoryId}`)).json() as Array<{ popularRank: number | null }>;
+    expect(filtered.every((m) => m.popularRank === null)).toBe(true);
+  });
+});

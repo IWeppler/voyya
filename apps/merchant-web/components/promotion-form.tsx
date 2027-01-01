@@ -55,8 +55,8 @@ const MAX_PRODUCTS = 200;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const TYPES = [
-  { type: "PERCENT", icon: BadgePercent, label: "Porcentaje", example: "20% off" },
-  { type: "FIXED", icon: Banknote, label: "Monto fijo", example: "$ 2.000 off" },
+  { type: "PERCENT", icon: BadgePercent, label: "Porcentaje", example: "20% menos" },
+  { type: "FIXED", icon: Banknote, label: "Monto fijo", example: "$ 2.000 menos" },
   { type: "NXM", icon: Gift, label: "2x1, 3x2…", example: "Llevan más, pagan menos" },
   { type: "FREE_DELIVERY", icon: Truck, label: "Envío gratis", example: "El envío lo pagás vos" },
 ] as const;
@@ -385,7 +385,6 @@ function Form({
             label={label}
             conditions={conditions}
             merchantName={merchantName}
-            guide={false}
             caption="Así queda en la app. Después de crearla le podés poner tu propia imagen."
           />
         )}

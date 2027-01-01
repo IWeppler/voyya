@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, normalize, resolve, sep } from "node:path";
 
-import { LARGE_PHOTO_SUFFIX, thumbnailUrl } from "@pedilo/domain";
+import { AD_IMAGE, LARGE_PHOTO_SUFFIX, thumbnailUrl } from "@pedilo/domain";
 import sharp, { type Metadata } from "sharp";
 
 import { badRequest } from "./errors";
@@ -207,12 +207,12 @@ async function toWebp(input: Buffer, kind: ImageKind): Promise<Buffer> {
     .toBuffer();
 }
 
-/** Banners (ADR 0048): 2:1, se piden al menos 720 × 360 y se guardan en 1080 × 540 (pantallas 3x). */
-export const BANNER = { minWidth: 720, minHeight: 360, width: 1080, height: 540, maxBytes: 2 * 1024 * 1024 } as const;
+/** Foto de los banners (ADR 0048, ADR 0140): casi cuadrada, la app escribe el texto al lado. */
+export const BANNER = AD_IMAGE;
 
 /**
- * Banner: JPG, PNG o WebP de hasta 2 MB. Se recorta a 2:1 alrededor del punto que eligió el
- * comercio (`focus`, de 0 a 100 en cada eje) y el recorte tiene que medir al menos 720 × 360.
+ * Banner: JPG, PNG o WebP de hasta 2 MB. Se recorta a 6:5 alrededor del punto que eligió el
+ * comercio (`focus`, de 0 a 100 en cada eje) y el recorte tiene que medir al menos 480 × 400.
  */
 export function processBanner(input: Buffer, focus: { x: number; y: number }): Promise<Buffer> {
   return inTurn(() => cropBanner(input, focus));
@@ -234,8 +234,8 @@ async function cropBanner(input: Buffer, focus: { x: number; y: number }): Promi
   const sideways = (meta.orientation ?? 1) >= 5;
   const w = (sideways ? meta.height : meta.width) ?? 0;
   const h = (sideways ? meta.width : meta.height) ?? 0;
-  const cropW = Math.min(w, h * 2);
-  const cropH = Math.floor(cropW / 2);
+  const cropW = Math.min(w, Math.floor(h * BANNER.aspect));
+  const cropH = Math.min(h, Math.floor(cropW / BANNER.aspect));
   if (cropW < BANNER.minWidth || cropH < BANNER.minHeight) {
     throw badRequest(`La imagen tiene poca resolución: subí una de al menos ${BANNER.minWidth} × ${BANNER.minHeight} px`, {
       field: "file",

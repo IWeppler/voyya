@@ -1,6 +1,6 @@
-import { offerUnitPrice } from "@pedilo/domain";
+import { offerDeal } from "@pedilo/domain";
 
-type OfferTerms = Parameters<typeof offerUnitPrice>[0];
+type OfferTerms = Parameters<typeof offerDeal>[0];
 
 export interface IndexedProduct {
   productId: string;
@@ -23,16 +23,18 @@ export interface Deal {
 export type CategoryProduct<P> = P & { deal: Deal | null };
 
 const LIMIT = 48;
-/** Con menos ofertas no se arma una fila aparte, casi vacía: van primeras entre los productos. */
-const MIN_DEALS = 3;
 
 /** Lo que conviene mostrar de un producto: el menor precio con oferta o, si depende del pedido, su etiqueta. */
 function dealOf(product: IndexedProduct, offers: CityOffer[]): Deal | null {
   let best: Deal | null = null;
   for (const { merchant, offer } of offers) {
     if (merchant.slug !== product.merchant.slug) continue;
+    // El envío gratis no abarata el producto: metería todo el local en «En oferta» a precio normal (ADR 0140).
+    if (offer.discountType === "FREE_DELIVERY") continue;
     if (offer.productIds && !offer.productIds.includes(product.productId)) continue;
-    const priceMinor = offerUnitPrice(offer, product.productId, product.fromPriceMinor);
+    // El precio de uno: un 2x1 no lo cambia, y su etiqueta ya lo dice.
+    const d = offerDeal(offer, product.productId, product.fromPriceMinor);
+    const priceMinor = d?.quantity === 1 ? d.priceMinor : null;
     if (!best || (priceMinor !== null && (best.priceMinor === null || priceMinor < best.priceMinor))) best = { label: offer.label, priceMinor };
   }
   return best;
@@ -60,7 +62,8 @@ export function categoryProducts<P extends IndexedProduct>(
   const ordered = [3, 2, 1, 0].flatMap((s) => interleave(own.filter((p) => score(p) === s))).map((p) => ({ ...p, deal: dealOf(p, offers) }));
   const deals = ordered.filter((p) => p.deal);
   const rest = ordered.filter((p) => !p.deal);
-  return deals.length < MIN_DEALS ? { deals: [], rest: [...deals, ...rest].slice(0, LIMIT) } : { deals: deals.slice(0, LIMIT), rest: rest.slice(0, LIMIT) };
+  // Aunque haya una sola: la fila premia al que hace una oferta y anima a los demás (ADR 0140).
+  return { deals: deals.slice(0, LIMIT), rest: rest.slice(0, LIMIT) };
 }
 
 /** Foto de cada tipo: la de un producto que lo representa, de un comercio abierto si hay. */
