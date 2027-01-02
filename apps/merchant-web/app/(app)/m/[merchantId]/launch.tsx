@@ -141,7 +141,7 @@ export function LaunchGuide({
         <p>
           Hoy tenés solo retiro en el local. Si querés hacer envíos, sumá una zona en{" "}
           <Link href={`${base}/local`} className="font-medium text-foreground underline underline-offset-4">
-            Local y entregas
+            Dirección y envíos
           </Link>
           .
         </p>

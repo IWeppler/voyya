@@ -4,7 +4,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Popover } from "@base-ui/react/popover";
 import { CLAIM_REASON_LABELS, type ClaimReason, type ClaimTodo, MERCHANT_ALERT_TOPICS } from "@pedilo/domain";
 import { createRefreshGate, type FormState, initialFormState, withConnection } from "@pedilo/web-utils";
-import { Bell, BellRing, CloudCross as CloudOff, MessageQuestion as MessageSquareWarning, VolumeHigh as Volume2, VolumeX } from "reicon-react";
+import { Bell, BellOff, BellRing, CloudCross as CloudOff, MessageQuestion as MessageSquareWarning } from "reicon-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -44,7 +44,7 @@ import { MUTED_KEY, usePushDevice } from "./orders/push-setup";
  *
  * Los avisos se prenden y se apagan con un solo botón (ADR 0099): la alarma y las notificaciones
  * de este dispositivo van juntas. El estado vive en `OrderAlertsProvider` (en el layout del
- * comercio) y lo muestran: `ConnectionIndicator`, `AlertsToggle` y `NotificationBell` en el navbar,
+ * comercio) y lo muestran: `ConnectionIndicator` y `NotificationBell` en el navbar,
  * `AlertBanner` arriba del contenido, `AlertsIntro` (la primera vez, en Pedidos) y `AlertPreferences` en «Mi comercio».
  *
  * Límite conocido: con la pestaña en segundo plano el navegador puede espaciar el pulso hasta
@@ -548,7 +548,7 @@ export function SessionNotice() {
 
 /**
  * En Pedidos, una sola vez por dispositivo: los avisos vienen apagados y el comercio tiene que
- * elegir. Cerrarlo cuenta como «Ahora no»; después se cambia con el parlante del navbar.
+ * elegir. Cerrarlo cuenta como «Ahora no»; después se cambia desde la campana del navbar.
  */
 export function AlertsIntro() {
   const { alertsChosen, push, enableAlerts, disableAlerts } = useAlerts();
@@ -578,46 +578,11 @@ export function AlertsIntro() {
             <Dialog.Close render={<Button type="button" variant="ghost" size="lg" className="pointer-coarse:h-11" />}>Ahora no</Dialog.Close>
           </div>
           <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-            Lo cambiás cuando quieras con <Volume2 className="size-3.5" aria-label="el parlante" /> de arriba.
+            Lo cambiás cuando quieras con <Bell className="size-3.5" aria-label="la campana" /> de arriba.
           </p>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
-  );
-}
-
-/**
- * En el navbar, como en el admin: un toque prende la alarma y las notificaciones, otro las apaga.
- * Si el navegador todavía no deja sonar, un punto ámbar lo marca hasta que se toque la página.
- */
-export function AlertsToggle() {
-  const { alertsOn, audioBlocked, push, enableAlerts, disableAlerts } = useAlerts();
-  const blocked = alertsOn && (audioBlocked || push.state === "denied");
-  const label = !alertsOn
-    ? "Avisos apagados: tocá para que suene y te lleguen notificaciones"
-    : audioBlocked
-      ? "Avisos prendidos. Tocá cualquier parte de la página para que pueda sonar la alarma"
-      : push.state === "denied"
-        ? "Suena la alarma, pero el navegador bloquea las notificaciones: permitilas desde el candado de la barra de direcciones"
-        : "Avisos prendidos: tocá para apagarlos";
-  return (
-    <button
-      type="button"
-      aria-pressed={alertsOn}
-      aria-label={label}
-      title={label}
-      onClick={alertsOn ? disableAlerts : enableAlerts}
-      disabled={push.pending}
-      className={cn(
-        "relative inline-flex size-9 items-center justify-center rounded-lg pointer-coarse:size-11",
-        "transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100",
-        "hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60",
-        alertsOn ? "text-foreground" : "text-muted-foreground",
-      )}
-    >
-      {alertsOn ? <Volume2 className="size-5" aria-hidden /> : <VolumeX className="size-5" aria-hidden />}
-      {blocked && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-amber-500 ring-2 ring-background" aria-hidden />}
-    </button>
   );
 }
 
@@ -738,11 +703,17 @@ function NewOrdersBanner() {
   );
 }
 
-/** Campana del navbar: solo los avisos. Contador de lo que no se vio y, al abrirla, los pedidos nuevos y los reclamos por resolver. */
+/**
+ * El único botón de avisos del navbar: contador de lo que no se vio y, al abrirla, los pedidos nuevos,
+ * los reclamos por resolver y el interruptor del sonido. Dormida si están apagados; con un punto
+ * ámbar si el navegador no los deja pasar.
+ */
 export function NotificationBell() {
-  const { merchantId, unseen, activeCount, claims, unseenClaims, acking, acknowledge } = useAlerts();
+  const { merchantId, unseen, activeCount, claims, unseenClaims, acking, acknowledge, alertsOn, audioBlocked, push, enableAlerts, disableAlerts } = useAlerts();
   const count = unseen.length + unseenClaims.length;
-  const label = count === 0 ? "Avisos" : `Avisos: ${count} sin ver`;
+  const blocked = alertsOn && (audioBlocked || push.state === "denied");
+  const label = `${count === 0 ? "Avisos" : `Avisos: ${count} sin ver`}${alertsOn ? "" : ", sin sonido"}`;
+  const Icon = !alertsOn ? BellOff : count > 0 ? BellRing : Bell;
 
   return (
     <Popover.Root>
@@ -750,7 +721,8 @@ export function NotificationBell() {
         aria-label={label}
         className="relative inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground pointer-coarse:size-11 transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[popup-open]:bg-muted"
       >
-        {count > 0 ? <BellRing className="size-5 text-foreground" aria-hidden /> : <Bell className="size-5" aria-hidden />}
+        <Icon className={cn("size-5", count > 0 && "text-foreground")} aria-hidden />
+        {blocked && count === 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-amber-500 ring-2 ring-background" aria-hidden />}
         {count > 0 && (
           <span className="absolute -top-0.5 -right-0.5 flex min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] leading-4.5 font-semibold text-white tabular-nums ring-2 ring-background">
             {count}
@@ -786,7 +758,7 @@ export function NotificationBell() {
                 </ul>
                 <div className="flex gap-2 px-3 py-2">
                   <Popover.Close nativeButton={false} render={<Link href={`/m/${merchantId}/orders`} />} className="flex-1">
-                    <span className="flex h-8 items-center justify-center rounded-lg bg-primary text-sm font-medium text-primary-foreground">
+                    <span className="flex h-9 items-center justify-center rounded-lg bg-primary text-sm pointer-coarse:h-11 font-medium text-primary-foreground">
                       Ver pedidos
                     </span>
                   </Popover.Close>
@@ -824,6 +796,22 @@ export function NotificationBell() {
                 </ul>
               </div>
             )}
+            <div className="mt-1 border-t px-3 py-3">
+              <PreferenceRow
+                title="Sonido y notificaciones"
+                hint={
+                  !alertsOn
+                    ? "Apagados en este dispositivo."
+                    : audioBlocked
+                      ? "Tocá cualquier parte de la página para que el navegador deje sonar la alarma."
+                      : push.state === "denied"
+                        ? "Suena la alarma, pero el navegador bloquea las notificaciones. Permitilas desde el candado de la barra de direcciones."
+                        : "Prendidos en este dispositivo."
+                }
+                checked={alertsOn}
+                onChange={(on) => (on ? enableAlerts() : disableAlerts())}
+              />
+            </div>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -832,7 +820,7 @@ export function NotificationBell() {
 }
 
 /**
- * En «Mi comercio» (ADR 0070 y 0099): el mismo interruptor del navbar y, con las notificaciones
+ * En «Mi comercio» (ADR 0070 y 0099): el mismo interruptor de la campana y, con las notificaciones
  * activas, qué temas recibir. Vale para este navegador: cada dispositivo se configura aparte.
  */
 export function AlertPreferences() {
@@ -844,7 +832,7 @@ export function AlertPreferences() {
         hint={
           alertsOn && audioBlocked
             ? "Tocá cualquier parte de la página para que el navegador deje sonar la alarma."
-            : "Suena una alarma mientras haya pedidos nuevos sin ver y te llegan notificaciones, aunque el panel esté cerrado."
+            : "Una alarma con cada pedido nuevo y notificaciones con el panel cerrado."
         }
         checked={alertsOn}
         onChange={(on) => (on ? enableAlerts() : disableAlerts())}
@@ -863,13 +851,12 @@ export function AlertPreferences() {
           )}
           {push.state === "on" && (
             <>
-              <h3 className="font-medium">Qué notificaciones recibir</h3>
+              <h3 className="font-medium">Notificarme</h3>
               <ul className="grid gap-2.5 py-1">
                 {MERCHANT_ALERT_TOPICS.map((t) => (
                   <li key={t.topic}>
                     <PreferenceRow
                       title={t.label}
-                      hint={t.hint}
                       checked={!push.muted.includes(t.topic)}
                       onChange={(on) => push.toggleTopic(t.topic, on)}
                       small
@@ -910,7 +897,7 @@ function PreferenceRow({
   small,
 }: {
   title: string;
-  hint: string;
+  hint?: string;
   checked: boolean;
   onChange: (on: boolean) => void;
   small?: boolean;
@@ -922,16 +909,18 @@ function PreferenceRow({
         <span id={`${id}-title`} className={cn(small ? "" : "font-medium")}>
           {title}
         </span>
-        <span id={`${id}-hint`} className="text-xs text-muted-foreground">
-          {hint}
-        </span>
+        {hint && (
+          <span id={`${id}-hint`} className="text-xs text-muted-foreground">
+            {hint}
+          </span>
+        )}
       </div>
       <button
         type="button"
         role="switch"
         aria-checked={checked}
         aria-labelledby={`${id}-title`}
-        aria-describedby={`${id}-hint`}
+        aria-describedby={hint ? `${id}-hint` : undefined}
         onClick={() => onChange(!checked)}
         className={cn(
           "relative mt-0.5 inline-flex h-5 w-9 shrink-0 after:absolute after:-inset-3 items-center rounded-full transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none",

@@ -43,9 +43,8 @@ export const mapsEnabled = Platform.OS === "ios" || (Platform.OS === "android" &
 /** Si el punto de entrega se elige en un mapa; si no, con la ubicación del teléfono. */
 export const canPickOnMap = mapsEnabled || Platform.OS === "web";
 
-/** Carta pública de un comercio (ADR 0024): lo que se comparte, porque abre en cualquier teléfono, con o sin la app. */
-const STORE_URL = (process.env.EXPO_PUBLIC_STORE_URL || "https://comercios.voyya.ar").replace(/\/+$/, "");
-export const storeUrl = (slug: string) => `${STORE_URL}/comercio/${encodeURIComponent(slug)}`;
+/** El comercio en la web: lo que se comparte, porque abre en cualquier teléfono, con o sin la app. */
+export const storeUrl = (slug: string) => `https://voyya.ar/merchant/${encodeURIComponent(slug)}`;
 
 /** La app en Google Play. La web la ofrece recién cuando está publicada: antes, el link no lleva a nada. */
 export const APP_STORE_URL = "https://play.google.com/store/apps/details?id=ar.voyya.customer";

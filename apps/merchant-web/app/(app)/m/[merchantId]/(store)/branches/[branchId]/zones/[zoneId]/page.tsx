@@ -7,26 +7,27 @@ import { ZoneForm } from "@/components/zone-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getMyMerchant, operationsLocked } from "@/lib/api";
 
-import { createZone } from "../../../../actions";
+import { updateZone } from "../../../../../actions";
 
-type Props = PageProps<"/m/[merchantId]/branches/[branchId]/zones/new">;
+type Props = PageProps<"/m/[merchantId]/branches/[branchId]/zones/[zoneId]">;
 
-export default function NewZonePage({ params }: Props) {
+export default function EditZonePage({ params }: Props) {
   return (
     <>
-      <PageHeader title="Nueva zona de envío" />
+      <PageHeader title="Editar zona de envío" />
       <Suspense fallback={<TableSkeleton rows={4} />}>
-        <NewZone params={params} />
+        <EditZone params={params} />
       </Suspense>
     </>
   );
 }
 
-async function NewZone({ params }: { params: Props["params"] }) {
-  const { merchantId, branchId } = await params;
+async function EditZone({ params }: { params: Props["params"] }) {
+  const { merchantId, branchId, zoneId } = await params;
   const merchant = await getMyMerchant(merchantId);
   const branch = merchant.branches.find((b) => b.id === branchId);
-  if (!branch) notFound();
+  const zone = branch?.zones.find((z) => z.id === zoneId);
+  if (!zone) notFound();
   const locked = operationsLocked(merchant.status);
   if (locked) {
     return (
@@ -37,9 +38,10 @@ async function NewZone({ params }: { params: Props["params"] }) {
   }
   return (
     <ZoneForm
-      action={createZone.bind(null, merchantId, branchId)}
+      action={updateZone.bind(null, merchantId, branchId, zoneId)}
+      zone={zone}
       cancelHref={`/m/${merchantId}/local#zonas`}
-      hasLocation={branch.lat !== null && branch.lng !== null}
+      hasLocation={branch?.lat != null && branch.lng != null}
     />
   );
 }

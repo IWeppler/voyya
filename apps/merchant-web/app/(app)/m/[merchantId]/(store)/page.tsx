@@ -4,22 +4,23 @@ import { ArrowUpRightSquare as ExternalLink } from "reicon-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { ImageUpload } from "@/components/image-upload";
+import { MerchantForm } from "@/components/merchant-form";
 import { MerchantStatusBadge } from "@/components/merchant-status-badge";
 import { PageHeader } from "@/components/page-header";
+import { SettingsSection } from "@/components/settings-section";
 import { SetupCard } from "@/components/setup/setup-card";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getMyMerchant, getReferenceData } from "@/lib/api";
 import { getLaunchSteps, type LaunchSteps, serverPending } from "@/lib/launch";
 import { mainLocation } from "@/lib/location";
 import { inSetup } from "@/lib/setup";
+import { storeUrl } from "@/lib/store-url";
 
-import { connectMercadoPago, setDeliveryCouriers } from "./actions";
-import { LaunchGuide } from "./launch";
-import { AlertPreferences } from "./order-alerts";
-import { PrintSettingsForm } from "./orders/print";
+import { connectMercadoPago, removeMerchantImage, setDeliveryCouriers, updateProfile, uploadMerchantImage } from "../actions";
+import { LaunchGuide } from "../launch";
 
 type Params = PageProps<"/m/[merchantId]">["params"];
 
@@ -39,16 +40,15 @@ async function MerchantHome({ params }: { params: Params }) {
   const rubro = rubros.find((r) => r.id === merchant.categoryId);
   const cityName = new Map(cities.map((c) => [c.id, c.name]));
   const editable = merchant.status !== "PENDING_REVIEW" && merchant.status !== "SUSPENDED";
-  const base = `/m/${merchant.id}`;
 
   return (
     <>
-      {/* Las secciones (pedidos, catálogo, repartidores…) están en el sidebar del layout. */}
+      {/* El resto de «Mi comercio» está en su menú, al costado (layout). */}
       <PageHeader
-        title="Mi comercio"
+        title="Datos del comercio"
         description={<MerchantStatusBadge status={merchant.status} />}
         actions={merchant.status === "APPROVED" ? (
-          <Link href={`/comercio/${merchant.slug}`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}>
+          <Link href={storeUrl(merchant.slug)} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}>
             Ver página pública <ExternalLink aria-hidden="true" />
           </Link>
         ) : undefined}
@@ -61,7 +61,7 @@ async function MerchantHome({ params }: { params: Params }) {
           merchantId={merchant.id}
           merchantName={merchant.displayName}
           cityName={cityName.get(mainLocation(merchant)?.cityId ?? "") ?? null}
-          publicHref={`/comercio/${merchant.slug}`}
+          publicHref={storeUrl(merchant.slug)}
           steps={launch}
           connectMercadoPago={connectMercadoPago.bind(null, merchant.id)}
           setDeliveryCouriers={setDeliveryCouriers.bind(null, merchant.id)}
@@ -70,57 +70,34 @@ async function MerchantHome({ params }: { params: Params }) {
 
       {inSetup(merchant.status) && <SetupCard merchant={merchant} />}
 
-      {merchant.status === "APPROVED" && (
-        <Card id="avisos" className="scroll-mt-20">
-          <CardHeader>
-            <CardTitle>Avisos</CardTitle>
-            <CardDescription>Cómo te enterás de los pedidos y las novedades. Vale para este navegador: cada dispositivo se configura aparte.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <AlertPreferences />
-          </CardContent>
-        </Card>
-      )}
-
-      {merchant.status === "APPROVED" && (
-        <Card id="impresora" className="scroll-mt-20">
-          <CardHeader>
-            <CardTitle>Impresora</CardTitle>
-            <CardDescription>
-              Para la comanda y el ticket. Vale para esta computadora: se configura en la que tiene la térmica enchufada.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <PrintSettingsForm />
-          </CardContent>
-        </Card>
-      )}
-
-      {merchant.status === "APPROVED" && (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-3">
-            <div className="grid gap-1">
-              <CardTitle>Pagos y liquidaciones</CardTitle>
-              <CardDescription>Lo pendiente de pago, las liquidaciones y los movimientos.</CardDescription>
+      {editable ? (
+        <>
+          <SettingsSection title="Datos">
+            <MerchantForm action={updateProfile.bind(null, merchant.id)} rubros={rubros} merchant={merchant} />
+          </SettingsSection>
+          <SettingsSection title="Logo y portada" description="Se ven en la app, en la lista de comercios y arriba de tu menú.">
+            <div className="grid gap-6">
+              <ImageUpload
+                label="Logo"
+                hint="Es tu foto de perfil: poné el logo de tu comercio, no un plato. Cuadrado, se recorta al centro."
+                currentUrl={merchant.logoUrl}
+                upload={uploadMerchantImage.bind(null, merchant.id, "logo")}
+                remove={removeMerchantImage.bind(null, merchant.id, "logo")}
+              />
+              <ImageUpload
+                label="Portada"
+                hint="Horizontal (por ejemplo, el local o un plato). Se recorta a 1600 × 640."
+                currentUrl={merchant.coverUrl}
+                upload={uploadMerchantImage.bind(null, merchant.id, "cover")}
+                remove={removeMerchantImage.bind(null, merchant.id, "cover")}
+                aspect="wide"
+              />
             </div>
-            <Link href={`${base}/billing`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Ver cuenta
-            </Link>
-          </CardHeader>
-        </Card>
-      )}
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3">
-          <CardTitle>Datos del comercio</CardTitle>
-          {editable && (
-            <Link href={`${base}/profile`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Editar
-            </Link>
-          )}
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+          </SettingsSection>
+        </>
+      ) : (
+        <SettingsSection title="Datos">
+          <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
             <Item label="Rubro">{rubro?.name ?? "—"}</Item>
             <Item label="Razón social">{merchant.legalName}</Item>
             <Item label={taxIdLabel(merchant.taxId)}>
@@ -131,10 +108,8 @@ async function MerchantHome({ params }: { params: Params }) {
               {merchant.contactEmail && <span className="block">{merchant.contactEmail}</span>}
             </Item>
           </dl>
-        </CardContent>
-      </Card>
-
-      <LocationSummary merchant={merchant} cityName={cityName} editable={editable} />
+        </SettingsSection>
+      )}
     </>
   );
 }
@@ -164,20 +139,13 @@ function StatusMessage({ merchant, launch }: { merchant: MerchantDetail; launch:
             <AlertTitle>Conectá Mercado Pago para aparecer en la app</AlertTitle>
             <AlertDescription>
               Tu comercio está aprobado, pero los clientes todavía no lo ven: para estar en la app hace falta que puedan pagarte con
-              tarjeta. Conectá tu cuenta en <Link href={`/m/${merchant.id}/profile`} className="font-medium underline">Perfil</Link>; vas a
+              tarjeta. Conectá tu cuenta en <Link href={`/m/${merchant.id}/cobros`} className="font-medium underline">Medios de pago</Link>; vas a
               seguir pudiendo cobrar en efectivo o por transferencia.
             </AlertDescription>
           </Alert>
         );
       }
-      return (
-        <Alert>
-          <AlertTitle>Tu comercio está aprobado</AlertTitle>
-          <AlertDescription>
-            Ya aparece en la app. Podés seguir ajustando el catálogo, el local, los horarios y las zonas.
-          </AlertDescription>
-        </Alert>
-      );
+      return null;
     case "SUSPENDED":
       return (
         <Alert variant="destructive">
@@ -189,53 +157,6 @@ function StatusMessage({ merchant, launch }: { merchant: MerchantDetail; launch:
         </Alert>
       );
   }
-}
-
-/** Resumen del local (dirección, entregas, horario) con el acceso a «Local y entregas». */
-function LocationSummary({
-  merchant,
-  cityName,
-  editable,
-}: {
-  merchant: MerchantDetail;
-  cityName: Map<string, string>;
-  editable: boolean;
-}) {
-  const branch = mainLocation(merchant);
-  const href = `/m/${merchant.id}/local`;
-
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-3">
-        <div className="grid gap-1">
-          <CardTitle>Local y entregas</CardTitle>
-          <CardDescription>Dirección, formas de entrega, horario y zonas de envío.</CardDescription>
-        </div>
-        <Link href={href} className={buttonVariants({ variant: branch ? "outline" : "default", size: "sm" })}>
-          {!editable ? "Ver" : branch ? "Editar" : "Cargar"}
-        </Link>
-      </CardHeader>
-      <CardContent className="grid gap-1 text-sm">
-        {!branch ? (
-          <p className="text-muted-foreground">Todavía no cargaste la dirección del local.</p>
-        ) : (
-          <>
-            <span>
-              {branch.addressLine}, {cityName.get(branch.cityId) ?? ""}
-              {!branch.active && <span className="text-muted-foreground"> · no está recibiendo pedidos</span>}
-            </span>
-            <span className="text-muted-foreground">
-              {[branch.acceptsPickup && "Retiro en el local", branch.acceptsDelivery && `Envío (${branch.zones.filter((z) => z.active).length} zonas)`]
-                .filter(Boolean)
-                .join(" · ") || "Sin formas de entrega"}
-              {" · "}
-              {branch.hours.length ? "Horario cargado" : "Sin horario"}
-            </span>
-          </>
-        )}
-      </CardContent>
-    </Card>
-  );
 }
 
 function Item({ label, children }: { label: string; children: React.ReactNode }) {

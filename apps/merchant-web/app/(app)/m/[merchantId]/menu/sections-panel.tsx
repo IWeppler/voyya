@@ -2,7 +2,7 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import type { MenuSection } from "@pedilo/api-client";
-import { ChevronRight, HierarchySquare as ListTree, X } from "reicon-react";
+import { ChevronRight, X } from "reicon-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
@@ -10,17 +10,25 @@ import { Button } from "@/components/ui/button";
 import { NewSectionForm } from "./new-section-form";
 
 /**
- * Las secciones se arman pocas veces: van en un panel al costado, abierto desde un botón junto al
- * filtro de secciones, y no debajo de la tabla. Se abre encima del catálogo para no perder el lugar.
+ * Las secciones se arman pocas veces: van en un panel al costado, abierto desde los filtros del
+ * catálogo, y no debajo de la tabla. Se abre encima del catálogo para no perder el lugar.
  */
-export function SectionsPanel({ merchantId, sections, counts }: { merchantId: string; sections: MenuSection[]; counts: Record<string, number> }) {
+export function SectionsPanel({
+  merchantId,
+  sections,
+  counts,
+  open,
+  onOpenChange,
+}: {
+  merchantId: string;
+  sections: MenuSection[];
+  counts: Record<string, number>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const base = `/m/${merchantId}/menu`;
   return (
-    <Dialog.Root>
-      <Dialog.Trigger render={<Button type="button" variant="outline" className="pointer-coarse:h-11" />}>
-        <ListTree aria-hidden /> Secciones
-        <span className="text-muted-foreground tabular-nums">{sections.length}</span>
-      </Dialog.Trigger>
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/30 transition-opacity duration-300 ease-out data-ending-style:opacity-0 data-ending-style:duration-200 data-starting-style:opacity-0" />
         {/* Sale más rápido de lo que entra. Con movimiento reducido, solo aparece. */}

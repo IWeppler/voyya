@@ -9,6 +9,7 @@ import { ProductEditor } from "@/components/product-editor";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { getProductTypes, merchantCall } from "@/lib/api";
 
+import { DuplicateButton } from "./duplicate-button";
 import { removeProductImage, saveProduct, uploadProductImage } from "../../actions";
 
 type Props = PageProps<"/m/[merchantId]/menu/products/[productId]">;
@@ -55,6 +56,7 @@ async function EditProduct({ params, searchParams }: Pick<Props, "params" | "sea
       cancelHref={`/m/${merchantId}/menu`}
         comboChoices={menu.products.filter((p) => p.active && !needsPrice(p) && p.comboItems.length === 0).map((p) => ({ id: p.id, name: p.name }))}
       />
+      {product.active && <DuplicateButton merchantId={merchantId} productId={product.id} />}
     </>
   );
 }

@@ -1,12 +1,14 @@
 "use client";
 
 import type { MenuPhotoStatus } from "@pedilo/api-client";
-import { Loader as LoaderCircle } from "reicon-react";
+import { ChevronDown, Loader as LoaderCircle } from "reicon-react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { type ReactNode, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const loading = () => (
   <p role="status" className="flex items-center gap-2 py-6 text-muted-foreground">
@@ -17,21 +19,71 @@ const loading = () => (
 const ImportWizard = dynamic(() => import("./import/import-wizard").then((m) => m.ImportWizard), { loading });
 const PhotoImport = dynamic(() => import("./photo-import/photo-import").then((m) => m.PhotoImport), { loading });
 
-/** «Importar planilla» (ADR 0041) y «Cargar desde la carta» (ADR 0075), sin salir del catálogo. */
-export function ImportButtons({ merchantId, photoStatus }: { merchantId: string; photoStatus: MenuPhotoStatus | null }) {
+/**
+ * «Armar mi catálogo» (ADR 0133), «Cargar desde la carta» (ADR 0075) e «Importar planilla» (ADR 0041),
+ * sin salir del catálogo. En el celular no entran en un renglón: van en un solo menú.
+ */
+export function ImportButtons({ merchantId, photoStatus, starter }: { merchantId: string; photoStatus: MenuPhotoStatus | null; starter: boolean }) {
+  const [dialog, setDialog] = useState<"photo" | "sheet" | null>(null);
+  const [menu, setMenu] = useState(false);
+  const starterHref = `/m/${merchantId}/menu/starter`;
+  const close = () => setDialog(null);
+  const pick = (which: "photo" | "sheet") => {
+    setMenu(false);
+    setDialog(which);
+  };
+  const item = "flex min-h-11 w-full items-center rounded-md px-3 text-left text-base hover:bg-muted";
   return (
     <>
+      <div className="flex flex-wrap gap-2 max-sm:hidden">
+        {starter && (
+          <Link href={starterHref} className={buttonVariants({ variant: "outline" })}>
+            Armar mi catálogo
+          </Link>
+        )}
+        {photoStatus?.available && (
+          <Button type="button" variant="outline" onClick={() => pick("photo")}>
+            {PHOTO}
+          </Button>
+        )}
+        <Button type="button" variant="outline" onClick={() => pick("sheet")}>
+          {SHEET}
+        </Button>
+      </div>
+      <Popover open={menu} onOpenChange={setMenu}>
+        <PopoverTrigger render={<Button type="button" variant="outline" className="flex-1 sm:hidden" />}>
+          Cargar varios <ChevronDown aria-hidden />
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-64 gap-0 p-1">
+          {starter && (
+            <Link href={starterHref} className={item}>
+              Armar mi catálogo
+            </Link>
+          )}
+          {photoStatus?.available && (
+            <button type="button" className={item} onClick={() => pick("photo")}>
+              {PHOTO}
+            </button>
+          )}
+          <button type="button" className={item} onClick={() => pick("sheet")}>
+            {SHEET}
+          </button>
+        </PopoverContent>
+      </Popover>
       {photoStatus?.available && (
-        <ImportDialog label="Cargar desde la carta" description="Sacale fotos a tu carta y armamos los productos para que los revises.">
+        <ImportDialog label={PHOTO} open={dialog === "photo"} onClose={close} description="Sacale fotos a tu carta y armamos los productos para que los revises.">
           {(slot) => <PhotoImport merchantId={merchantId} status={photoStatus} {...slot} />}
         </ImportDialog>
       )}
-      <ImportDialog label="Importar planilla" description="Cargá o actualizá muchos productos de una vez.">
+      <ImportDialog label={SHEET} open={dialog === "sheet"} onClose={close} description="Cargá o actualizá muchos productos de una vez.">
         {(slot) => <ImportWizard merchantId={merchantId} {...slot} />}
       </ImportDialog>
     </>
   );
 }
+
+const PHOTO = "Cargar desde la carta";
+const SHEET = "Importar planilla";
 
 export interface ImportSlot {
   /** Hay algo que se perdería al cerrar. */
@@ -43,19 +95,22 @@ export interface ImportSlot {
 /** Tocar afuera no lo cierra, y si ya hay algo cargado pregunta antes: revisar una carta lleva varios minutos. */
 function ImportDialog({
   label,
+  open,
+  onClose,
   description,
   children,
 }: {
   label: string;
+  open: boolean;
+  onClose: () => void;
   description: string;
   children: (slot: ImportSlot) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const stay = useRef<HTMLButtonElement>(null);
   const close = () => {
-    setOpen(false);
+    onClose();
     setLeaving(false);
     setDirty(false);
   };
@@ -64,14 +119,13 @@ function ImportDialog({
       open={open}
       disablePointerDismissal
       onOpenChange={(next) => {
-        if (next) setOpen(true);
-        else if (dirty) {
+        if (next) return;
+        if (dirty) {
           setLeaving(true);
           requestAnimationFrame(() => stay.current?.focus());
         } else close();
       }}
     >
-      <DialogTrigger render={<Button type="button" variant="outline" />}>{label}</DialogTrigger>
       <DialogContent className="max-w-4xl">
         <DialogHeader>
           <DialogTitle>{label}</DialogTitle>
