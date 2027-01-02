@@ -41747,6 +41747,32 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "ageCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "everything": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "everything"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa"
+                    },
                     "pickupReady": {
                       "type": "boolean",
                       "description": "La comida ya está lista para retirar"
@@ -41917,6 +41943,7 @@
                     "courierFeeMinor",
                     "tipMinor",
                     "cashToCollectMinor",
+                    "ageCheck",
                     "pickupReady",
                     "courier",
                     "pinRequired",
@@ -42612,6 +42639,32 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "ageCheck": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "amountMinor": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "everything": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "amountMinor",
+                              "everything"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa"
+                      },
                       "pickupReady": {
                         "type": "boolean",
                         "description": "La comida ya está lista para retirar"
@@ -42817,6 +42870,7 @@
                       "courierFeeMinor",
                       "tipMinor",
                       "cashToCollectMinor",
+                      "ageCheck",
                       "pickupReady",
                       "courier",
                       "pinRequired",
@@ -43055,7 +43109,7 @@
         "tags": [
           "couriers"
         ],
-        "description": "Solo las acciones de `courierDeliveryActions` (@pedilo/domain). `eventId` lo genera la app por acción: reintentar con el mismo no duplica nada (SPEC §9.3). El teléfono del destinatario se oculta al terminar el reparto. Entregado con PIN: 409 PIN_INVALID (con `attemptsLeft`) o PIN_LOCKED.",
+        "description": "Solo las acciones de `courierDeliveryActions` (@pedilo/domain). `eventId` lo genera la app por acción: reintentar con el mismo no duplica nada (SPEC §9.3). El teléfono del destinatario se oculta al terminar el reparto. Entregado con PIN: 409 PIN_INVALID (con `attemptsLeft`) o PIN_LOCKED. Con algo +18 se manda `ageCheck` (409 AGE_CHECK_REQUIRED si falta); si no se pudo entregar lo +18, el efectivo a cobrar baja ese importe.",
         "requestBody": {
           "required": true,
           "content": {
@@ -43101,6 +43155,23 @@
                       {
                         "type": "string",
                         "pattern": "^[0-9]{4}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ageCheck": {
+                    "description": "Qué pasó con el DNI al entregar lo +18. Nunca datos del documento",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "VERIFIED",
+                          "MINOR",
+                          "NO_ID",
+                          "NO_ADULT"
+                        ]
                       },
                       {
                         "type": "null"
@@ -43337,6 +43408,32 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "ageCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "everything": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "everything"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa"
+                    },
                     "pickupReady": {
                       "type": "boolean",
                       "description": "La comida ya está lista para retirar"
@@ -43507,6 +43604,7 @@
                     "courierFeeMinor",
                     "tipMinor",
                     "cashToCollectMinor",
+                    "ageCheck",
                     "pickupReady",
                     "courier",
                     "pinRequired",
@@ -44247,6 +44345,32 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "ageCheck": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "amountMinor": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "everything": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "amountMinor",
+                              "everything"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa"
+                      },
                       "pickupReady": {
                         "type": "boolean",
                         "description": "La comida ya está lista para retirar"
@@ -44417,6 +44541,7 @@
                       "courierFeeMinor",
                       "tipMinor",
                       "cashToCollectMinor",
+                      "ageCheck",
                       "pickupReady",
                       "courier",
                       "pinRequired",
@@ -44910,6 +45035,32 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "ageCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "everything": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "everything"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa"
+                    },
                     "pickupReady": {
                       "type": "boolean",
                       "description": "La comida ya está lista para retirar"
@@ -45080,6 +45231,7 @@
                     "courierFeeMinor",
                     "tipMinor",
                     "cashToCollectMinor",
+                    "ageCheck",
                     "pickupReady",
                     "courier",
                     "pinRequired",
@@ -45547,6 +45699,32 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "ageCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "everything": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "everything"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa"
+                    },
                     "pickupReady": {
                       "type": "boolean",
                       "description": "La comida ya está lista para retirar"
@@ -45717,6 +45895,7 @@
                     "courierFeeMinor",
                     "tipMinor",
                     "cashToCollectMinor",
+                    "ageCheck",
                     "pickupReady",
                     "courier",
                     "pinRequired",
@@ -46204,6 +46383,32 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "ageCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "everything": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "everything"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa"
+                    },
                     "pickupReady": {
                       "type": "boolean",
                       "description": "La comida ya está lista para retirar"
@@ -46374,6 +46579,7 @@
                     "courierFeeMinor",
                     "tipMinor",
                     "cashToCollectMinor",
+                    "ageCheck",
                     "pickupReady",
                     "courier",
                     "pinRequired",
@@ -46841,6 +47047,32 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "ageCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "everything": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "everything"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa"
+                    },
                     "pickupReady": {
                       "type": "boolean",
                       "description": "La comida ya está lista para retirar"
@@ -47011,6 +47243,7 @@
                     "courierFeeMinor",
                     "tipMinor",
                     "cashToCollectMinor",
+                    "ageCheck",
                     "pickupReady",
                     "courier",
                     "pinRequired",
@@ -61839,6 +62072,70 @@
                           "type": "boolean",
                           "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
                         },
+                        "adult": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amountMinor": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "everything": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "amountMinor",
+                                "everything"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene"
+                        },
+                        "ageCheck": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "result": {
+                                  "type": "string",
+                                  "enum": [
+                                    "VERIFIED",
+                                    "MINOR",
+                                    "NO_ID",
+                                    "NO_ADULT"
+                                  ]
+                                },
+                                "by": {
+                                  "type": "string",
+                                  "enum": [
+                                    "COURIER",
+                                    "MERCHANT"
+                                  ]
+                                },
+                                "at": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "result",
+                                "by",
+                                "at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Control del DNI al entregar (spec 001). Nunca datos del documento"
+                        },
                         "createdAt": {
                           "type": "string"
                         },
@@ -61879,6 +62176,8 @@
                         "transferReceipt",
                         "cashPaysWithMinor",
                         "ageConfirmed",
+                        "adult",
+                        "ageCheck",
                         "createdAt",
                         "updatedAt"
                       ],
@@ -62915,6 +63214,70 @@
                       "type": "boolean",
                       "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
                     },
+                    "adult": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "everything": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "everything"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene"
+                    },
+                    "ageCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "result": {
+                              "type": "string",
+                              "enum": [
+                                "VERIFIED",
+                                "MINOR",
+                                "NO_ID",
+                                "NO_ADULT"
+                              ]
+                            },
+                            "by": {
+                              "type": "string",
+                              "enum": [
+                                "COURIER",
+                                "MERCHANT"
+                              ]
+                            },
+                            "at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "result",
+                            "by",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Control del DNI al entregar (spec 001). Nunca datos del documento"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -63218,6 +63581,8 @@
                     "transferReceipt",
                     "cashPaysWithMinor",
                     "ageConfirmed",
+                    "adult",
+                    "ageCheck",
                     "createdAt",
                     "updatedAt",
                     "leakCheck",
@@ -64992,6 +65357,70 @@
                       "type": "boolean",
                       "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
                     },
+                    "adult": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "everything": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "everything"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene"
+                    },
+                    "ageCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "result": {
+                              "type": "string",
+                              "enum": [
+                                "VERIFIED",
+                                "MINOR",
+                                "NO_ID",
+                                "NO_ADULT"
+                              ]
+                            },
+                            "by": {
+                              "type": "string",
+                              "enum": [
+                                "COURIER",
+                                "MERCHANT"
+                              ]
+                            },
+                            "at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "result",
+                            "by",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Control del DNI al entregar (spec 001). Nunca datos del documento"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -65295,6 +65724,8 @@
                     "transferReceipt",
                     "cashPaysWithMinor",
                     "ageConfirmed",
+                    "adult",
+                    "ageCheck",
                     "createdAt",
                     "updatedAt",
                     "leakCheck",
@@ -67851,6 +68282,70 @@
                       "type": "boolean",
                       "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
                     },
+                    "adult": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "everything": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "everything"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene"
+                    },
+                    "ageCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "result": {
+                              "type": "string",
+                              "enum": [
+                                "VERIFIED",
+                                "MINOR",
+                                "NO_ID",
+                                "NO_ADULT"
+                              ]
+                            },
+                            "by": {
+                              "type": "string",
+                              "enum": [
+                                "COURIER",
+                                "MERCHANT"
+                              ]
+                            },
+                            "at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "result",
+                            "by",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Control del DNI al entregar (spec 001). Nunca datos del documento"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -68342,6 +68837,8 @@
                     "transferReceipt",
                     "cashPaysWithMinor",
                     "ageConfirmed",
+                    "adult",
+                    "ageCheck",
                     "createdAt",
                     "updatedAt",
                     "commission",
@@ -69277,6 +69774,70 @@
                       "type": "boolean",
                       "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
                     },
+                    "adult": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "everything": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "everything"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene"
+                    },
+                    "ageCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "result": {
+                              "type": "string",
+                              "enum": [
+                                "VERIFIED",
+                                "MINOR",
+                                "NO_ID",
+                                "NO_ADULT"
+                              ]
+                            },
+                            "by": {
+                              "type": "string",
+                              "enum": [
+                                "COURIER",
+                                "MERCHANT"
+                              ]
+                            },
+                            "at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "result",
+                            "by",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Control del DNI al entregar (spec 001). Nunca datos del documento"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -69317,6 +69878,8 @@
                     "transferReceipt",
                     "cashPaysWithMinor",
                     "ageConfirmed",
+                    "adult",
+                    "ageCheck",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -70520,6 +71083,70 @@
                       "type": "boolean",
                       "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
                     },
+                    "adult": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "everything": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "everything"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene"
+                    },
+                    "ageCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "result": {
+                              "type": "string",
+                              "enum": [
+                                "VERIFIED",
+                                "MINOR",
+                                "NO_ID",
+                                "NO_ADULT"
+                              ]
+                            },
+                            "by": {
+                              "type": "string",
+                              "enum": [
+                                "COURIER",
+                                "MERCHANT"
+                              ]
+                            },
+                            "at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "result",
+                            "by",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Control del DNI al entregar (spec 001). Nunca datos del documento"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -70823,6 +71450,8 @@
                     "transferReceipt",
                     "cashPaysWithMinor",
                     "ageConfirmed",
+                    "adult",
+                    "ageCheck",
                     "createdAt",
                     "updatedAt",
                     "leakCheck",
@@ -71760,6 +72389,70 @@
                         "type": "boolean",
                         "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
                       },
+                      "adult": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "amountMinor": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "everything": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "amountMinor",
+                              "everything"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene"
+                      },
+                      "ageCheck": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "result": {
+                                "type": "string",
+                                "enum": [
+                                  "VERIFIED",
+                                  "MINOR",
+                                  "NO_ID",
+                                  "NO_ADULT"
+                                ]
+                              },
+                              "by": {
+                                "type": "string",
+                                "enum": [
+                                  "COURIER",
+                                  "MERCHANT"
+                                ]
+                              },
+                              "at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "result",
+                              "by",
+                              "at"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Control del DNI al entregar (spec 001). Nunca datos del documento"
+                      },
                       "createdAt": {
                         "type": "string"
                       },
@@ -72240,6 +72933,8 @@
                       "transferReceipt",
                       "cashPaysWithMinor",
                       "ageConfirmed",
+                      "adult",
+                      "ageCheck",
                       "createdAt",
                       "updatedAt",
                       "commission",
@@ -73195,6 +73890,70 @@
                             "type": "boolean",
                             "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
                           },
+                          "adult": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "amountMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "everything": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "amountMinor",
+                                  "everything"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene"
+                          },
+                          "ageCheck": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "result": {
+                                    "type": "string",
+                                    "enum": [
+                                      "VERIFIED",
+                                      "MINOR",
+                                      "NO_ID",
+                                      "NO_ADULT"
+                                    ]
+                                  },
+                                  "by": {
+                                    "type": "string",
+                                    "enum": [
+                                      "COURIER",
+                                      "MERCHANT"
+                                    ]
+                                  },
+                                  "at": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "result",
+                                  "by",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Control del DNI al entregar (spec 001). Nunca datos del documento"
+                          },
                           "createdAt": {
                             "type": "string"
                           },
@@ -73675,6 +74434,8 @@
                           "transferReceipt",
                           "cashPaysWithMinor",
                           "ageConfirmed",
+                          "adult",
+                          "ageCheck",
                           "createdAt",
                           "updatedAt",
                           "commission",
@@ -73908,7 +74669,7 @@
         "tags": [
           "orders"
         ],
-        "description": "Solo las acciones de `merchantOrderActions` (@pedilo/domain). Rechazar/cancelar exigen motivo.",
+        "description": "Solo las acciones de `merchantOrderActions` (@pedilo/domain). Rechazar/cancelar exigen motivo. Entregar algo +18 exige `ageCheck` (409 AGE_CHECK_REQUIRED).",
         "requestBody": {
           "required": true,
           "content": {
@@ -73941,6 +74702,23 @@
                       {
                         "type": "string",
                         "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ageCheck": {
+                    "description": "Qué pasó con el DNI al entregar lo +18",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "VERIFIED",
+                          "MINOR",
+                          "NO_ID",
+                          "NO_ADULT"
+                        ]
                       },
                       {
                         "type": "null"
@@ -74661,6 +75439,70 @@
                       "type": "boolean",
                       "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
                     },
+                    "adult": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "everything": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "everything"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene"
+                    },
+                    "ageCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "result": {
+                              "type": "string",
+                              "enum": [
+                                "VERIFIED",
+                                "MINOR",
+                                "NO_ID",
+                                "NO_ADULT"
+                              ]
+                            },
+                            "by": {
+                              "type": "string",
+                              "enum": [
+                                "COURIER",
+                                "MERCHANT"
+                              ]
+                            },
+                            "at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "result",
+                            "by",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Control del DNI al entregar (spec 001). Nunca datos del documento"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -74755,6 +75597,8 @@
                     "transferReceipt",
                     "cashPaysWithMinor",
                     "ageConfirmed",
+                    "adult",
+                    "ageCheck",
                     "createdAt",
                     "updatedAt",
                     "commission"
@@ -76246,6 +77090,70 @@
                       "type": "boolean",
                       "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
                     },
+                    "adult": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "everything": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "everything"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene"
+                    },
+                    "ageCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "result": {
+                              "type": "string",
+                              "enum": [
+                                "VERIFIED",
+                                "MINOR",
+                                "NO_ID",
+                                "NO_ADULT"
+                              ]
+                            },
+                            "by": {
+                              "type": "string",
+                              "enum": [
+                                "COURIER",
+                                "MERCHANT"
+                              ]
+                            },
+                            "at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "result",
+                            "by",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Control del DNI al entregar (spec 001). Nunca datos del documento"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -76340,6 +77248,8 @@
                     "transferReceipt",
                     "cashPaysWithMinor",
                     "ageConfirmed",
+                    "adult",
+                    "ageCheck",
                     "createdAt",
                     "updatedAt",
                     "commission"
@@ -77595,6 +78505,70 @@
                       "type": "boolean",
                       "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
                     },
+                    "adult": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "everything": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "everything"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene"
+                    },
+                    "ageCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "result": {
+                              "type": "string",
+                              "enum": [
+                                "VERIFIED",
+                                "MINOR",
+                                "NO_ID",
+                                "NO_ADULT"
+                              ]
+                            },
+                            "by": {
+                              "type": "string",
+                              "enum": [
+                                "COURIER",
+                                "MERCHANT"
+                              ]
+                            },
+                            "at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "result",
+                            "by",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Control del DNI al entregar (spec 001). Nunca datos del documento"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -78033,6 +79007,8 @@
                     "transferReceipt",
                     "cashPaysWithMinor",
                     "ageConfirmed",
+                    "adult",
+                    "ageCheck",
                     "createdAt",
                     "updatedAt",
                     "commission",

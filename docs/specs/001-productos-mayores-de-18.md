@@ -76,18 +76,22 @@ Las categorías «Bebidas» y los comercios siguen visibles para todos.
 - Si recibe otra persona, se avisa que **quien reciba** tiene que ser mayor y mostrar el DNI.
 - Queda guardado en el pedido qué productos eran +18 en ese momento.
 
-### 6. Entrega
+### 6. Entrega (hecho)
 
 - Para terminar una entrega con +18, el repartidor elige:
   - **«Vi el DNI y es mayor de 18»**, o
   - **«No pude entregar lo +18»**, con motivo: es menor, no mostró el DNI, no había un mayor.
-- El servidor no deja terminar la entrega sin esa respuesta.
+- El servidor no deja terminar la entrega sin esa respuesta. Al repartidor se lo exige recién con
+  `COURIER_AGE_CHECK_REQUIRED=true` (ver «Orden para publicar»).
 - En retiro en el local, y cuando el comercio lleva el pedido, lo confirma el comercio en su panel.
 - Se guarda quién lo confirmó, cuándo y el resultado. **Nunca** el número ni una foto del DNI.
 - Si no se entregó: se deja el resto, lo +18 vuelve al comercio, y se avisa al comercio, al cliente y al admin. En esta
   versión el comercio devuelve ese importe con las herramientas que ya tiene.
+- En efectivo, el repartidor cobra de menos: se descuenta lo +18 con su parte de los descuentos, y su cuenta con el comercio
+  queda con lo que cobró de verdad.
+- Si todo el pedido es +18, no se entrega nada: con envío queda «No se pudo entregar» y en el retiro se cancela.
 
-### 7. Legales y tiendas
+### 7. Legales y tiendas (hecho)
 
 - Política de privacidad: la fecha de nacimiento, para qué se usa y que se borra con la cuenta.
 - Términos: la edad de quien recibe y qué pasa si no muestra el DNI.
@@ -97,6 +101,7 @@ Las categorías «Bebidas» y los comercios siguen visibles para todos.
 
 - Validar la identidad con una foto del DNI o con un servicio externo.
 - Devolución automática de lo no entregado.
+- Bajar la comisión y el total del pedido por lo +18 que no se entregó: hoy se calculan sobre el pedido completo.
 
 ## Para consultar antes de publicar (Ignacio)
 
@@ -116,8 +121,8 @@ Lo hace una sola sesión, por partes chicas, sin agentes en paralelo. Cada parte
 1. **Marcado y control del pedido.** Hecho.
 2. **Visibilidad y promociones:** ocultar por defecto en el servidor. Hecho.
 3. **Edad del cliente:** pedir la fecha, guardarla y rechazar menores. Hecho.
-4. **Entrega:** confirmar el DNI, en la app del repartidor y en el panel.
-5. **Textos legales y de las tiendas.**
+4. **Entrega:** confirmar el DNI, en la app del repartidor y en el panel. Hecho.
+5. **Textos legales y de las tiendas.** Hecho.
 
 Las partes 2 y 3 se publican juntas: sin la 3, nadie podría ver el alcohol. Y con ellas la política de privacidad (parte 5),
 porque se empieza a guardar la fecha de nacimiento.
@@ -131,8 +136,8 @@ porque se empieza a guardar la fecha de nacimiento.
 - [x] Alguien que cumple 18 mañana no puede comprar hoy; quien los cumple hoy, sí.
 - [x] Un pedido armado a mano contra el servidor, sin fecha o de un menor, se rechaza.
 - [x] Una oferta y un banner de cerveza no le aparecen a quien no declaró ser mayor.
-- [ ] No se puede terminar una entrega +18 sin responder por el DNI, ni con envío ni con retiro.
-- [ ] Borrar la cuenta borra la fecha de nacimiento.
+- [x] No se puede terminar una entrega +18 sin responder por el DNI, ni con envío ni con retiro.
+- [x] Borrar la cuenta borra la fecha de nacimiento.
 
 ## Orden para publicar
 
@@ -141,4 +146,5 @@ porque se empieza a guardar la fecha de nacimiento.
 3. Builds nuevos de las dos apps, y recién entonces Google Play.
 
 El servidor no exige la respuesta del DNI hasta que esté publicada la app del repartidor que la pide: si no, las versiones
-instaladas no podrían terminar una entrega.
+instaladas no podrían terminar una entrega. Cuando esté publicada y actualizada, se prende con
+`COURIER_AGE_CHECK_REQUIRED=true` en Fly.

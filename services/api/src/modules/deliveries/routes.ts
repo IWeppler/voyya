@@ -1,4 +1,4 @@
-import { CourierStatus, DeliveryRatingKind, DeliveryStatus, Vehicle } from "@pedilo/domain";
+import { AGE_CHECK_RESULTS, CourierStatus, DeliveryRatingKind, DeliveryStatus, Vehicle } from "@pedilo/domain";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
@@ -124,6 +124,10 @@ const deliverySchema = z.object({
   courierFeeMinor: z.number().int(),
   tipMinor: z.number().int(),
   cashToCollectMinor: z.number().int(),
+  ageCheck: z
+    .object({ amountMinor: z.number().int(), everything: z.boolean() })
+    .nullable()
+    .describe("Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa"),
   pickupReady: z.boolean().describe("La comida ya está lista para retirar"),
   courier: z.object({ id: z.uuid(), name: z.string(), phone: z.string(), vehicle: vehicleSchema }).nullable(),
   pinRequired: z.boolean().describe("Para marcar entregado hay que ingresar el PIN del cliente"),
@@ -170,7 +174,10 @@ const deliveryParams = z.object({ deliveryId: z.uuid() });
 const merchantDeliveryParams = z.object({ merchantId: z.uuid(), deliveryId: z.uuid() });
 const security = [{ bearerAuth: [] }];
 
-export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: AccountDeletionConfig }> = async (app, { db, accountDeletion }) => {
+export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: AccountDeletionConfig; requireCourierAgeCheck?: boolean }> = async (
+  app,
+  { db, accountDeletion, requireCourierAgeCheck = false },
+) => {
   // --- Repartidor ---
 
   app.post(
@@ -389,7 +396,8 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: Ac
         description:
           "Solo las acciones de `courierDeliveryActions` (@pedilo/domain). `eventId` lo genera la app por acción: " +
           "reintentar con el mismo no duplica nada (SPEC §9.3). El teléfono del destinatario se oculta al terminar el reparto. " +
-          "Entregado con PIN: 409 PIN_INVALID (con `attemptsLeft`) o PIN_LOCKED.",
+          "Entregado con PIN: 409 PIN_INVALID (con `attemptsLeft`) o PIN_LOCKED. Con algo +18 se manda `ageCheck` (409 AGE_CHECK_REQUIRED si falta); " +
+          "si no se pudo entregar lo +18, el efectivo a cobrar baja ese importe.",
         security,
         params: deliveryParams,
         body: z.object({
@@ -397,11 +405,12 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: Ac
           reason: z.string().trim().max(300).nullable().optional(),
           eventId: z.string().min(8).max(100),
           pin: z.string().trim().regex(/^[0-9]{4}$/, "El PIN tiene 4 dígitos").nullable().optional().describe("Obligatorio para DELIVERED si el reparto pide PIN"),
+          ageCheck: z.enum(AGE_CHECK_RESULTS).nullable().optional().describe("Qué pasó con el DNI al entregar lo +18. Nunca datos del documento"),
         }),
         response: { 200: deliverySchema, ...errorResponses },
       },
     },
-    (request) => courierUpdateStatus(db, authOf(request).userId, request.params.deliveryId, request.body),
+    (request) => courierUpdateStatus(db, authOf(request).userId, request.params.deliveryId, request.body, { requireAgeCheck: requireCourierAgeCheck }),
   );
 
   app.put(

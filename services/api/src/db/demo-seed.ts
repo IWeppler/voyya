@@ -340,7 +340,7 @@ export async function seedDemo(db: Db, opts: { orderTokenSecret: string }): Prom
     await courierUpdateStatus(db, courierUserId, delivery.id, { to: "PICKED_UP" as never, eventId: `${opts.key}-picked-up` });
     if (opts.until === "PICKED_UP") return;
     const [row] = await db.select({ pin: deliveries.dropoffPin }).from(deliveries).where(eq(deliveries.id, delivery.id));
-    await courierUpdateStatus(db, courierUserId, delivery.id, { to: "DELIVERED" as never, eventId: `${opts.key}-delivered`, pin: row?.pin ?? null });
+    await courierUpdateStatus(db, courierUserId, delivery.id, { to: "DELIVERED" as never, eventId: `${opts.key}-delivered`, pin: row?.pin ?? null, ageCheck: "VERIFIED" });
   }
 
   /** Hora fija dentro del horario de "La Esquina" (hoy 20:30 en Argentina), para poder crear pedidos a cualquier hora. */
@@ -371,7 +371,7 @@ export async function seedDemo(db: Db, opts: { orderTokenSecret: string }): Prom
       if (result.replayed) continue;
       created++;
       for (const to of o.advance) {
-        await withContext(`${o.key} → ${to}`, () => transitionMerchantOrder(db, menu.merchant.id, result.order.id, to as never, null, owner));
+        await withContext(`${o.key} → ${to}`, () => transitionMerchantOrder(db, menu.merchant.id, result.order.id, to as never, null, owner, "VERIFIED"));
       }
       if (o.dispatch) {
         await dispatch(menu.merchant.id, result.order.id, owner, {
@@ -455,7 +455,7 @@ export async function seedDemo(db: Db, opts: { orderTokenSecret: string }): Prom
     if (result.replayed) return false;
     const orderId = result.order.id;
     const go = (to: string, reason: string | null = null) =>
-      withContext(`${h.key} → ${to}`, () => transitionMerchantOrder(db, menu.merchant.id, orderId, to as never, reason, owner));
+      withContext(`${h.key} → ${to}`, () => transitionMerchantOrder(db, menu.merchant.id, orderId, to as never, reason, owner, "VERIFIED"));
 
     if (h.end === "REJECTED") {
       await go("REJECTED", h.reason ?? "No podemos tomarlo");

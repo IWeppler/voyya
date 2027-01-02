@@ -1,4 +1,4 @@
-import type { CommissionResult, FulfillmentType, MerchantCategory, OrderStatus, PaymentMethod, PaymentStatus, PlanCode } from "@pedilo/domain";
+import type { AgeCheckResult, CommissionResult, FulfillmentType, MerchantCategory, OrderStatus, PaymentMethod, PaymentStatus, PlanCode } from "@pedilo/domain";
 import { sql } from "drizzle-orm";
 import { boolean, check, doublePrecision, index, integer, jsonb, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
@@ -53,6 +53,11 @@ export const orders = pgTable(
     cashPaysWithMinor: integer("cash_pays_with_minor"),
     /** El cliente confirmó ser mayor de 18 (pedido con productos +18, ADR 0037). */
     ageConfirmed: boolean("age_confirmed").notNull().default(false),
+    /** Control del DNI al entregar lo +18 (spec 001): resultado, quién y cuándo. Nunca datos del documento. */
+    ageCheckResult: text("age_check_result").$type<AgeCheckResult>(),
+    ageCheckBy: text("age_check_by").$type<"COURIER" | "MERCHANT">(),
+    ageCheckUserId: uuid("age_check_user_id"),
+    ageCheckAt: timestamp("age_check_at", { withTimezone: true }),
     /**
      * Control de fugas (ADR 0038): si el comercio canceló o rechazó, el cliente contesta si se lo
      * entregaron igual. DELIVERED = posible fuga para el admin.
@@ -206,6 +211,8 @@ export const orderItems = pgTable(
     quantity: smallint("quantity").notNull(),
     totalMinor: integer("total_minor").notNull(),
     notes: text("notes"),
+    /** Era +18 al pedirlo (spec 001): aunque después cambie el producto. */
+    ageRestricted: boolean("age_restricted").notNull().default(false),
     /** Combo (ADR 0046): lo que traía al pedirlo, para la cocina (snapshot). null = producto común. */
     comboItems: jsonb("combo_items").$type<Array<{ name: string; quantity: number }>>(),
     sortOrder: smallint("sort_order").notNull().default(0),

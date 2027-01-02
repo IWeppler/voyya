@@ -1,5 +1,6 @@
 import type { MerchantOrder as Order } from "@pedilo/api-client";
 import {
+  ageRefusalReason,
   type CourierCash,
   formatARS,
   groupCourierCash,
@@ -535,10 +536,10 @@ function OrderCard({
         </ul>
 
         {/* Lo que no se puede pasar por alto. */}
-        {(o.notes || o.ageConfirmed || change) && (
+        {(o.notes || (o.ageConfirmed && !o.ageCheck) || change) && (
           <div className="grid gap-0.5 rounded-md bg-amber-50 px-2.5 py-1.5 text-sm text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
             {o.notes && <p>«{o.notes}»</p>}
-            {o.ageConfirmed && (
+            {o.ageConfirmed && !o.ageCheck && (
               <p className="font-medium">Tiene productos +18: pedir DNI.</p>
             )}
             {change && (
@@ -599,6 +600,11 @@ function OrderCard({
 
         {/* En cocina se puede pedir antes, para que llegue justo; en «Listos» es lo que sigue. */}
         {!final && <DispatchPanel merchantId={merchantId} order={o} early={tone !== "ready"} />}
+        {o.ageCheck && o.ageCheck.result !== "VERIFIED" && final && o.status !== "CANCELLED" && o.status !== "DELIVERY_FAILED" && (
+          <p className="font-medium">
+            {ageRefusalReason(o.ageCheck.result)}.{o.adult && o.adult.amountMinor > 0 && ` Son ${formatARS(o.adult.amountMinor)}: si ya lo pagaron, devolvéselo.`}
+          </p>
+        )}
         {o.statusReason && final && (
           <p className="text-muted-foreground">Motivo: {o.statusReason}</p>
         )}
@@ -620,6 +626,7 @@ function OrderCard({
           status={o.status}
           fulfillment={o.fulfillmentType}
           scheduled={o.scheduledFor !== null}
+          adult={o.adult}
           actions={allActions.filter((a) => a.to !== "CANCELLED" || !cancelLocked)}
           demotePrimary={courierFirst ? "Ya salió (lo llevo yo)" : undefined}
           cancelLockedHint={cancelLocked ? "Ya no lo podés cancelar vos: escribinos con el código del pedido." : undefined}

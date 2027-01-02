@@ -1,6 +1,7 @@
 "use server";
 
 import type { OrderStatus } from "@pedilo/api-client";
+import { AGE_CHECK_RESULTS } from "@pedilo/domain";
 import { errorToFormState, type FormState, formValues, optionalText, parsePesosToMinor, text } from "@pedilo/web-utils";
 import { revalidatePath } from "next/cache";
 
@@ -32,11 +33,13 @@ export async function transitionOrder(
   _prev: FormState,
   formData: FormData,
 ): Promise<BoardResult> {
+  const answer = formData.get("ageCheck");
+  const ageCheck = AGE_CHECK_RESULTS.find((r) => r === answer) ?? null;
   try {
     await merchantCall((api) =>
       api.POST("/v1/merchants/{merchantId}/orders/{orderId}/transition", {
         params: { path: { merchantId, orderId } },
-        body: { to, reason: optionalText(formData, "reason") ?? null },
+        body: { to, reason: optionalText(formData, "reason") ?? null, ageCheck },
       }),
     );
   } catch (err) {

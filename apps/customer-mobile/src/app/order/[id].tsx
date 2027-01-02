@@ -1,10 +1,13 @@
 import { ApiError, type Order, unwrap } from "@pedilo/api-client";
 import {
+  ageRefundText,
+  ageRefusalReason,
   CUSTOMER_ORDER_STATUS_LABELS,
   CUSTOMER_TRACKING_STATUSES,
   customerCanCancel,
   type DeliveryStatus,
   formatARSWhole,
+  isAgeRefusal,
   isOrderFinal,
   VEHICLE_LABELS,
   type Vehicle,
@@ -345,6 +348,9 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
             </Text>
             {o.recipient && (
               <Text style={[styles.meta, { color: t.muted }]}>Recibe {o.recipient.name} · {o.recipient.phone}</Text>
+            )}
+            {o.ageConfirmed && !o.ageCheck && !isOrderFinal(o.status) && (
+              <Text style={[styles.meta, { color: t.muted }]}>Tiene productos +18: quien lo reciba muestra el DNI.</Text>
             )}
           </View>
           <Badge label={o.paymentMethod === "TRANSFER" ? "Transferencia" : o.paymentMethod === "CASH" ? "Efectivo" : "Pago online"} />
@@ -797,6 +803,9 @@ function statusMessage(o: Order): string | null {
       return "Tu pedido va en camino.";
     case "PICKED_UP":
     case "DELIVERED":
+      if (isAgeRefusal(o.ageCheck?.result)) {
+        return `${ageRefusalReason(o.ageCheck.result)}. ${ageRefundText(o.adult?.amountMinor ?? 0)} Si ya lo pagaste, pedile la devolución a ${o.merchant.name} o hacé un reclamo.`.replace(/ +/g, " ");
+      }
       return "¡Que lo disfrutes!";
     default:
       return null;

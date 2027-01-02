@@ -857,7 +857,11 @@ export default function CartScreen() {
                 )}
 
                 {ageRestricted && (
-                  <DetailRow icon="warning" title="Productos para mayores de 18" detail="Al recibirlo te van a pedir el DNI.">
+                  <DetailRow icon="warning" title="Productos para mayores de 18" detail={
+                    mode === "DELIVERY" && forSomeoneElse
+                      ? "Quien lo reciba tiene que ser mayor de 18 y mostrar el DNI. Si no, esos productos no se entregan."
+                      : "Al recibirlo te van a pedir el DNI. Sin él, esos productos no se entregan."
+                  }>
                     <Pressable
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked: ageOk }}

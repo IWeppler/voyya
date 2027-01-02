@@ -708,6 +708,13 @@
       "when": 1798845426429,
       "tag": "0100_edad_del_cliente",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798849591571,
+      "tag": "0101_control_de_edad_al_entregar",
+      "breakpoints": true
     }
   ]
 }

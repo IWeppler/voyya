@@ -88,6 +88,8 @@ export const NotificationKind = {
   REFUND_BLOCKED: "REFUND_BLOCKED",
   /** Al admin: un contracargo o una devolución hecha por fuera de Voyya (ADR 0124). */
   PAYMENT_REVERSED: "PAYMENT_REVERSED",
+  /** Lo +18 no se entregó por el control del DNI (spec 001): al comercio y al admin. */
+  AGE_CHECK_REFUSED: "AGE_CHECK_REFUSED",
   /** Al admin: Android o Apple rechazan los avisos a los celulares (ADR 0114). */
   PUSH_FAILING: "PUSH_FAILING",
   /** Al admin: un comercio espera revisión (ADR 0121). */

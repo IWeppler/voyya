@@ -227,7 +227,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
   // Reparto → pedidos: eventos en la misma transacción (SPEC §9.0, ADR 0014).
   onDeliveryStatusChange(applyDeliveryEvent);
   onCourierSettled(confirmSettledCash);
-  await app.register(deliveryRoutes, { prefix: "/v1", db, accountDeletion: accountDeletion ?? LOCAL_ACCOUNT_DELETION });
+  await app.register(deliveryRoutes, { prefix: "/v1", db, accountDeletion: accountDeletion ?? LOCAL_ACCOUNT_DELETION, requireCourierAgeCheck: config.orders?.requireCourierAgeCheck ?? false });
   await app.register(billingRoutes, { prefix: "/v1", db, settlement: config.settlement, payments: payments?.ctx ?? null });
   await app.register(orderRoutes, {
     prefix: "/v1",

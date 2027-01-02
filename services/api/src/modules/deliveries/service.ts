@@ -5,6 +5,9 @@ import {
   ACTIVE_COURIER_STATUSES,
   COURIER_IDLE_HOURS,
   MAX_ACTIVE_DELIVERIES,
+  type AdultPart,
+  type AgeCheckResult,
+  ageRefusalReason,
   argentinePhoneKeys,
   canRevealDropoffAddress,
   COURIER_LOCATION_MAX_AGE_MS,
@@ -15,6 +18,7 @@ import {
   deliveryStateMachine,
   DeliveryStatus,
   formatARS,
+  isAgeRefusal,
   settlesAccount,
   type Vehicle,
 } from "@pedilo/domain";
@@ -68,6 +72,8 @@ export interface DeliveryStatusEvent {
   from: DeliveryStatus;
   to: DeliveryStatus;
   reason: string | null;
+  /** Qué pasó con el DNI al entregar lo +18, y quién lo contestó. */
+  ageCheck: { result: AgeCheckResult; userId: string } | null;
 }
 export type DeliveryStatusListener = (tx: Tx, event: DeliveryStatusEvent) => Promise<void>;
 
@@ -91,7 +97,7 @@ async function changeStatus(
   tx: Tx,
   row: DeliveryRow,
   to: DeliveryStatus,
-  actor: { type: ActorType; userId: string | null; courierId?: string | null; reason?: string | null; eventId?: string | null },
+  actor: { type: ActorType; userId: string | null; courierId?: string | null; reason?: string | null; eventId?: string | null; ageCheck?: AgeCheckResult | null },
   set: Partial<typeof deliveries.$inferInsert> = {},
 ): Promise<DeliveryRow> {
   if (!deliveryStateMachine.canTransition(row.status, to)) {
@@ -130,7 +136,7 @@ async function changeStatus(
     await notifyMerchantIncident(tx, row, to, actor.reason ?? null);
   }
   for (const listener of listeners) {
-    await listener(tx, { deliveryId: row.id, orderId: row.orderId, from: row.status, to, reason: actor.reason ?? null });
+    await listener(tx, { deliveryId: row.id, orderId: row.orderId, from: row.status, to, reason: actor.reason ?? null, ageCheck: actor.ageCheck && actor.userId ? { result: actor.ageCheck, userId: actor.userId } : null });
   }
   await publishDeliveryLive(tx, row);
   return updated;
@@ -376,6 +382,8 @@ export interface DeliveryDto {
   courierFeeMinor: number;
   tipMinor: number;
   cashToCollectMinor: number;
+  /** Lleva algo +18: hay que ver el DNI al entregar (spec 001). */
+  ageCheck: AdultPart | null;
   pickupReady: boolean;
   courier: { id: string; name: string; phone: string; vehicle: Vehicle } | null;
   /** Para marcar entregado hay que ingresar el PIN que tiene el cliente (ADR 0016). */
@@ -438,6 +446,7 @@ function toDeliveryDto(
     courierFeeMinor: d.courierFeeMinor,
     tipMinor: d.tipMinor,
     cashToCollectMinor: d.cashToCollectMinor,
+    ageCheck: d.adultMinor === null ? null : { amountMinor: d.adultMinor, everything: d.adultOnly },
     pickupReady: d.pickupReadyAt !== null,
     courier: courier ? { id: courier.id, name: courier.displayName, phone: courier.phone, vehicle: courier.vehicle } : null,
     pinRequired: d.pinRequired,
@@ -522,6 +531,8 @@ export interface DeliveryRequest {
   recipient: { name: string; phone: string };
   packageDescription: string;
   cashToCollectMinor: number;
+  /** Lo +18 del pedido; null = no lleva. */
+  adult: AdultPart | null;
   /** El pedido ya está listo al pedir el repartidor. */
   pickupReady?: boolean;
 }
@@ -562,6 +573,8 @@ export async function requestDelivery(
         packageDescription: req.packageDescription,
         courierFeeMinor: offer.feeMinor,
         cashToCollectMinor: req.cashToCollectMinor,
+        adultMinor: req.adult?.amountMinor ?? null,
+        adultOnly: req.adult?.everything ?? false,
         pickupReadyAt: req.pickupReady ? now : null,
         pinRequired: offer.requirePin ?? true,
         dropoffPin: (offer.requirePin ?? true) ? String(randomInt(0, 10_000)).padStart(4, "0") : null,
@@ -1003,7 +1016,7 @@ export async function acceptOffer(db: Db, userId: string, deliveryId: string, no
     });
     await offerClosed(tx, deliveryId);
     for (const listener of listeners) {
-      await listener(tx, { deliveryId, orderId: won.orderId, from: DeliveryStatus.OFFERED, to: DeliveryStatus.ASSIGNED, reason: null });
+      await listener(tx, { deliveryId, orderId: won.orderId, from: DeliveryStatus.OFFERED, to: DeliveryStatus.ASSIGNED, reason: null, ageCheck: null });
     }
     await publishDeliveryLive(tx, won);
   });
@@ -1060,12 +1073,36 @@ export async function courierUpdateStatus(
   db: Db,
   userId: string,
   deliveryId: string,
-  input: { to: DeliveryStatus; reason?: string | null | undefined; eventId: string; pin?: string | null | undefined },
+  input: {
+    to: DeliveryStatus;
+    reason?: string | null | undefined;
+    eventId: string;
+    pin?: string | null | undefined;
+    ageCheck?: AgeCheckResult | null | undefined;
+  },
+  opts: {
+    /** Se prende cuando la app que pregunta por el DNI está publicada: las anteriores no podrían terminar. */
+    requireAgeCheck?: boolean;
+  } = {},
 ): Promise<DeliveryDto> {
   const courier = await myCourier(db, userId);
   const [seen] = await db.select({ id: deliveryEvents.id }).from(deliveryEvents).where(eq(deliveryEvents.eventId, input.eventId));
   if (seen) return deliveryDto(db, deliveryId, true, false, true);
-  if (input.to === DeliveryStatus.DELIVERED) await checkPin(db, courier.id, deliveryId, input.pin);
+  const [carried] = await db
+    .select({ adultMinor: deliveries.adultMinor, adultOnly: deliveries.adultOnly })
+    .from(deliveries)
+    .where(and(eq(deliveries.id, deliveryId), eq(deliveries.courierId, courier.id)));
+  const delivering = input.to === DeliveryStatus.DELIVERED;
+  const finishing = delivering || input.to === DeliveryStatus.DELIVERY_FAILED;
+  // Solo cuenta si lleva algo +18 y en el momento de entregarlo.
+  const ageCheck = finishing && carried && carried.adultMinor !== null ? (input.ageCheck ?? null) : null;
+  if (delivering && carried && carried.adultMinor !== null && !ageCheck && opts.requireAgeCheck) {
+    throw conflict("Tiene productos +18: confirmá si viste el DNI. Si la app no te lo pregunta, actualizala.", { reason: "AGE_CHECK_REQUIRED" });
+  }
+  const refused = isAgeRefusal(ageCheck) ? ageCheck : null;
+  // Todo era +18 y no se pudo entregar: no queda nada que dejar.
+  const to = delivering && refused && carried?.adultOnly ? DeliveryStatus.DELIVERY_FAILED : input.to;
+  if (to === DeliveryStatus.DELIVERED) await checkPin(db, courier.id, deliveryId, input.pin);
 
   try {
     await db.transaction(async (tx) => {
@@ -1075,25 +1112,27 @@ export async function courierUpdateStatus(
         .where(and(eq(deliveries.id, deliveryId), eq(deliveries.courierId, courier.id)))
         .for("update");
       if (!row) throw notFound("Reparto");
-      const action = courierDeliveryActions(row.status).find((a) => a.to === input.to);
-      if (!action) throw conflict("Ese cambio de estado no es válido ahora", { reason: "INVALID_TRANSITION", status: row.status, to: input.to });
-      const reason = input.reason?.trim() || null;
+      const action = courierDeliveryActions(row.status).find((a) => a.to === to);
+      if (!action) throw conflict("Ese cambio de estado no es válido ahora", { reason: "INVALID_TRANSITION", status: row.status, to });
+      const reason = refused ? ageRefusalReason(refused) : input.reason?.trim() || null;
       if (action.needsReason && !reason) throw badRequest("Indicá el motivo", { field: "reason" });
 
       const now = new Date();
-      await changeStatus(
+      const updated = await changeStatus(
         tx,
         row,
-        input.to,
-        { type: "COURIER", userId, courierId: courier.id, reason, eventId: input.eventId },
+        to,
+        { type: "COURIER", userId, courierId: courier.id, reason, eventId: input.eventId, ageCheck },
         {
-          ...(input.to === DeliveryStatus.PICKED_UP && { pickedUpAt: now }),
-          ...(input.to === DeliveryStatus.DELIVERED && { deliveredAt: now }),
+          ...(to === DeliveryStatus.PICKED_UP && { pickedUpAt: now }),
+          ...(to === DeliveryStatus.DELIVERED && { deliveredAt: now }),
+          // Lo +18 volvió al comercio: el cliente no lo paga y el repartidor no debe ese efectivo.
+          ...(to === DeliveryStatus.DELIVERED && refused && { cashToCollectMinor: Math.max(0, row.cashToCollectMinor - (row.adultMinor ?? 0)) }),
           // Canceló antes de retirar: deja de ser suyo y el comercio puede volver a ofertar.
-          ...(input.to === DeliveryStatus.COURIER_CANCELLED && { courierId: null, assignedAt: null }),
+          ...(to === DeliveryStatus.COURIER_CANCELLED && { courierId: null, assignedAt: null }),
         },
       );
-      if (input.to === DeliveryStatus.DELIVERED) await recordDeliveryEntries(tx, row);
+      if (to === DeliveryStatus.DELIVERED) await recordDeliveryEntries(tx, updated);
     });
   } catch (err) {
     // La misma acción llegó dos veces a la vez: la primera ganó.

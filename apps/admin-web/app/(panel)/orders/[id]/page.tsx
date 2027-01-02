@@ -1,5 +1,5 @@
 import { ApiError } from "@pedilo/api-client";
-import { CLAIM_REASON_LABELS, CLAIM_STATUS_LABELS, DELIVERY_STATUS_LABELS, formatARS, isOrderFinal, ORDER_STATUS_LABELS } from "@pedilo/domain";
+import { AGE_CHECK_LABELS, CLAIM_REASON_LABELS, CLAIM_STATUS_LABELS, DELIVERY_STATUS_LABELS, formatARS, isAgeRefusal, isOrderFinal, ORDER_STATUS_LABELS } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -95,6 +95,18 @@ async function AdminOrder({ params }: { params: PageProps<"/orders/[id]">["param
         <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
           <span className="font-medium">Motivo: </span>
           {o.statusReason}
+        </p>
+      )}
+
+      {o.adult && (
+        <p className="rounded-lg border px-4 py-3 text-sm">
+          <span className="font-medium">Productos +18: </span>
+          {o.ageCheck
+            ? `«${AGE_CHECK_LABELS[o.ageCheck.result]}». Lo confirmó ${o.ageCheck.by === "COURIER" ? "el repartidor" : "el comercio"} el ${formatDateTime(o.ageCheck.at)}.`
+            : final
+              ? "nadie confirmó el DNI al entregarlo."
+              : "falta ver el DNI al entregarlo."}
+          {isAgeRefusal(o.ageCheck?.result) && o.adult.amountMinor > 0 && ` No se entregaron ${formatARS(o.adult.amountMinor)}.`}
         </p>
       )}
 

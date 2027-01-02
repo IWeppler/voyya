@@ -86,6 +86,10 @@ export const deliveries = pgTable(
     tipMinor: integer("tip_minor").notNull().default(0),
     /** Efectivo que el repartidor cobra al cliente y le debe al comercio. */
     cashToCollectMinor: integer("cash_to_collect_minor").notNull().default(0),
+    /** Cuánto de lo que lleva es +18 (spec 001): hay que ver el DNI al entregar. Null = no lleva nada +18. */
+    adultMinor: integer("adult_minor"),
+    /** Todo lo que lleva es +18: sin DNI no hay nada para entregar. */
+    adultOnly: boolean("adult_only").notNull().default(false),
     /** Cuándo el comercio marcó la comida como lista; null = todavía se prepara (el repartidor lo ve). */
     pickupReadyAt: timestamp("pickup_ready_at", { withTimezone: true }),
 

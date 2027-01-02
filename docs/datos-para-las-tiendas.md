@@ -18,6 +18,7 @@ Respuestas generales, para las dos apps:
 | --- | --- | --- |
 | Nombre, teléfono, email, id de usuario | Cuenta y pedidos | Sí, para pedir |
 | Dirección de entrega | Entregar el pedido | Sí, con envío |
+| Fecha de nacimiento («Otra información») | Ver y comprar productos +18 | No |
 | Ubicación aproximada y precisa (app abierta) | Marcar la dirección | No |
 | Historial de compras | Pedidos y reclamos | Sí |
 | Mensajes del chat | Coordinar el pedido | No |

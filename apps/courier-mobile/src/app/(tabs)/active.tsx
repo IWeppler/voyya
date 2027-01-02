@@ -175,8 +175,8 @@ export default function ActiveScreen() {
             waiting={pending.filter((p) => p.deliveryId === current.id).at(-1)}
             rejected={rejectedHere}
             locked={locked}
-            onRun={(a, reason, pin) => {
-              void enqueue(current.id, a.to, reason, pin);
+            onRun={(a, reason, pin, ageCheck) => {
+              void enqueue(current.id, a.to, reason, pin, ageCheck);
               setLocked(true);
               const marked = { ...current, status: a.to };
               // Recién retirado: si hay más para retirar ahí, va primero. Si no, sigue el mismo.

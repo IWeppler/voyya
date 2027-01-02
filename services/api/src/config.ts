@@ -17,6 +17,8 @@ const envSchema = z
     ORDER_TOKEN_SECRET: z.string().min(16).optional(),
     /** Minutos que tiene el comercio para aceptar un pedido antes de que venza solo (SPEC §7.1). */
     ORDER_ACCEPT_TIMEOUT_MINUTES: z.coerce.number().int().min(1).max(240).default(15),
+    /** «true» cuando la app del repartidor que pregunta por el DNI ya está publicada (spec 001). */
+    COURIER_AGE_CHECK_REQUIRED: z.enum(["true", "false"]).default("false"),
     /** Cada cuántos segundos el worker busca pedidos vencidos. 0 lo desactiva (p. ej. si corre en otro proceso). */
     ORDER_EXPIRY_SWEEP_SECONDS: z.coerce.number().int().min(0).max(3600).default(30),
     /** Web Push (ADR 0009). Sin las dos claves, los avisos quedan en la outbox como SKIPPED. Generar con `npm run push:keys`. */
@@ -167,7 +169,7 @@ export interface Config {
   auth: { mode: "supabase"; supabaseUrl: string } | { mode: "local"; devKeysDir: string };
   corsOrigins: string[];
   orderTokenSecret: string;
-  orders: { acceptTimeoutMs: number; expirySweepMs: number };
+  orders: { acceptTimeoutMs: number; expirySweepMs: number; requireCourierAgeCheck: boolean };
   push: { vapid: { publicKey: string; privateKey: string; subject: string } | null; outboxSweepMs: number };
   trustProxyHops: number;
   limits: OrderLimits;
@@ -236,6 +238,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     orders: {
       acceptTimeoutMs: env.ORDER_ACCEPT_TIMEOUT_MINUTES * 60 * 1000,
       expirySweepMs: env.ORDER_EXPIRY_SWEEP_SECONDS * 1000,
+      requireCourierAgeCheck: env.COURIER_AGE_CHECK_REQUIRED === "true",
     },
     push: {
       vapid:

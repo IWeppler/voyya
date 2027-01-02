@@ -1,4 +1,8 @@
 import {
+  AGE_CHECK_LABELS,
+  AGE_REFUSALS,
+  type AgeCheckResult,
+  ageRefusalReason,
   type CourierDeliveryAction,
   courierDeliveryActions,
   DELIVERY_STATUS_LABELS,
@@ -6,6 +10,7 @@ import {
   type DeliveryStatus,
   directionsUrl,
   formatARS,
+  isAgeRefusal,
   splitDeliveryNotes,
   type Vehicle,
 } from "@pedilo/domain";
@@ -233,7 +238,7 @@ export function DeliveryActions({
   rejected: { action: PendingAction; message: string } | null;
   /** Recién tocado, o cambió el envío de la pantalla: un toque de más no cae en otro botón. */
   locked: boolean;
-  onRun: (action: CourierDeliveryAction, reason: string | null, pin: string | null) => void;
+  onRun: (action: CourierDeliveryAction, reason: string | null, pin: string | null, ageCheck: AgeCheckResult | null) => void;
   onDismissRejected: () => void;
   /** Terminado sin señal: pasar al que sigue. */
   onNext: (() => void) | null;
@@ -243,17 +248,27 @@ export function DeliveryActions({
   const [reason, setReason] = useState("");
   const [askPin, setAskPin] = useState(false);
   const [pin, setPin] = useState("");
+  /** El DNI, si lleva algo +18: preguntando, por qué no lo entregó, o ya contestado. */
+  const [ageStep, setAgeStep] = useState<"ASK" | "WHY" | null>(null);
+  const [ageAnswer, setAgeAnswer] = useState<AgeCheckResult | null>(null);
 
   const actions = courierDeliveryActions(status);
   const main = actions.find((a) => a.tone === "primary");
   const others = actions.filter((a) => a !== main);
   const deliver = actions.find((a) => a.to === "DELIVERED");
   // Con el PIN mal, el campo vuelve a quedar abierto con el motivo al lado.
-  const pinOpen = Boolean(deliver) && !d.pinLocked && (askPin || (rejected?.action.to === "DELIVERED" && d.pinRequired));
+  const retryingPin = rejected?.action.to === "DELIVERED" && d.pinRequired;
+  const age = ageAnswer ?? (retryingPin ? (rejected?.action.ageCheck ?? null) : null);
+  const refused = isAgeRefusal(age) ? age : null;
+  // Lo +18 vuelve al comercio: el cliente paga el resto.
+  const cashNow = Math.max(0, d.cashToCollectMinor - (refused ? (d.ageCheck?.amountMinor ?? 0) : 0));
+  const pinOpen = Boolean(deliver) && !d.pinLocked && (askPin || retryingPin) && !(d.ageCheck && !age);
   const reasonOpen = withReason !== null && actions.some((a) => a.to === withReason.to);
 
-  const run = (a: CourierDeliveryAction, why: string | null = null, code: string | null = null) => {
-    onRun(a, why, code);
+  const run = (a: CourierDeliveryAction, why: string | null = null, code: string | null = null, check: AgeCheckResult | null = age) => {
+    onRun(a, why, code, a.to === "DELIVERED" || a.to === "DELIVERY_FAILED" ? check : null);
+    setAgeStep(null);
+    setAgeAnswer(null);
     setWithReason(null);
     setReason("");
     setAskPin(false);
@@ -261,15 +276,78 @@ export function DeliveryActions({
   };
   const choose = (a: CourierDeliveryAction) => {
     if (a.needsReason) setWithReason(a);
+    else if (a.to === "DELIVERED" && d.ageCheck) setAgeStep("ASK");
     else if (a.to === "DELIVERED" && d.pinRequired) setAskPin(true);
     else run(a);
   };
 
+  const fail = actions.find((a) => a.to === "DELIVERY_FAILED");
+  const answerAge = (result: AgeCheckResult) => {
+    // Con el DNI visto y sin PIN no queda nada más que confirmar.
+    if (result === "VERIFIED" && !d.pinRequired && deliver) return run(deliver, null, null, result);
+    setAgeStep(null);
+    setAgeAnswer(result);
+    if (d.pinRequired && !(isAgeRefusal(result) && d.ageCheck?.everything)) setAskPin(true);
+  };
+  const backFromAge = () => {
+    setAgeStep(null);
+    setAgeAnswer(null);
+    setAskPin(false);
+    setPin("");
+    if (rejected) onDismissRejected();
+  };
+  const leftovers = refused && !d.ageCheck?.everything && (
+    <Text style={[styles.detail, { color: t.text, fontWeight: "700" }]}>
+      Dejá el resto y devolvé lo +18 al comercio.{cashNow > 0 ? ` Cobrá ${formatARS(cashNow)}.` : ""}
+    </Text>
+  );
+
   let buttons: ReactNode = null;
   if (waiting && locked) buttons = <MainButton label="Enviando…" disabled onPress={() => undefined} />;
-  else if (pinOpen && deliver) {
+  else if (ageStep && deliver) {
+    buttons =
+      ageStep === "ASK" ? (
+        <>
+          <Text style={[styles.detail, { color: t.text }]}>Tiene productos +18. Pedile el DNI a quien lo recibe.</Text>
+          <MainButton label={AGE_CHECK_LABELS.VERIFIED} disabled={locked} onPress={() => answerAge("VERIFIED")} />
+          <View style={styles.pair}>
+            <QuietButton label="Volver" onPress={backFromAge} />
+            <QuietButton label="No pude entregar lo +18" danger disabled={locked} onPress={() => setAgeStep("WHY")} />
+          </View>
+        </>
+      ) : (
+        <>
+          <Text style={[styles.detail, { color: t.text }]}>¿Por qué no lo entregaste?</Text>
+          {AGE_REFUSALS.map((r) => (
+            <QuietButton key={r} label={AGE_CHECK_LABELS[r]} disabled={locked} onPress={() => answerAge(r)} />
+          ))}
+          <QuietButton label="Volver" onPress={() => setAgeStep("ASK")} />
+        </>
+      );
+  } else if (refused && d.ageCheck?.everything && fail) {
     buttons = (
       <>
+        <Text style={[styles.detail, { color: t.text }]}>Todo el pedido es +18: no lo entregues y devolvelo al comercio.</Text>
+        <View style={styles.pair}>
+          <QuietButton label="Volver" onPress={backFromAge} />
+          <MainButton label={fail.label} danger disabled={locked} onPress={() => run(fail, ageRefusalReason(refused))} />
+        </View>
+      </>
+    );
+  } else if (refused && deliver && !d.pinRequired) {
+    buttons = (
+      <>
+        {leftovers}
+        <View style={styles.pair}>
+          <QuietButton label="Volver" onPress={backFromAge} />
+          <MainButton label="Confirmar entrega" disabled={locked} onPress={() => run(deliver)} />
+        </View>
+      </>
+    );
+  } else if (pinOpen && deliver) {
+    buttons = (
+      <>
+        {leftovers}
         <Text style={[styles.detail, { color: t.text }]}>Pedile al cliente su PIN de 4 dígitos.</Text>
         <TextInput
           value={pin}
@@ -284,11 +362,7 @@ export function DeliveryActions({
         <View style={styles.pair}>
           <QuietButton
             label="Volver"
-            onPress={() => {
-              setAskPin(false);
-              setPin("");
-              if (rejected) onDismissRejected();
-            }}
+            onPress={backFromAge}
           />
           <MainButton label="Confirmar entrega" disabled={pin.length !== 4 || locked} onPress={() => run(deliver, null, pin)} />
         </View>
