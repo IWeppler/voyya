@@ -44,5 +44,5 @@ function toLogin(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!login|auth/|_next/static|_next/image|favicon.ico|sw.js|media/).*)"],
+  matcher: ["/((?!login|auth/|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|offline.html|icons/|icon|apple-icon|media/).*)"],
 };

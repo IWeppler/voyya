@@ -26,6 +26,8 @@ export const PAYMENT_STATUS_LABELS: Record<string, string> = {
   CHARGEBACK: "Contracargo",
 };
 
+export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+
 /** WhatsApp con el número argentino completo: 54 9 + los últimos 10 dígitos. */
 export function whatsappHref(phone: string) {
   const digits = phone.replace(/\D/g, "");

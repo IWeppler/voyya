@@ -1,7 +1,33 @@
-/* Service worker del panel de admin: alertas por Web Push con la pestaña cerrada (ADR 0060). */
+/*
+ * Service worker del panel de admin: avisos por Web Push con la app cerrada (ADR 0060) y una
+ * pantalla propia cuando no hay internet. No guarda ninguna página del panel: tienen datos de
+ * personas y montos, y un pedido viejo confunde más que no verlo.
+ */
 
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+const CACHE = "voyya-admin-1";
+const OFFLINE = ["/offline.html", "/icons/icon-192.png"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(OFFLINE)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const path = new URL(event.request.url).pathname;
+  if (event.request.mode === "navigate") {
+    event.respondWith(fetch(event.request).catch(() => caches.match("/offline.html")));
+  } else if (path === "/icons/icon-192.png") {
+    event.respondWith(fetch(event.request).catch(() => caches.match(path)));
+  }
+});
 
 self.addEventListener("push", (event) => {
   let data = {};
@@ -14,6 +40,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || "Tenés un aviso nuevo.",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/badge-96.png",
       // Mismo tag que el aviso de la página: no se duplica.
       tag: data.tag || "pedilo",
       ...(data.image && { image: data.image }),
