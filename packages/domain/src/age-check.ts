@@ -46,6 +46,14 @@ export interface AdultPart {
   everything: boolean;
 }
 
+/**
+ * Lo que el cliente paga en efectivo: el total, sin lo +18 que no se entregó. El total del pedido
+ * no cambia (queda como se pidió).
+ */
+export function cashDueMinor(order: { totalMinor: number; adult?: AdultPart | null; ageCheck?: { result: AgeCheckResult } | null }): number {
+  return isAgeRefusal(order.ageCheck?.result) ? Math.max(0, order.totalMinor - (order.adult?.amountMinor ?? 0)) : order.totalMinor;
+}
+
 /** `discountMinor`: los descuentos sobre productos (sin el envío gratis). Se reparten según lo que vale cada cosa. */
 export function adultPart(items: ReadonlyArray<{ totalMinor: number; ageRestricted: boolean }>, discountMinor: number): AdultPart {
   const sum = (list: ReadonlyArray<{ totalMinor: number }>) => list.reduce((n, i) => n + i.totalMinor, 0);

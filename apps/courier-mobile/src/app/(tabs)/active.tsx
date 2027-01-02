@@ -1,4 +1,4 @@
-import { DELIVERY_STATUS_LABELS, type DeliveryStatus, deliveryStage, orderDeliveries, projectedStatus } from "@pedilo/domain";
+import { type AgeCheckResult, DELIVERY_STATUS_LABELS, type DeliveryStatus, deliveryStage, orderDeliveries, projectedStatus } from "@pedilo/domain";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -55,6 +55,7 @@ export default function ActiveScreen() {
   const [focus, setFocus] = useState<Focus | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
+  const [ageAnswer, setAgeAnswer] = useState<{ id: string; result: AgeCheckResult } | null>(null);
 
   const current = list.find((d) => d.id === focus?.id) ?? null;
   if (!current && active.data && (focus || list.length > 0)) {
@@ -95,6 +96,9 @@ export default function ActiveScreen() {
   const rejectedOther = rejected && !rejectedHere ? list.find((d) => d.id === rejected.action.deliveryId) : undefined;
   // El servidor no aceptó el final: si después desaparece, no fue por eso.
   if (rejectedHere && focus?.finished) setFocus({ ...focus, finished: null });
+  // Con el PIN mal, sigue valiendo lo que ya había contestado por el DNI.
+  const age = ageAnswer && ageAnswer.id === current?.id ? ageAnswer.result : rejectedHere?.action.to === "DELIVERED" ? (rejectedHere.action.ageCheck ?? null) : null;
+  const waiting = pending.filter((p) => p.deliveryId === current?.id).at(-1);
   const pendingElsewhere = pending.filter((p) => p.deliveryId !== current?.id).length;
 
   return (
@@ -151,7 +155,7 @@ export default function ActiveScreen() {
             (current.status === "DELIVERY_FAILED" ? (
               <ReturnDelivery delivery={current} vehicle={vehicle} />
             ) : (
-              <CurrentDelivery delivery={current} status={current.status} vehicle={vehicle} />
+              <CurrentDelivery delivery={current} status={current.status} vehicle={vehicle} age={age ?? waiting?.ageCheck ?? null} />
             ))}
 
           {rest.length > 0 && (
@@ -172,9 +176,11 @@ export default function ActiveScreen() {
             key={`acciones-${current.id}`}
             delivery={current}
             status={current.status}
-            waiting={pending.filter((p) => p.deliveryId === current.id).at(-1)}
+            waiting={waiting}
             rejected={rejectedHere}
             locked={locked}
+            age={age}
+            onAge={(result) => setAgeAnswer(result && { id: current.id, result })}
             onRun={(a, reason, pin, ageCheck) => {
               void enqueue(current.id, a.to, reason, pin, ageCheck);
               setLocked(true);
