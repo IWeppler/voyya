@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 
 import { AutoRefresh } from "@/components/auto-refresh";
+import { CallButtons } from "@/components/contacts/call-buttons";
 import { CopyButton } from "@/components/copy-button";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { PageHeader } from "@/components/page-header";
@@ -13,7 +14,7 @@ import { TableSkeleton } from "@/components/table-skeleton";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { adminCall } from "@/lib/api";
-import { ACTOR_LABELS, FULFILLMENT_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, whatsappHref } from "@/lib/orders";
+import { ACTOR_LABELS, FULFILLMENT_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, telHref, whatsappHref } from "@/lib/orders";
 
 import { CancelOrder } from "./cancel-order";
 import { RememberOrder } from "./remember-order";
@@ -27,26 +28,29 @@ export default function AdminOrderPage({ params }: PageProps<"/orders/[id]">) {
   );
 }
 
-const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
-
-/** Teléfono para llamar, abrir WhatsApp o copiar: soporte hace las tres cosas. */
-function Phone({ phone }: { phone: string }) {
+/** Teléfono para llamar, abrir WhatsApp o copiar: soporte hace las tres cosas. En el celular, con botones. */
+function Phone({ name, phone }: { name: string; phone: string }) {
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-2">
-      <a href={telHref(phone)} className="tabular-nums underline-offset-2 hover:underline">
-        {phone}
-      </a>
-      <a href={whatsappHref(phone)} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-        WhatsApp
-      </a>
-      <CopyButton value={phone} label="Copiar teléfono" />
+    <span className="grid gap-2">
+      <span className="inline-flex flex-wrap items-center gap-x-2">
+        <a href={telHref(phone)} className="tabular-nums underline-offset-2 hover:underline">
+          {phone}
+        </a>
+        <a href={whatsappHref(phone)} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline max-md:hidden">
+          WhatsApp
+        </a>
+        <CopyButton value={phone} label="Copiar teléfono" />
+      </span>
+      <span className="md:hidden">
+        <CallButtons name={name} phone={phone} />
+      </span>
     </span>
   );
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[8rem_1fr] gap-3 py-1.5">
+    <div className="grid grid-cols-[8rem_1fr] gap-3 py-1.5 max-md:has-data-call:grid-cols-1 max-md:has-data-call:gap-1">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </div>
@@ -102,7 +106,7 @@ async function AdminOrder({ params }: { params: PageProps<"/orders/[id]">["param
         <p className="rounded-lg border px-4 py-3 text-sm">
           <span className="font-medium">Productos +18: </span>
           {o.ageCheck
-            ? `«${AGE_CHECK_LABELS[o.ageCheck.result]}». Lo confirmó ${o.ageCheck.by === "COURIER" ? "el repartidor" : "el comercio"} el ${formatDateTime(o.ageCheck.at)}.`
+            ? `«${AGE_CHECK_LABELS[o.ageCheck.result]}». El ${formatDateTime(o.ageCheck.at)} lo confirmó ${o.ageCheck.by === "COURIER" ? "el repartidor" : "el comercio"}.`
             : final
               ? "nadie confirmó el DNI al entregarlo."
               : "falta ver el DNI al entregarlo."}
@@ -209,13 +213,13 @@ async function AdminOrder({ params }: { params: PageProps<"/orders/[id]">["param
               <dl className="text-sm">
                 <Row label="Nombre">{o.customer.name}</Row>
                 <Row label="Teléfono">
-                  <Phone phone={o.customer.phone} />
+                  <Phone name={o.customer.name} phone={o.customer.phone} />
                 </Row>
                 {o.recipient && (
                   <Row label="Recibe">
                     {o.recipient.name}
                     <br />
-                    <Phone phone={o.recipient.phone} />
+                    <Phone name={o.recipient.name} phone={o.recipient.phone} />
                   </Row>
                 )}
                 <Row label={FULFILLMENT_LABELS[o.fulfillmentType] ?? "Entrega"}>
@@ -277,7 +281,7 @@ async function AdminOrder({ params }: { params: PageProps<"/orders/[id]">["param
                         <>
                           {d.courier.name}
                           <br />
-                          <Phone phone={d.courier.phone} />
+                          <Phone name={d.courier.name} phone={d.courier.phone} />
                         </>
                       ) : (
                         <span className="text-muted-foreground">Todavía nadie</span>

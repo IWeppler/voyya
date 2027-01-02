@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { LiveAlerts } from "@/components/live-alerts";
+import { MobileTabs } from "@/components/mobile-tabs";
 import { MainNav, MainNavFallback } from "@/components/nav-link";
 import { OrderSearch } from "@/components/order-search";
 import { NAVBAR_TITLE_ID } from "@/components/page-header";
@@ -17,7 +18,8 @@ import { logout } from "../login/actions";
 /**
  * Panel de admin, con la misma estructura que el de comercios: sidebar con las secciones
  * (colapsable a íconos) y la cuenta al pie; a la derecha, el navbar con el título de la página
- * (lo pone `PageHeader`). En celular el sidebar ocupa toda la pantalla.
+ * (lo pone `PageHeader`). En celular están a mano las secciones de todos los días (`MobileTabs`) y el
+ * sidebar es el menú completo, que sube desde «Más».
  */
 export default function PanelLayout({ children }: LayoutProps<"/">) {
   return (
@@ -50,16 +52,19 @@ export default function PanelLayout({ children }: LayoutProps<"/">) {
         </SidebarFrame>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-4">
+          <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b bg-background/95 px-3 pt-[env(safe-area-inset-top)] backdrop-blur max-md:pl-4 md:px-4">
             <SidebarToggle />
             <div id={NAVBAR_TITLE_ID} className="min-w-0 flex-1" />
             <OrderSearch />
             <LiveAlerts />
           </header>
-          <main data-panel="true" className="group/panel mx-auto grid w-full max-w-5xl has-data-wide:max-w-[100rem] content-start gap-6 px-4 py-6 md:px-8">
+          <main data-panel="true" className="group/panel mx-auto grid w-full max-w-5xl has-data-wide:max-w-[100rem] content-start gap-6 px-4 py-6 max-md:pb-[calc(var(--tabs)+1.5rem)] md:px-8">
             {children}
           </main>
         </div>
+        <Suspense fallback={null}>
+          <MobileTabs />
+        </Suspense>
       </div>
     </SidebarProvider>
   );

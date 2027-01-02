@@ -21,7 +21,7 @@ type SearchParams = PageProps<"/login">["searchParams"];
 
 /**
  * Ingreso y registro de comercios: a la izquierda el formulario (Google o email y contraseña), a
- * la derecha una ilustración con lo que ofrece Voyya (solo en pantallas grandes).
+ * la derecha una ilustración con lo que ofrece Voyya (solo en pantallas grandes). Lo legal, al pie.
  * `?modo=registro` crea la cuenta y `?modo=recuperar` pide el link para cambiar la contraseña.
  */
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
@@ -39,16 +39,30 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
             </Suspense>
           </div>
         </div>
+        <p className="text-center text-xs text-balance text-muted-foreground">
+          Al continuar aceptás los{" "}
+          <Link href="/terminos" className="font-medium text-foreground underline-offset-4 hover:underline">
+            Términos de uso
+          </Link>{" "}
+          y la{" "}
+          <Link href="/privacidad" className="font-medium text-foreground underline-offset-4 hover:underline">
+            Política de privacidad
+          </Link>
+          .
+        </p>
       </section>
 
-      <aside className="relative hidden overflow-hidden bg-[#FDECD7] lg:block" aria-hidden>
-        {/* Sin `preload`: en el celular el panel no se muestra y así la imagen no se baja. */}
-        <Image src={loginHero} alt="" fill sizes="50vw" placeholder="blur" className="object-cover object-[50%_40%]" />
-        <div className="absolute inset-x-6 bottom-6 rounded-2xl bg-[#FEFDFC] p-5 xl:right-auto xl:max-w-[27rem] text-zinc-900 shadow-lg shadow-black/15">
-          <p className="text-lg leading-snug font-semibold text-balance">
+      {/* El texto va en el frente del mostrador: mismo verde que el dibujo, sin taparlo. */}
+      <aside className="sticky top-0 hidden h-svh flex-col bg-[#1e6257] lg:flex" aria-hidden>
+        <div className="relative min-h-0 flex-1">
+          {/* Sin `preload`: en el celular el panel no se muestra y así la imagen no se baja. */}
+          <Image src={loginHero} alt="" fill sizes="(min-width: 1024px) 100vw, 1px" placeholder="blur" className="object-cover object-[0%_100%]" />
+        </div>
+        <div className="px-10 pt-6 pb-9 text-white">
+          <p className="max-w-[30rem] text-xl leading-snug font-semibold text-balance">
             Recibí pedidos de tu ciudad, con repartidores de la zona o para retirar en el local.
           </p>
-          <ul className="mt-2.5 grid gap-0.5 text-sm text-zinc-600">
+          <ul className="mt-3 grid gap-1 text-sm text-white/85">
             <li>Sin comisión por pedido.</li>
             <li>Liquidación semanal con el detalle de cada pedido.</li>
             <li>Tu catálogo, tus horarios y tus zonas de envío.</li>
@@ -99,26 +113,12 @@ async function LoginContent({ searchParams }: { searchParams: SearchParams }) {
 
       {supabase ? <SupabaseLoginForm key={mode} mode={mode} /> : <DevTokenForm />}
 
-      {supabase && mode !== "recuperar" && (
-        <p className="text-center text-xs text-muted-foreground">
-          Al continuar aceptás los{" "}
-          <Link href="/terminos" className="underline underline-offset-4">
-            Términos de uso
-          </Link>{" "}
-          y la{" "}
-          <Link href="/privacidad" className="underline underline-offset-4">
-            Política de privacidad
-          </Link>
-          .
-        </p>
-      )}
-
       {supabase && copy.footer ? (
         <p className="text-center text-sm text-muted-foreground">
           {copy.footer.text}
           <Link
             href={copy.footer.href}
-            className="font-medium text-foreground underline decoration-2 underline-offset-4 hover:decoration-primary"
+            className="rounded-sm font-semibold text-foreground transition-colors hover:text-foreground/70"
           >
             {copy.footer.link}
           </Link>

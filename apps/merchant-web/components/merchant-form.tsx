@@ -11,7 +11,6 @@ import { FormSelect } from "@/components/form-select";
 import { SaveButton } from "@/components/save-button";
 import { SetupSubmit } from "@/components/setup/footer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 /**
@@ -136,17 +135,8 @@ export function MerchantForm({
 
   return (
     // React resetea el formulario al terminar la acción y el rubro volvía a lo que había antes.
-    <form key={formKey(v)} action={formAction} onReset={(e) => e.preventDefault()} className={setup ? "grid gap-4" : undefined}>
-      {setup ? (
-        fields
-      ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Tu comercio</CardTitle>
-          </CardHeader>
-          <CardContent className="grid max-w-xl gap-4 sm:grid-cols-2">{fields}</CardContent>
-        </Card>
-      )}
+    <form key={formKey(v)} action={formAction} onReset={(e) => e.preventDefault()} className={setup ? "grid gap-4" : "grid max-w-xl gap-4 sm:grid-cols-2"}>
+      {fields}
     </form>
   );
 }

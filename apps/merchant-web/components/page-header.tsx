@@ -52,7 +52,7 @@ export function PageHeader({
             {!inNavbar && heading}
             {description && <div className="text-sm text-muted-foreground">{description}</div>}
           </div>
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
+          {actions && <div className="flex flex-wrap items-center gap-2 max-sm:w-full">{actions}</div>}
         </div>
       )}
     </>

@@ -26,7 +26,7 @@ function nullableText(formData: FormData, key: string): string | null | undefine
 }
 
 const home = (merchantId: string) => `/m/${merchantId}`;
-/** «Local y entregas»: dirección, horarios, cierres, programados y zonas. */
+/** «Dirección y envíos»: dirección, formas de entrega y zonas. */
 const local = (merchantId: string) => `/m/${merchantId}/local`;
 
 // --- Perfil y envío a revisión ---
@@ -94,7 +94,7 @@ function coordsError(formData: FormData, values: FormState["values"]): FormState
 }
 
 function branchBody(formData: FormData) {
-  // El campo solo está en «Local y entregas»; sin él no se toca la ubicación.
+  // El campo solo está en «Dirección y envíos»; sin él no se toca la ubicación.
   const coords = formData.has("coords") ? parsePoint(text(formData, "coords")) : undefined;
   return {
     ...(coords !== undefined && { lat: coords?.lat ?? null, lng: coords?.lng ?? null }),
@@ -122,8 +122,7 @@ export async function createBranch(merchantId: string, _prev: FormState, formDat
   } catch (err) {
     return errorToFormState(err, values);
   }
-  revalidatePath(home(merchantId));
-  revalidatePath(local(merchantId));
+  revalidatePath(home(merchantId), "layout");
   return { saved: true };
 }
 
@@ -146,7 +145,7 @@ export async function updateBranch(
   } catch (err) {
     return errorToFormState(err, values);
   }
-  revalidatePath(local(merchantId));
+  revalidatePath(home(merchantId), "layout");
   return { saved: true };
 }
 
@@ -169,7 +168,7 @@ export async function saveScheduling(
   } catch (err) {
     return errorToFormState(err, values);
   }
-  revalidatePath(local(merchantId));
+  revalidatePath(home(merchantId), "layout");
   return { saved: true };
 }
 
@@ -188,7 +187,7 @@ export async function savePrepTime(merchantId: string, _prev: FormState, formDat
   } catch (err) {
     return errorToFormState(err, values);
   }
-  revalidatePath(local(merchantId));
+  revalidatePath(home(merchantId), "layout");
   return { saved: true };
 }
 
@@ -202,7 +201,7 @@ export async function uploadMerchantImage(merchantId: string, kind: "logo" | "co
   } catch (err) {
     return errorToFormState(err, {});
   }
-  revalidatePath(`${home(merchantId)}/profile`);
+  revalidatePath(home(merchantId), "layout");
   return { saved: true };
 }
 
@@ -212,7 +211,7 @@ export async function removeMerchantImage(merchantId: string, kind: "logo" | "co
   } catch (err) {
     return errorToFormState(err, {});
   }
-  revalidatePath(`${home(merchantId)}/profile`);
+  revalidatePath(home(merchantId), "layout");
   return { saved: true };
 }
 
@@ -237,7 +236,7 @@ export async function savePaymentSettings(merchantId: string, _prev: FormState, 
   } catch (err) {
     return errorToFormState(err, values);
   }
-  revalidatePath(`${home(merchantId)}/profile`);
+  revalidatePath(home(merchantId), "layout");
   return { saved: true };
 }
 
@@ -255,7 +254,7 @@ export async function addClosure(merchantId: string, branchId: string, _prev: Fo
   } catch (err) {
     return errorToFormState(err, values);
   }
-  revalidatePath(local(merchantId));
+  revalidatePath(home(merchantId), "layout");
   return { saved: true };
 }
 
@@ -269,7 +268,7 @@ export async function removeClosure(merchantId: string, branchId: string, closur
   } catch (err) {
     return errorToFormState(err, {});
   }
-  revalidatePath(local(merchantId));
+  revalidatePath(home(merchantId), "layout");
   return { saved: true };
 }
 
@@ -312,7 +311,7 @@ export async function saveHours(
     }
     return errorToFormState(err, {});
   }
-  revalidatePath(local(merchantId));
+  revalidatePath(home(merchantId), "layout");
   return { saved: true };
 }
 
@@ -362,7 +361,7 @@ export async function createZone(
   } catch (err) {
     return moneyFieldErrors(errorToFormState(err, values));
   }
-  revalidatePath(local(merchantId));
+  revalidatePath(home(merchantId), "layout");
   redirect(`${local(merchantId)}#zonas`);
 }
 
@@ -384,13 +383,13 @@ export async function updateZone(
   } catch (err) {
     return moneyFieldErrors(errorToFormState(err, values));
   }
-  revalidatePath(local(merchantId));
+  revalidatePath(home(merchantId), "layout");
   redirect(`${local(merchantId)}#zonas`);
 }
 
 // --- Mercado Pago (ADR 0021) ---
 
-/** Pide la URL de autorización a la API y manda al dueño a Mercado Pago. Vuelve a Perfil. */
+/** Pide la URL de autorización a la API y manda al dueño a Mercado Pago. Vuelve a «Medios de pago». */
 export async function connectMercadoPago(merchantId: string): Promise<void> {
   const { url } = await merchantCall((api) =>
     api.POST("/v1/merchants/{merchantId}/mercadopago/connect", { params: { path: { merchantId } } }),
@@ -403,11 +402,11 @@ export async function disconnectMercadoPago(merchantId: string): Promise<void> {
     await merchantCall((api) => api.DELETE("/v1/merchants/{merchantId}/mercadopago", { params: { path: { merchantId } } }));
   } catch (err) {
     if (err instanceof ApiError && (err.details as { reason?: string } | undefined)?.reason === "OPEN_PAYMENTS") {
-      redirect(`${home(merchantId)}/profile?mp=busy`);
+      redirect(`${home(merchantId)}/cobros?mp=busy`);
     }
     throw err;
   }
-  revalidatePath(`${home(merchantId)}/profile`);
+  revalidatePath(home(merchantId), "layout");
 }
 
 // --- Quién reparte (ADR 0101) ---

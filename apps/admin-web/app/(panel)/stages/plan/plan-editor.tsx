@@ -261,7 +261,7 @@ export function PlanEditor({ plan: saved }: { plan: LaunchPlan | null }) {
         render={(a, change) => <Area label="Supuesto" value={a} onChange={change} />}
       />
 
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-4 border-t bg-background py-4">
+      <div className="sticky bottom-0 max-md:bottom-(--tabs) flex flex-wrap items-center gap-4 border-t bg-background py-4">
         <Button type="submit" disabled={pending}>
           {pending ? "Guardando…" : "Guardar plan"}
         </Button>

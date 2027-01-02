@@ -26,7 +26,9 @@ export function formatDay(iso: string): string {
     day: "numeric",
     month: "long",
     timeZone: "America/Argentina/Buenos_Aires",
-  }).format(new Date(iso));
+  })
+    .format(new Date(iso))
+    .replace(",", "");
 }
 
 export const COMMISSION_ENTRY_LABELS: Record<"ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE" | "SERVICE_FEE", string> = {

@@ -51,7 +51,7 @@ export function MerchantNav({
   const pathname = usePathname();
   const base = `/m/${merchantId}`;
   const items = ITEMS.filter((i) => enabled.includes(i.key));
-  // «Local y entregas» (/local, y las zonas en /branches/...) es parte de «Mi comercio»: no tiene sección propia.
+  // Las páginas de «Mi comercio» (/local, /horarios, /cobros…) no tienen sección propia acá: están en `StoreNav`.
   const sectionActive = items.find((i) => i.path && (pathname === base + i.path || pathname.startsWith(`${base}${i.path}/`)));
 
   const link = (item: (typeof items)[number]) => {

@@ -17,16 +17,19 @@ export function PaymentConfirm({
   orderId,
   method,
   totalMinor,
+  main = false,
 }: {
   merchantId: string;
   orderId: string;
   method: "CASH" | "TRANSFER";
   totalMinor: number;
+  /** Lo único que queda por hacer con el pedido: va como botón principal. */
+  main?: boolean;
 }) {
   const [state, formAction, pending] = useBoardAction(confirmPayment.bind(null, merchantId, orderId));
   return (
     <form action={formAction} className="grid gap-1">
-      <Button type="submit" size="sm" variant="outline" disabled={pending}>
+      <Button type="submit" size={main ? "lg" : "sm"} variant={main ? "default" : "outline"} disabled={pending}>
         {pending && <LoaderCircle className="animate-spin" aria-hidden />}
         {method === "TRANSFER"
           ? `Confirmar transferencia de ${formatARS(totalMinor)}`

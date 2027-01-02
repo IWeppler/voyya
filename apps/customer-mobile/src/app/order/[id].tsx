@@ -2,6 +2,7 @@ import { ApiError, type Order, unwrap } from "@pedilo/api-client";
 import {
   ageRefundText,
   ageRefusalReason,
+  cashDueMinor,
   CUSTOMER_ORDER_STATUS_LABELS,
   CUSTOMER_TRACKING_STATUSES,
   customerCanCancel,
@@ -425,7 +426,7 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
         <Text style={[styles.infoTitle, { color: t.text, flex: 1 }]}>
           Detalle del pedido · {o.items.reduce((n, i) => n + i.quantity, 0)} {o.items.reduce((n, i) => n + i.quantity, 0) === 1 ? "producto" : "productos"}
         </Text>
-        <Text style={[styles.infoTitle, { color: t.text }]}>{formatARSWhole(o.totalMinor)}</Text>
+        <Text style={[styles.infoTitle, { color: t.text }]}>{formatARSWhole(o.paymentMethod === "CASH" ? cashDueMinor(o) : o.totalMinor)}</Text>
         <View style={{ transform: [{ rotate: detailOpen ? "180deg" : "0deg" }] }}>
           <Icon name="chevronDown" size={18} color={t.muted} />
         </View>
@@ -493,6 +494,19 @@ function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () 
           <Text style={[styles.total, { color: t.text }]}>Total</Text>
           <Text style={[styles.total, { color: t.text }]}>{formatARSWhole(o.totalMinor)}</Text>
         </View>
+        {/* En efectivo, lo +18 que no se entregó no se paga. */}
+        {o.paymentMethod === "CASH" && cashDueMinor(o) < o.totalMinor && (
+          <>
+            <View style={styles.rowBetween}>
+              <Text style={[styles.meta, { color: t.muted, fontSize: 15 }]}>Lo +18 que no se entregó</Text>
+              <Text style={{ color: t.text, fontSize: 15 }}>−{formatARSWhole(o.totalMinor - cashDueMinor(o))}</Text>
+            </View>
+            <View style={styles.rowBetween}>
+              <Text style={[styles.total, { color: t.text }]}>A pagar</Text>
+              <Text style={[styles.total, { color: t.text }]}>{formatARSWhole(cashDueMinor(o))}</Text>
+            </View>
+          </>
+        )}
       </Card>
       )}
 

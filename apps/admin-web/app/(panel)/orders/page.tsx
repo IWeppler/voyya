@@ -11,6 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { adminCall } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { ago, FULFILLMENT_LABELS, PAYMENT_METHOD_LABELS, statusTone } from "@/lib/orders";
 
 type Search = { q?: string; scope?: string; before?: string };
@@ -24,8 +25,9 @@ export default function OrdersPage({ searchParams }: PageProps<"/orders">) {
         title="Pedidos"
         description={
           <>
-            Buscá por código, teléfono o nombre del cliente o del comercio. Desde cualquier pantalla: <kbd className="rounded border px-1 font-sans text-xs">Ctrl</kbd>{" "}
-            <kbd className="rounded border px-1 font-sans text-xs">K</kbd>.
+            Buscá por código, teléfono o nombre del cliente o del comercio.
+            <span className="pointer-coarse:hidden"> Desde cualquier pantalla: <kbd className="rounded border px-1 font-sans text-xs">Ctrl</kbd>{" "}
+            <kbd className="rounded border px-1 font-sans text-xs">K</kbd>.</span>
           </>
         }
       />
@@ -55,7 +57,32 @@ async function OrdersSection({ searchParams }: { searchParams: Promise<Search> }
         placeholder="P-7K3Q, 3491 123456, Juan, Pizzería…"
         selects={[{ name: "scope", label: "Estado", all: "Todos", value: scope ?? "", options: [["active", "En curso"], ["done", "Terminados"]] }]}
       />
-      <Card>
+      {/* En el celular, una ficha por pedido; en pantallas anchas, la tabla. */}
+      {orders.length > 0 && (
+        <ul className="divide-y border-y md:hidden">
+          {orders.map((o) => (
+            <li key={o.id}>
+              <Link href={`/orders/${o.id}`} className="-mx-4 grid gap-1.5 px-4 py-3.5 text-sm outline-none active:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+                <span className="flex items-center justify-between gap-3">
+                  <OrderStatusBadge status={o.status} />
+                  <span className="text-xs text-muted-foreground tabular-nums">{statusTone(o.status) === "live" ? ago(o.createdAt) : formatDateTime(o.createdAt)}</span>
+                </span>
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="truncate text-base font-medium">{o.merchant.name}</span>
+                  <span className="shrink-0 text-base font-medium tabular-nums">{formatARS(o.totalMinor)}</span>
+                </span>
+                <span className="flex items-baseline justify-between gap-3 text-muted-foreground">
+                  <span className="truncate">
+                    {o.customer.name} · {FULFILLMENT_LABELS[o.fulfillmentType]}, {PAYMENT_METHOD_LABELS[o.paymentMethod]?.toLowerCase()}
+                  </span>
+                  <span className="shrink-0 font-mono text-xs">{o.code}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Card className={cn(orders.length > 0 && "max-md:hidden")}>
         <CardContent>
           {orders.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">

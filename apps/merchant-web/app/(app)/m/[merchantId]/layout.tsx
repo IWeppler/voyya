@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { logout } from "../../../login/actions";
 import { AvailabilityControl } from "./availability";
 import { LaunchNavCount } from "./launch";
-import { AlertBanner, AlertsToggle, ClaimsNavCount, ConnectionIndicator, NotificationBell, OrderAlertsProvider, SessionNotice } from "./order-alerts";
+import { AlertBanner, ClaimsNavCount, ConnectionIndicator, NotificationBell, OrderAlertsProvider, SessionNotice } from "./order-alerts";
 
 type Params = LayoutProps<"/m/[merchantId]">["params"];
 
@@ -46,7 +46,6 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
                 <Availability params={params} />
               </Suspense>
               <ConnectionIndicator />
-              <AlertsToggle />
               <NotificationBell />
             </header>
             <Suspense fallback={null}>
@@ -109,7 +108,7 @@ async function Sidebar({ params }: { params: Params }) {
           title="Voyya Comercios"
           aria-label="Voyya Comercios, inicio"
           className={cn(
-            "flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg text-sm font-bold",
+            "flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-sm text-sm font-bold",
             merchant.logoUrl ? "bg-muted" : "bg-foreground text-background",
           )}
         >

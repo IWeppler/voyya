@@ -135,4 +135,12 @@
   html {
     @apply font-sans;
   }
+  /* Tailwind deja la flecha en los botones: la mano va en todo lo que se toca y está habilitado. */
+  button:not(:disabled):not([aria-disabled="true"]),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select:not(:disabled),
+  input:is([type="checkbox"], [type="radio"], [type="file"]):not(:disabled) {
+    cursor: pointer;
+  }
 }

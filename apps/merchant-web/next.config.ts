@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
   rewrites: async () => [
     { source: "/media/:path*", destination: `${process.env.API_URL ?? "http://localhost:4000"}/media/:path*` },
   ],
+  // La carta pública vivía acá; ahora es la de la web de clientes. Los links ya compartidos siguen andando.
+  redirects: async () => [{ source: "/comercio/:slug", destination: "https://voyya.ar/merchant/:slug", permanent: true }],
   // Nadie puede mostrar el panel dentro de otra página (ADR 0125).
   headers: async () => [
     {

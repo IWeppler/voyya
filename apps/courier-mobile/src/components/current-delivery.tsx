@@ -26,6 +26,9 @@ import { font, radius, space, useTheme } from "@/lib/theme";
 
 /** El importe no se parte en dos renglones. */
 const keepAmounts = (text: string) => text.replace(/\$ /g, "$ ");
+/** Lo +18 que no se entrega no se cobra, y si era todo el pedido no se cobra nada. */
+const cashAtDoor = (d: Delivery, age: AgeCheckResult | null) =>
+  !isAgeRefusal(age) ? d.cashToCollectMinor : d.ageCheck?.everything ? 0 : Math.max(0, d.cashToCollectMinor - (d.ageCheck?.amountMinor ?? 0));
 const call = (phone: string) => void Linking.openURL(`tel:${phone.replace(/[^\d+]/g, "")}`);
 
 // ---------------------------------------------------------------------------
@@ -33,10 +36,22 @@ const call = (phone: string) => void Linking.openURL(`tel:${phone.replace(/[^\d+
 // ---------------------------------------------------------------------------
 
 /** Solo lo del paso actual. Todo lo demás del envío está en «Ver todo el envío». */
-export function CurrentDelivery({ delivery: d, status, vehicle }: { delivery: Delivery; status: DeliveryStatus; vehicle: Vehicle }) {
+export function CurrentDelivery({
+  delivery: d,
+  status,
+  vehicle,
+  age,
+}: {
+  delivery: Delivery;
+  status: DeliveryStatus;
+  vehicle: Vehicle;
+  /** Lo que contestó por el DNI, si ya lo hizo: el importe de arriba es el mismo que el de los botones. */
+  age: AgeCheckResult | null;
+}) {
   const t = useTheme();
   const [showAll, setShowAll] = useState(false);
   const picking = deliveryStage(status) === "PICKUP";
+  const cash = cashAtDoor(d, age);
   const notes = splitDeliveryNotes(d.dropoff.notes);
   const customer = d.recipient?.name ?? "el cliente";
   const customerPhone = d.recipient?.phone ?? null;
@@ -99,14 +114,14 @@ export function CurrentDelivery({ delivery: d, status, vehicle }: { delivery: De
         </View>
       )}
 
-      {d.cashToCollectMinor > 0 && (
+      {cash > 0 && (
         <View style={[styles.money, { backgroundColor: t.successBg }]}>
           <Text style={[styles.detail, { color: t.success, fontWeight: "600", flexGrow: 1 }]}>{picking ? "Al entregar, cobrá" : "Cobrá en efectivo"}</Text>
-          <Text style={[styles.amount, { color: t.success }]}>{keepAmounts(formatARS(d.cashToCollectMinor))}</Text>
+          <Text style={[styles.amount, { color: t.success }]}>{keepAmounts(formatARS(cash))}</Text>
         </View>
       )}
       {/* Lo que no se puede olvidar: sin el vuelto o el DNI, la entrega falla en la puerta. */}
-      {notes.change && <Must icon="cash" text={keepAmounts(notes.change)} />}
+      {notes.change && cash === d.cashToCollectMinor && <Must icon="cash" text={keepAmounts(notes.change)} />}
       {notes.askId && <Must icon="person" text={notes.askId} />}
 
       <Pressable
@@ -227,6 +242,8 @@ export function DeliveryActions({
   waiting,
   rejected,
   locked,
+  age: ageAnswer,
+  onAge: setAgeAnswer,
   onRun,
   onDismissRejected,
   onNext,
@@ -238,6 +255,9 @@ export function DeliveryActions({
   rejected: { action: PendingAction; message: string } | null;
   /** Recién tocado, o cambió el envío de la pantalla: un toque de más no cae en otro botón. */
   locked: boolean;
+  /** Lo que contestó por el DNI. Vive en la pantalla porque también cambia lo que se cobra. */
+  age: AgeCheckResult | null;
+  onAge: (age: AgeCheckResult | null) => void;
   onRun: (action: CourierDeliveryAction, reason: string | null, pin: string | null, ageCheck: AgeCheckResult | null) => void;
   onDismissRejected: () => void;
   /** Terminado sin señal: pasar al que sigue. */
@@ -248,9 +268,8 @@ export function DeliveryActions({
   const [reason, setReason] = useState("");
   const [askPin, setAskPin] = useState(false);
   const [pin, setPin] = useState("");
-  /** El DNI, si lleva algo +18: preguntando, por qué no lo entregó, o ya contestado. */
+  /** El DNI, si lleva algo +18: preguntando, o por qué no lo entregó. */
   const [ageStep, setAgeStep] = useState<"ASK" | "WHY" | null>(null);
-  const [ageAnswer, setAgeAnswer] = useState<AgeCheckResult | null>(null);
 
   const actions = courierDeliveryActions(status);
   const main = actions.find((a) => a.tone === "primary");
@@ -258,10 +277,9 @@ export function DeliveryActions({
   const deliver = actions.find((a) => a.to === "DELIVERED");
   // Con el PIN mal, el campo vuelve a quedar abierto con el motivo al lado.
   const retryingPin = rejected?.action.to === "DELIVERED" && d.pinRequired;
-  const age = ageAnswer ?? (retryingPin ? (rejected?.action.ageCheck ?? null) : null);
+  const age = ageAnswer;
   const refused = isAgeRefusal(age) ? age : null;
-  // Lo +18 vuelve al comercio: el cliente paga el resto.
-  const cashNow = Math.max(0, d.cashToCollectMinor - (refused ? (d.ageCheck?.amountMinor ?? 0) : 0));
+  const cashNow = cashAtDoor(d, age);
   const pinOpen = Boolean(deliver) && !d.pinLocked && (askPin || retryingPin) && !(d.ageCheck && !age);
   const reasonOpen = withReason !== null && actions.some((a) => a.to === withReason.to);
 

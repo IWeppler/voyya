@@ -10,7 +10,6 @@ import { inSetup, setupPath } from "@/lib/setup";
 
 import { CatalogTable } from "./catalog-table";
 import { ImportButtons } from "./import-dialogs";
-import { SectionsPanel } from "./sections-panel";
 
 type Props = PageProps<"/m/[merchantId]/menu">;
 
@@ -41,10 +40,6 @@ async function Menu({ params }: { params: Props["params"] }) {
   const empty = menu.products.length === 0;
   const base = `/m/${merchantId}/menu`;
   const suspended = merchant.status === "SUSPENDED";
-  const countBySection = new Map<string, number>();
-  for (const p of menu.products) {
-    if (p.active && p.sectionId) countBySection.set(p.sectionId, (countBySection.get(p.sectionId) ?? 0) + 1);
-  }
 
   return (
     <>
@@ -54,13 +49,8 @@ async function Menu({ params }: { params: Props["params"] }) {
         actions={
           !suspended && (
             <>
-              {starter && !empty && (
-                <Link href={`/m/${merchantId}/menu/starter`} className={buttonVariants({ variant: "outline" })}>
-                  Armar mi catálogo
-                </Link>
-              )}
-              <ImportButtons merchantId={merchantId} photoStatus={photoStatus} />
-              <Link href={`${base}/products/new`} className={buttonVariants({ variant: empty && starter ? "outline" : "default" })}>
+              <ImportButtons merchantId={merchantId} photoStatus={photoStatus} starter={Boolean(starter) && !empty} />
+              <Link href={`${base}/products/new`} className={buttonVariants({ variant: empty && starter ? "outline" : "default", className: "max-sm:flex-1" })}>
                 Nuevo producto
               </Link>
             </>
@@ -116,15 +106,6 @@ async function Menu({ params }: { params: Props["params"] }) {
         productTypes={productTypes}
         editable={!suspended}
         priceable={starter?.priceable ?? 0}
-        sectionsButton={
-          !suspended && (
-            <SectionsPanel
-              merchantId={merchantId}
-              sections={menu.sections}
-              counts={Object.fromEntries(countBySection)}
-            />
-          )
-        }
       />
     </>
   );

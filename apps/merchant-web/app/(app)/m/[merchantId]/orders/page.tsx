@@ -1,6 +1,7 @@
 import type { MerchantOrder as Order } from "@pedilo/api-client";
 import {
   ageRefusalReason,
+  cashDueMinor,
   type CourierCash,
   formatARS,
   groupCourierCash,
@@ -221,7 +222,7 @@ async function Orders({
             <section aria-label="Por cobrar" className="grid grid-cols-1 gap-2.5">
               <h2 className="flex items-center gap-2 text-sm font-semibold">
                 Por cobrar
-                <span className="font-normal text-muted-foreground tabular-nums">{formatARS(unpaid.reduce((sum, o) => sum + o.totalMinor, 0))}</span>
+                <span className="font-normal text-muted-foreground tabular-nums">{formatARS(unpaid.reduce((sum, o) => sum + dueOf(o), 0))}</span>
               </h2>
               <div className="grid grid-cols-1 items-start gap-3 @3xl:grid-cols-2 @[56rem]:grid-cols-3">{pinned}</div>
               {pinned.length < money.length && (
@@ -250,6 +251,9 @@ async function Orders({
     </OrderMovesProvider>
   );
 }
+
+/** Una transferencia ya pudo llegar entera: ahí se confirma el total y lo +18 se devuelve. */
+const dueOf = (o: Order) => (o.paymentMethod === "CASH" ? cashDueMinor(o) : o.totalMinor);
 
 /** «Por cobrar» (ADR 0118): los pedidos de un mismo repartidor quedan juntos, porque trae todo de una vez. */
 function moneyCards(unpaid: Order[], merchantId: string) {
@@ -286,17 +290,27 @@ function MoneyCard({ order: o, merchantId, group }: { order: Order; merchantId: 
         <div className="grid gap-1">
           <div className="flex items-start justify-between gap-3">
             <span className="font-mono text-base font-semibold">{o.code}</span>
-            <span className="shrink-0 text-base font-semibold tabular-nums">{formatARS(o.totalMinor)}</span>
+            <span className="shrink-0 text-base font-semibold tabular-nums">{formatARS(dueOf(o))}</span>
           </div>
           <p className="font-medium">{where}</p>
           <p className="text-muted-foreground tabular-nums">
             {o.customer.name} · <Elapsed since={reachedAt(o, o.status) ?? o.updatedAt} prefix={pickup ? "Retiró" : "Entregado"} />
           </p>
         </div>
+        {o.ageCheck && o.ageCheck.result !== "VERIFIED" && (
+          <p className="rounded-md bg-amber-50 px-2 py-1.5 text-amber-950">
+            {ageRefusalReason(o.ageCheck.result)}.
+            {o.adult &&
+              o.adult.amountMinor > 0 &&
+              (o.paymentMethod === "CASH"
+                ? ` Ya descontamos ${formatARS(o.adult.amountMinor)}.`
+                : ` Son ${formatARS(o.adult.amountMinor)}: si ya lo pagaron, devolvéselo.`)}
+          </p>
+        )}
         {group ? (
           <ReceiveCash merchantId={merchantId} group={group} />
         ) : (
-          <PaymentConfirm merchantId={merchantId} orderId={o.id} method={o.paymentMethod as "CASH" | "TRANSFER"} totalMinor={o.totalMinor} />
+          <PaymentConfirm merchantId={merchantId} orderId={o.id} method={o.paymentMethod as "CASH" | "TRANSFER"} totalMinor={dueOf(o)} main />
         )}
         {o.chatUnread > 0 && <OrderChatButton merchantId={merchantId} orderId={o.id} unread={o.chatUnread} />}
         <PaymentDetails o={o} />
@@ -746,6 +760,18 @@ function PaymentDetails({ o }: { o: Order }) {
             <span>Total</span>
             <span className="tabular-nums">{formatARS(o.totalMinor)}</span>
           </li>
+          {dueOf(o) < o.totalMinor && (
+            <>
+              <li className="flex justify-between gap-3">
+                <span>Lo +18 que no se entregó</span>
+                <span className="tabular-nums">−{formatARS(o.totalMinor - dueOf(o))}</span>
+              </li>
+              <li className="flex justify-between gap-3 font-medium text-foreground">
+                <span>A cobrar</span>
+                <span className="tabular-nums">{formatARS(dueOf(o))}</span>
+              </li>
+            </>
+          )}
         </ul>
         {o.transfer && o.paymentStatus === "PENDING" && (
           <p>

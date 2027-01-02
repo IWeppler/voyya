@@ -5,15 +5,17 @@ import { formatARS, needsPrice, thumbnailUrl } from "@pedilo/domain";
 import { minorToPesosInput, parsePesosToMinor, withConnection } from "@pedilo/web-utils";
 import { Copy, GallerySlash as ImageOff, Pen as Pencil, Search, Trash6 as Trash2, Undo as Undo2, X } from "reicon-react";
 import Link from "next/link";
-import { Fragment, type ReactNode, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { Fragment, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 import { type BulkAction, bulkProducts, duplicateProduct, setProductPrice, toggleAvailability, applyReferencePrices } from "./actions";
+import { CatalogFilters, SectionItems } from "./catalog-filters";
+import { SectionsPanel } from "./sections-panel";
 
 type Status = "all" | "active" | "unpriced" | "paused" | "archived";
 /** Con el catálogo inicial (ADR 0133) puede haber más de mil: se dibujan de a tandas. */
@@ -58,14 +60,11 @@ export function CatalogTable({
   productTypes,
   editable,
   priceable,
-  sectionsButton,
 }: {
   merchantId: string;
   sections: MenuSection[];
   products: MenuProduct[];
   productTypes: Category[];
-  /** Al lado del filtro de secciones: abre el panel para armarlas. */
-  sectionsButton?: ReactNode;
   editable: boolean;
   /** A cuántos sin precio se les puede poner el de supermercado (ADR 0134). */
   priceable: number;
@@ -73,6 +72,7 @@ export function CatalogTable({
   const [query, setQuery] = useState("");
   const [section, setSection] = useState<string>("all");
   const [status, setStatus] = useState<Status>("all");
+  const [sectionsOpen, setSectionsOpen] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +96,16 @@ export function CatalogTable({
     for (const p of products) for (const t of STATUS_TABS) if (matchesStatus(p, t.id)) c[t.id]++;
     return c;
   }, [products]);
+
+  const countBySection = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const p of products) if (p.active && p.sectionId) c[p.sectionId] = (c[p.sectionId] ?? 0) + 1;
+    return c;
+  }, [products]);
+  const clearFilters = () => {
+    setStatus("all");
+    setSection("all");
+  };
 
   const visible = useMemo(() => {
     const q = normalize(query.trim());
@@ -178,44 +188,41 @@ export function CatalogTable({
   return (
     <div className="grid gap-3">
       {/* Filtros */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-48 flex-1">
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nombre o código…"
+            placeholder="Nombre o código…"
             aria-label="Buscar producto"
             className="pl-8"
           />
         </div>
-        <Select items={sectionFilter} value={section} onValueChange={(v) => v && setSection(v)}>
-          <SelectTrigger aria-label="Filtrar por sección" className="min-w-48 data-[size=default]:h-9 pointer-coarse:data-[size=default]:h-11">
-            <SelectValue />
-          </SelectTrigger>
-          <SectionItems options={sectionFilter} />
-        </Select>
-        {sectionsButton}
+        <CatalogFilters
+          statuses={STATUS_TABS.filter((t) => t.id !== "unpriced" || counts.unpriced > 0 || status === "unpriced").map((t) => ({ ...t, count: counts[t.id] }))}
+          status={status}
+          onStatus={setStatus}
+          sections={sectionFilter}
+          section={section}
+          onSection={setSection}
+          results={visible.length}
+          onClear={status !== "all" || section !== "all" ? clearFilters : null}
+          onEditSections={editable ? () => setSectionsOpen(true) : null}
+        />
       </div>
+      {editable && (
+        <SectionsPanel merchantId={merchantId} sections={sections} counts={countBySection} open={sectionsOpen} onOpenChange={setSectionsOpen} />
+      )}
 
-      <div role="tablist" aria-label="Estado" className="flex flex-wrap gap-1">
-        {STATUS_TABS.filter((t) => t.id !== "unpriced" || counts.unpriced > 0 || status === "unpriced").map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={status === t.id}
-            onClick={() => setStatus(t.id)}
-            className={cn(
-              "rounded-full border px-3 py-1 text-sm transition-colors pointer-coarse:py-2.5",
-              status === t.id ? "border-foreground bg-foreground text-background" : "hover:bg-muted",
-            )}
-          >
-            {t.label} <span className="tabular-nums opacity-70">{counts[t.id]}</span>
-          </button>
-        ))}
-      </div>
+      {/* Lo que está filtrado queda a la vista: si no, parece que faltan productos. */}
+      {(status !== "all" || section !== "all") && (
+        <div className="flex flex-wrap gap-1.5">
+          {status !== "all" && <FilterChip label={STATUS_TABS.find((t) => t.id === status)!.label} onRemove={() => setStatus("all")} />}
+          {section !== "all" && <FilterChip label={sectionFilter.find((s) => s.value === section)?.label ?? "Sección"} onRemove={() => setSection("all")} />}
+        </div>
+      )}
 
       {editable && counts.unpriced > 0 && status !== "unpriced" && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted px-4 py-3 text-sm">
@@ -386,15 +393,16 @@ export function CatalogTable({
   );
 }
 
-function SectionItems({ options }: { options: Array<{ value: string; label: string }> }) {
+function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <SelectContent align="start" alignItemWithTrigger={false} className="w-auto max-w-[min(20rem,calc(100vw-2rem))]">
-      {options.map((o) => (
-        <SelectItem key={o.value} value={o.value} className="py-1.5 pointer-coarse:py-2.5">
-          {o.label}
-        </SelectItem>
-      ))}
-    </SelectContent>
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={`Quitar filtro: ${label}`}
+      className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-sm outline-none hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:py-2"
+    >
+      {label} <X className="size-3.5" aria-hidden />
+    </button>
   );
 }
 
@@ -524,6 +532,8 @@ function ProductRow({
                 <Button
                   variant="ghost"
                   size="icon-sm"
+                  // En el celular no está: se duplica desde la edición del producto.
+                  className="max-md:hidden"
                   disabled={busy}
                   aria-label={`Duplicar ${p.name}`}
                   title="Duplicar"

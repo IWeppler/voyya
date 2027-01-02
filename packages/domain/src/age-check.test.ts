@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adultPart, ageRefusalReason, isAgeRefusal } from "./age-check";
+import { adultPart, ageRefusalReason, cashDueMinor, isAgeRefusal } from "./age-check";
 
 const beer = { totalMinor: 300_000, ageRestricted: true };
 const burger = { totalMinor: 700_000, ageRestricted: false };
@@ -19,6 +19,14 @@ describe("control del DNI al entregar", () => {
 
   it("un descuento que cubre todo no deja importe negativo", () => {
     expect(adultPart([beer], 999_999_999).amountMinor).toBe(0);
+  });
+
+  it("en efectivo se cobra el total menos lo +18 que no se entregó", () => {
+    const order = { totalMinor: 1_100_000, adult: { amountMinor: 300_000, everything: false } };
+    expect(cashDueMinor(order)).toBe(1_100_000);
+    expect(cashDueMinor({ ...order, ageCheck: { result: "VERIFIED" } })).toBe(1_100_000);
+    expect(cashDueMinor({ ...order, ageCheck: { result: "NO_ID" } })).toBe(800_000);
+    expect(cashDueMinor({ totalMinor: 100, adult: null, ageCheck: { result: "MINOR" } })).toBe(100);
   });
 
   it("distingue lo entregado de lo que no", () => {

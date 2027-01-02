@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Kpi, num } from "@/components/kpi";
 import { PageHeader } from "@/components/page-header";
+import { InstallCard } from "@/components/pwa";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Card, CardContent } from "@/components/ui/card";
 import { adminCall } from "@/lib/api";
@@ -27,6 +28,7 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
     <>
       <PageHeader title="Inicio" description="Lo que espera tu decisión y cómo viene el día." />
       <AutoRefresh everyMs={20_000} />
+      <InstallCard />
       <PushSetup />
       {/* Los avisos abren acá: los ids van fuera del Suspense para que el navegador los encuentre. */}
       <section id="revisar" aria-labelledby="pending-title" className="grid scroll-mt-20 gap-3">
