@@ -1,8 +1,8 @@
-import { MAX_CUSTOMER_ADDRESSES } from "@pedilo/domain";
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { isBirthDate, MAX_CUSTOMER_ADDRESSES } from "@pedilo/domain";
+import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
-import { conflict, isUniqueViolation, notFound } from "../../lib/errors";
+import { badRequest, conflict, isUniqueViolation, notFound } from "../../lib/errors";
 import {
   type AddressLabel,
   customerAddresses,
@@ -101,6 +101,8 @@ export interface CustomerProfileDto {
   displayName: string;
   phone: string;
   email: string | null;
+  /** Cuándo nació (AAAA-MM-DD), si la cargó para ver productos +18 (spec 001). */
+  birthDate: string | null;
   /** No compartir datos de uso (backlog 19.7). */
   analyticsOptOut: boolean;
   /** Direcciones guardadas (ADR 0034): Casa, Trabajo y después las otras, de la más vieja a la más nueva. */
@@ -135,6 +137,7 @@ const toProfileDto = (row: CustomerProfileRow, email: string | null, addresses: 
   displayName: row.displayName,
   phone: row.phone,
   email,
+  birthDate: row.birthDate,
   analyticsOptOut: row.analyticsOptOut,
   addresses,
 });
@@ -165,6 +168,16 @@ export async function setCustomerAnalyticsOptOut(db: DbOrTx, auth: AuthContext, 
     .returning();
   if (!row) throw notFound("Perfil");
   return toProfileDto(row, auth.email, await listAddresses(db, auth.userId));
+}
+
+/** Se carga una sola vez: si se pudiera cambiar, un menor pondría otra (spec 001). La misma fecha de nuevo no es un error. */
+export async function setCustomerBirthDate(db: DbOrTx, auth: AuthContext, birthDate: string): Promise<CustomerProfileDto> {
+  if (!isBirthDate(birthDate)) throw badRequest("Revisá la fecha de nacimiento", { field: "birthDate" });
+  await db.update(customerProfiles).set({ birthDate }).where(and(eq(customerProfiles.userId, auth.userId), isNull(customerProfiles.birthDate)));
+  const profile = await getCustomerProfile(db, auth);
+  if (!profile) throw notFound("Perfil");
+  if (profile.birthDate !== birthDate) throw conflict("Ya cargaste tu fecha de nacimiento. Si está mal, escribinos.", { reason: "BIRTH_DATE_SET" });
+  return profile;
 }
 
 const addressValues = (input: CustomerAddressInput) => ({

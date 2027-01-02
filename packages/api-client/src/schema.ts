@@ -382,6 +382,8 @@ export interface paths {
                             phone: string;
                             /** @description El de la cuenta (Google, Apple o email) */
                             email: string | null;
+                            /** @description AAAA-MM-DD. null = no la cargó: no ve productos para mayores de 18 */
+                            birthDate: string | null;
                             /** @description «No compartir datos de uso» (backlog 19.7) */
                             analyticsOptOut: boolean;
                             /** @description Direcciones guardadas (ADR 0034): Casa, Trabajo y otras, hasta 5 */
@@ -525,6 +527,8 @@ export interface paths {
                             phone: string;
                             /** @description El de la cuenta (Google, Apple o email) */
                             email: string | null;
+                            /** @description AAAA-MM-DD. null = no la cargó: no ve productos para mayores de 18 */
+                            birthDate: string | null;
                             /** @description «No compartir datos de uso» (backlog 19.7) */
                             analyticsOptOut: boolean;
                             /** @description Direcciones guardadas (ADR 0034): Casa, Trabajo y otras, hasta 5 */
@@ -775,6 +779,169 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/customer/me/birth-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cargar mi fecha de nacimiento
+         * @description Para ver y pedir productos para mayores de 18. Se carga una vez: 409 BIRTH_DATE_SET si ya hay otra (la corrige soporte). 404 sin perfil.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        birthDate: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            displayName: string;
+                            phone: string;
+                            /** @description El de la cuenta (Google, Apple o email) */
+                            email: string | null;
+                            /** @description AAAA-MM-DD. null = no la cargó: no ve productos para mayores de 18 */
+                            birthDate: string | null;
+                            /** @description «No compartir datos de uso» (backlog 19.7) */
+                            analyticsOptOut: boolean;
+                            /** @description Direcciones guardadas (ADR 0034): Casa, Trabajo y otras, hasta 5 */
+                            addresses: {
+                                /** Format: uuid */
+                                id: string;
+                                /**
+                                 * @description Casa, Trabajo u Otra
+                                 * @enum {string}
+                                 */
+                                label: "HOME" | "WORK" | "OTHER";
+                                /** @description Nombre de una «Otra»; null en Casa y Trabajo */
+                                name: string | null;
+                                line: string;
+                                notes: string | null;
+                                location: {
+                                    lat: number;
+                                    lng: number;
+                                } | null;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customer/me/analytics": {
         parameters: {
             query?: never;
@@ -813,6 +980,8 @@ export interface paths {
                             phone: string;
                             /** @description El de la cuenta (Google, Apple o email) */
                             email: string | null;
+                            /** @description AAAA-MM-DD. null = no la cargó: no ve productos para mayores de 18 */
+                            birthDate: string | null;
                             /** @description «No compartir datos de uso» (backlog 19.7) */
                             analyticsOptOut: boolean;
                             /** @description Direcciones guardadas (ADR 0034): Casa, Trabajo y otras, hasta 5 */
@@ -1615,6 +1784,8 @@ export interface paths {
                         name: string;
                         phone: string;
                         isTest: boolean;
+                        /** @description Borra la fecha de nacimiento, para que la cargue bien */
+                        resetBirthDate?: boolean;
                     };
                 };
             };
@@ -7279,6 +7450,8 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene */
+                    adult?: "true";
                     /** @description Filtrar por rubro */
                     categoryId?: string;
                     /** @description Postres: heladerías y comercios que venden helados, tortas u otros postres */
@@ -7379,6 +7552,8 @@ export interface paths {
                                 endsAt: string | null;
                                 /** @description Imagen propia del comercio, 2:1, aprobada por Voyya (ADR 0103). El descuento va encima, abajo */
                                 imageUrl: string | null;
+                                /** @description Promociona algo para mayores de 18: solo viene con `adult`, y se muestra con la leyenda */
+                                ageRestricted: boolean;
                             } | null;
                             /** @description null mientras tenga menos de 5 calificaciones */
                             rating: {
@@ -7491,7 +7666,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene */
+                    adult?: "true";
+                };
                 header?: never;
                 path: {
                     citySlug: string;
@@ -7534,6 +7712,8 @@ export interface paths {
                                 endsAt: string | null;
                                 /** @description Imagen propia del comercio, 2:1, aprobada por Voyya (ADR 0103). El descuento va encima, abajo */
                                 imageUrl: string | null;
+                                /** @description Promociona algo para mayores de 18: solo viene con `adult`, y se muestra con la leyenda */
+                                ageRestricted: boolean;
                             };
                             /** @description Sus demás ofertas vigentes: no van en el banner, pero cambian el precio de otros productos */
                             others: {
@@ -7556,6 +7736,8 @@ export interface paths {
                                 endsAt: string | null;
                                 /** @description Imagen propia del comercio, 2:1, aprobada por Voyya (ADR 0103). El descuento va encima, abajo */
                                 imageUrl: string | null;
+                                /** @description Promociona algo para mayores de 18: solo viene con `adult`, y se muestra con la leyenda */
+                                ageRestricted: boolean;
                             }[];
                             /** @description El producto, si la oferta alcanza a uno solo: el toque lo abre (ADR 0140) */
                             product: {
@@ -7612,6 +7794,8 @@ export interface paths {
             parameters: {
                 query?: {
                     limit?: number;
+                    /** @description Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene */
+                    adult?: "true";
                 };
                 header?: never;
                 path: {
@@ -7682,7 +7866,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene */
+                    adult?: "true";
+                };
                 header?: never;
                 path: {
                     citySlug: string;
@@ -7752,7 +7939,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene */
+                    adult?: "true";
+                };
                 header?: never;
                 path: {
                     citySlug: string;
@@ -10189,7 +10379,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene */
+                    adult?: "true";
+                };
                 header?: never;
                 path: {
                     slug: string;
@@ -10332,6 +10525,8 @@ export interface paths {
                                     }[];
                                 }[];
                             }[];
+                            /** @description Vende algo solo para mayores de 18, aunque no venga en `sections` por no haber pedido `adult` */
+                            hasAdultProducts: boolean;
                             /** @description Ofertas vigentes (ADR 0030); los cupones no se publican */
                             offers: {
                                 /** Format: uuid */
@@ -10353,6 +10548,8 @@ export interface paths {
                                 endsAt: string | null;
                                 /** @description Imagen propia del comercio, 2:1, aprobada por Voyya (ADR 0103). El descuento va encima, abajo */
                                 imageUrl: string | null;
+                                /** @description Promociona algo para mayores de 18: solo viene con `adult`, y se muestra con la leyenda */
+                                ageRestricted: boolean;
                             }[];
                             /** @description null mientras tenga menos de 5 calificaciones */
                             rating: {
@@ -15625,6 +15822,11 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa */
+                            ageCheck: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
                             /** @description La comida ya está lista para retirar */
                             pickupReady: boolean;
                             courier: {
@@ -15953,6 +16155,11 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa */
+                            ageCheck: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
                             /** @description La comida ya está lista para retirar */
                             pickupReady: boolean;
                             courier: {
@@ -16112,7 +16319,7 @@ export interface paths {
         put?: never;
         /**
          * Avanzar el estado de mi reparto
-         * @description Solo las acciones de `courierDeliveryActions` (@pedilo/domain). `eventId` lo genera la app por acción: reintentar con el mismo no duplica nada (SPEC §9.3). El teléfono del destinatario se oculta al terminar el reparto. Entregado con PIN: 409 PIN_INVALID (con `attemptsLeft`) o PIN_LOCKED.
+         * @description Solo las acciones de `courierDeliveryActions` (@pedilo/domain). `eventId` lo genera la app por acción: reintentar con el mismo no duplica nada (SPEC §9.3). El teléfono del destinatario se oculta al terminar el reparto. Entregado con PIN: 409 PIN_INVALID (con `attemptsLeft`) o PIN_LOCKED. Con algo +18 se manda `ageCheck` (409 AGE_CHECK_REQUIRED si falta); si no se pudo entregar lo +18, el efectivo a cobrar baja ese importe.
          */
         post: {
             parameters: {
@@ -16132,6 +16339,8 @@ export interface paths {
                         eventId: string;
                         /** @description Obligatorio para DELIVERED si el reparto pide PIN */
                         pin?: string | null;
+                        /** @description Qué pasó con el DNI al entregar lo +18. Nunca datos del documento */
+                        ageCheck?: ("VERIFIED" | "MINOR" | "NO_ID" | "NO_ADULT") | null;
                     };
                 };
             };
@@ -16180,6 +16389,11 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa */
+                            ageCheck: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
                             /** @description La comida ya está lista para retirar */
                             pickupReady: boolean;
                             courier: {
@@ -16522,6 +16736,11 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa */
+                            ageCheck: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
                             /** @description La comida ya está lista para retirar */
                             pickupReady: boolean;
                             courier: {
@@ -16739,6 +16958,11 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa */
+                            ageCheck: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
                             /** @description La comida ya está lista para retirar */
                             pickupReady: boolean;
                             courier: {
@@ -16947,6 +17171,11 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa */
+                            ageCheck: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
                             /** @description La comida ya está lista para retirar */
                             pickupReady: boolean;
                             courier: {
@@ -17161,6 +17390,11 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa */
+                            ageCheck: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
                             /** @description La comida ya está lista para retirar */
                             pickupReady: boolean;
                             courier: {
@@ -17369,6 +17603,11 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description Lleva algo +18 (spec 001): hay que ver el DNI al entregar. `amountMinor`: cuánto vale; `everything`: no lleva otra cosa */
+                            ageCheck: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
                             /** @description La comida ya está lista para retirar */
                             pickupReady: boolean;
                             courier: {
@@ -22878,7 +23117,7 @@ export interface paths {
                         paymentMethod?: "CASH" | "TRANSFER" | "MERCADO_PAGO";
                         /** @description Efectivo: con cuánto paga (centavos), para que lleven el vuelto. 400 si no cubre el total (ADR 0037) */
                         cashPaysWithMinor?: number | null;
-                        /** @description Confirma ser mayor de 18. 409 AGE_CONFIRMATION_REQUIRED si el pedido tiene productos +18 y falta */
+                        /** @description Confirma ser mayor de 18. Con productos +18: 409 BIRTH_DATE_REQUIRED sin fecha de nacimiento en la cuenta, UNDERAGE si es menor y AGE_CONFIRMATION_REQUIRED si falta esto */
                         ageConfirmed?: boolean;
                         /**
                          * Format: date-time
@@ -23048,6 +23287,19 @@ export interface paths {
                                 cashPaysWithMinor: number | null;
                                 /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
                                 ageConfirmed: boolean;
+                                /** @description Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene */
+                                adult: {
+                                    amountMinor: number;
+                                    everything: boolean;
+                                } | null;
+                                /** @description Control del DNI al entregar (spec 001). Nunca datos del documento */
+                                ageCheck: {
+                                    /** @enum {string} */
+                                    result: "VERIFIED" | "MINOR" | "NO_ID" | "NO_ADULT";
+                                    /** @enum {string} */
+                                    by: "COURIER" | "MERCHANT";
+                                    at: string;
+                                } | null;
                                 createdAt: string;
                                 updatedAt: string;
                             };
@@ -23381,6 +23633,19 @@ export interface paths {
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
                             ageConfirmed: boolean;
+                            /** @description Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene */
+                            adult: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
+                            /** @description Control del DNI al entregar (spec 001). Nunca datos del documento */
+                            ageCheck: {
+                                /** @enum {string} */
+                                result: "VERIFIED" | "MINOR" | "NO_ID" | "NO_ADULT";
+                                /** @enum {string} */
+                                by: "COURIER" | "MERCHANT";
+                                at: string;
+                            } | null;
                             createdAt: string;
                             updatedAt: string;
                             /** @description Control de fugas (ADR 0038): solo si el comercio canceló o rechazó el pedido */
@@ -23517,7 +23782,7 @@ export interface paths {
                         paymentMethod?: "CASH" | "TRANSFER" | "MERCADO_PAGO";
                         /** @description Efectivo: con cuánto paga (centavos), para que lleven el vuelto. 400 si no cubre el total (ADR 0037) */
                         cashPaysWithMinor?: number | null;
-                        /** @description Confirma ser mayor de 18. 409 AGE_CONFIRMATION_REQUIRED si el pedido tiene productos +18 y falta */
+                        /** @description Confirma ser mayor de 18. Con productos +18: 409 BIRTH_DATE_REQUIRED sin fecha de nacimiento en la cuenta, UNDERAGE si es menor y AGE_CONFIRMATION_REQUIRED si falta esto */
                         ageConfirmed?: boolean;
                         /**
                          * Format: date-time
@@ -24001,6 +24266,19 @@ export interface paths {
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
                             ageConfirmed: boolean;
+                            /** @description Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene */
+                            adult: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
+                            /** @description Control del DNI al entregar (spec 001). Nunca datos del documento */
+                            ageCheck: {
+                                /** @enum {string} */
+                                result: "VERIFIED" | "MINOR" | "NO_ID" | "NO_ADULT";
+                                /** @enum {string} */
+                                by: "COURIER" | "MERCHANT";
+                                at: string;
+                            } | null;
                             createdAt: string;
                             updatedAt: string;
                             /** @description Control de fugas (ADR 0038): solo si el comercio canceló o rechazó el pedido */
@@ -24985,6 +25263,19 @@ export interface paths {
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
                             ageConfirmed: boolean;
+                            /** @description Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene */
+                            adult: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
+                            /** @description Control del DNI al entregar (spec 001). Nunca datos del documento */
+                            ageCheck: {
+                                /** @enum {string} */
+                                result: "VERIFIED" | "MINOR" | "NO_ID" | "NO_ADULT";
+                                /** @enum {string} */
+                                by: "COURIER" | "MERCHANT";
+                                at: string;
+                            } | null;
                             createdAt: string;
                             updatedAt: string;
                             /** @description Comisión Voyya congelada al crear el pedido (ADR 0012) */
@@ -25352,6 +25643,19 @@ export interface paths {
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
                             ageConfirmed: boolean;
+                            /** @description Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene */
+                            adult: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
+                            /** @description Control del DNI al entregar (spec 001). Nunca datos del documento */
+                            ageCheck: {
+                                /** @enum {string} */
+                                result: "VERIFIED" | "MINOR" | "NO_ID" | "NO_ADULT";
+                                /** @enum {string} */
+                                by: "COURIER" | "MERCHANT";
+                                at: string;
+                            } | null;
                             createdAt: string;
                             updatedAt: string;
                         };
@@ -25767,6 +26071,19 @@ export interface paths {
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
                             ageConfirmed: boolean;
+                            /** @description Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene */
+                            adult: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
+                            /** @description Control del DNI al entregar (spec 001). Nunca datos del documento */
+                            ageCheck: {
+                                /** @enum {string} */
+                                result: "VERIFIED" | "MINOR" | "NO_ID" | "NO_ADULT";
+                                /** @enum {string} */
+                                by: "COURIER" | "MERCHANT";
+                                at: string;
+                            } | null;
                             createdAt: string;
                             updatedAt: string;
                             /** @description Control de fugas (ADR 0038): solo si el comercio canceló o rechazó el pedido */
@@ -26082,6 +26399,19 @@ export interface paths {
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
                             ageConfirmed: boolean;
+                            /** @description Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene */
+                            adult: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
+                            /** @description Control del DNI al entregar (spec 001). Nunca datos del documento */
+                            ageCheck: {
+                                /** @enum {string} */
+                                result: "VERIFIED" | "MINOR" | "NO_ID" | "NO_ADULT";
+                                /** @enum {string} */
+                                by: "COURIER" | "MERCHANT";
+                                at: string;
+                            } | null;
                             createdAt: string;
                             updatedAt: string;
                             /** @description Comisión Voyya congelada al crear el pedido (ADR 0012) */
@@ -26442,6 +26772,19 @@ export interface paths {
                                 cashPaysWithMinor: number | null;
                                 /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
                                 ageConfirmed: boolean;
+                                /** @description Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene */
+                                adult: {
+                                    amountMinor: number;
+                                    everything: boolean;
+                                } | null;
+                                /** @description Control del DNI al entregar (spec 001). Nunca datos del documento */
+                                ageCheck: {
+                                    /** @enum {string} */
+                                    result: "VERIFIED" | "MINOR" | "NO_ID" | "NO_ADULT";
+                                    /** @enum {string} */
+                                    by: "COURIER" | "MERCHANT";
+                                    at: string;
+                                } | null;
                                 createdAt: string;
                                 updatedAt: string;
                                 /** @description Comisión Voyya congelada al crear el pedido (ADR 0012) */
@@ -26646,7 +26989,7 @@ export interface paths {
         put?: never;
         /**
          * Avanzar, rechazar o cancelar un pedido
-         * @description Solo las acciones de `merchantOrderActions` (@pedilo/domain). Rechazar/cancelar exigen motivo.
+         * @description Solo las acciones de `merchantOrderActions` (@pedilo/domain). Rechazar/cancelar exigen motivo. Entregar algo +18 exige `ageCheck` (409 AGE_CHECK_REQUIRED).
          */
         post: {
             parameters: {
@@ -26664,6 +27007,8 @@ export interface paths {
                         /** @enum {string} */
                         to: "DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED";
                         reason?: string | null;
+                        /** @description Qué pasó con el DNI al entregar lo +18 */
+                        ageCheck?: ("VERIFIED" | "MINOR" | "NO_ID" | "NO_ADULT") | null;
                     };
                 };
             };
@@ -26809,6 +27154,19 @@ export interface paths {
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
                             ageConfirmed: boolean;
+                            /** @description Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene */
+                            adult: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
+                            /** @description Control del DNI al entregar (spec 001). Nunca datos del documento */
+                            ageCheck: {
+                                /** @enum {string} */
+                                result: "VERIFIED" | "MINOR" | "NO_ID" | "NO_ADULT";
+                                /** @enum {string} */
+                                by: "COURIER" | "MERCHANT";
+                                at: string;
+                            } | null;
                             createdAt: string;
                             updatedAt: string;
                             /** @description Comisión Voyya congelada al crear el pedido (ADR 0012) */
@@ -27361,6 +27719,19 @@ export interface paths {
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
                             ageConfirmed: boolean;
+                            /** @description Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene */
+                            adult: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
+                            /** @description Control del DNI al entregar (spec 001). Nunca datos del documento */
+                            ageCheck: {
+                                /** @enum {string} */
+                                result: "VERIFIED" | "MINOR" | "NO_ID" | "NO_ADULT";
+                                /** @enum {string} */
+                                by: "COURIER" | "MERCHANT";
+                                at: string;
+                            } | null;
                             createdAt: string;
                             updatedAt: string;
                             /** @description Comisión Voyya congelada al crear el pedido (ADR 0012) */
@@ -27794,6 +28165,19 @@ export interface paths {
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
                             ageConfirmed: boolean;
+                            /** @description Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene */
+                            adult: {
+                                amountMinor: number;
+                                everything: boolean;
+                            } | null;
+                            /** @description Control del DNI al entregar (spec 001). Nunca datos del documento */
+                            ageCheck: {
+                                /** @enum {string} */
+                                result: "VERIFIED" | "MINOR" | "NO_ID" | "NO_ADULT";
+                                /** @enum {string} */
+                                by: "COURIER" | "MERCHANT";
+                                at: string;
+                            } | null;
                             createdAt: string;
                             updatedAt: string;
                             /** @description Comisión Voyya congelada al crear el pedido (ADR 0012) */
@@ -35102,7 +35486,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene */
+                    adult?: "true";
+                };
                 header?: never;
                 path: {
                     citySlug: string;
@@ -35142,6 +35529,8 @@ export interface paths {
                                 /** @description Promociona una oferta: va en coral */
                                 offer: boolean;
                             };
+                            /** @description Promociona algo para mayores de 18: solo viene con `adult`, y se muestra con la leyenda */
+                            ageRestricted: boolean;
                         }[];
                     };
                 };
@@ -35286,7 +35675,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Incluir lo que es solo para mayores de 18. La app lo manda solo si la persona cargó su fecha de nacimiento y es mayor. Sin esto no viene */
+                    adult?: "true";
+                };
                 header?: never;
                 path: {
                     citySlug: string;
@@ -35312,6 +35704,8 @@ export interface paths {
                                 subtitle: string | null;
                                 imageUrl: string | null;
                                 sponsorName: string | null;
+                                /** @description Campaña con algo para mayores de 18: se muestra con la leyenda */
+                                ageRestricted: boolean;
                                 products: {
                                     /** Format: uuid */
                                     productId: string;

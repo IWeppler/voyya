@@ -1071,10 +1071,25 @@ describe("eliminar la cuenta del cliente (backlog 1.7)", () => {
 describe("reglas del checkout (ADR 0037)", () => {
   const onlyCoke = (over: Body = {}) => pickupBody({ items: [{ productId: cokeId, modifiers: [], quantity: 1 }], ...over });
 
+  it("+18: la edad sale de la cuenta: sin fecha o siendo menor no se puede pedir, aunque diga que es mayor", async () => {
+    await ctx.db.update(products).set({ ageRestricted: true }).where(eq(products.id, cokeId));
+    try {
+      const tryAs = async (birthDate: string | null) => {
+        await ctx.db.update(customerProfiles).set({ birthDate });
+        return (await placeOrder(onlyCoke({ ageConfirmed: true }))).json().error?.details?.reason ?? "OK";
+      };
+      expect(await tryAs(null)).toBe("BIRTH_DATE_REQUIRED");
+      expect(await tryAs(new Date().toISOString().slice(0, 10).replace(/^\d{4}/, (y) => String(Number(y) - 17)))).toBe("UNDERAGE");
+      expect(await tryAs("1990-05-20")).toBe("OK");
+    } finally {
+      await ctx.db.update(products).set({ ageRestricted: false }).where(eq(products.id, cokeId));
+    }
+  });
+
   it("+18: sin confirmar la edad no se puede pedir; confirmada, queda en el pedido", async () => {
     await ctx.db.update(products).set({ ageRestricted: true }).where(eq(products.id, cokeId));
     try {
-      const menu = (await req("GET", "/v1/public/merchants/pizzeria-don-pepe")).json();
+      const menu = (await req("GET", "/v1/public/merchants/pizzeria-don-pepe?adult=true")).json();
       const coke = menu.sections.flatMap((s: { products: Array<{ id: string; ageRestricted: boolean }> }) => s.products).find((p: { id: string }) => p.id === cokeId);
       expect(coke.ageRestricted).toBe(true);
 
@@ -1088,6 +1103,33 @@ describe("reglas del checkout (ADR 0037)", () => {
     } finally {
       await ctx.db.update(products).set({ ageRestricted: false }).where(eq(products.id, cokeId));
     }
+  });
+
+  it("+18: el comercio no lo puede destildar, y un combo o una opción con alcohol también piden la edad", async () => {
+    const url = `/v1/merchants/${merchantId}/menu/products`;
+    const create = async (payload: Body) => {
+      const res = await req("POST", url, { token: owner, payload: { priceMinor: 500_000, variants: [], modifierGroups: [], ageRestricted: false, ...payload } });
+      expect(res.statusCode).toBe(201);
+      return res.json();
+    };
+    const fernet = await create({ name: "Fernet 750" });
+    expect(fernet.ageRestricted).toBe(true);
+    const combo = await create({ name: "Previa para dos", comboItems: [{ productId: fernet.id, quantity: 1 }, { productId: cokeId, quantity: 2 }] });
+    expect(combo.ageRestricted).toBe(true);
+    const burger = await create({
+      name: "Hamburguesa con bebida",
+      modifierGroups: [{ name: "Bebida", minSelect: 1, maxSelect: 1, modifiers: [{ name: "Agua", priceDeltaMinor: 0 }, { name: "Cerveza", priceDeltaMinor: 0 }] }],
+    });
+    expect(burger.ageRestricted).toBe(false);
+    const [water, beer] = burger.modifierGroups[0].modifiers;
+    const order = (productId: string, modifierId?: string) =>
+      placeOrder(pickupBody({ items: [{ productId, modifiers: modifierId ? [{ modifierId, quantity: 1 }] : [], quantity: 1 }] }));
+    for (const res of [await order(fernet.id), await order(combo.id), await order(burger.id, beer.id)]) {
+      expect(res.json().error?.details?.reason).toBe("AGE_CONFIRMATION_REQUIRED");
+    }
+    expect((await order(burger.id, water.id)).statusCode).toBe(201);
+    // Confirmar la edad de más no hace pedir el DNI por una gaseosa.
+    expect((await placeOrder(onlyCoke({ ageConfirmed: true }))).json().order.ageConfirmed).toBe(false);
   });
 
   it("«¿Con cuánto pagás?»: tiene que cubrir el total y queda en el pedido", async () => {

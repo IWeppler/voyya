@@ -1,4 +1,4 @@
-import { canRateUntil, ClaimReason, DeliveryRatingKind, ORDER_OUTCOME_LABELS, type OrderOutcome, OrderStatus } from "@pedilo/domain";
+import { AGE_CHECK_RESULTS, canRateUntil, ClaimReason, DeliveryRatingKind, ORDER_OUTCOME_LABELS, type OrderOutcome, OrderStatus } from "@pedilo/domain";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
@@ -130,6 +130,14 @@ const orderSchema = z.object({
     .describe("Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual"),
   cashPaysWithMinor: z.number().int().nullable().describe("Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037)"),
   ageConfirmed: z.boolean().describe("El cliente confirmó ser mayor de 18 (pedido con productos +18)"),
+  adult: z
+    .object({ amountMinor: z.number().int(), everything: z.boolean() })
+    .nullable()
+    .describe("Lo +18 del pedido (spec 001): cuánto vale y si no hay otra cosa; null si no tiene"),
+  ageCheck: z
+    .object({ result: z.enum(AGE_CHECK_RESULTS), by: z.enum(["COURIER", "MERCHANT"]), at: z.string() })
+    .nullable()
+    .describe("Control del DNI al entregar (spec 001). Nunca datos del documento"),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -304,7 +312,7 @@ const createOrderBody = z.object({
   ageConfirmed: z
     .boolean()
     .optional()
-    .describe("Confirma ser mayor de 18. 409 AGE_CONFIRMATION_REQUIRED si el pedido tiene productos +18 y falta"),
+    .describe("Confirma ser mayor de 18. Con productos +18: 409 BIRTH_DATE_REQUIRED sin fecha de nacimiento en la cuenta, UNDERAGE si es menor y AGE_CONFIRMATION_REQUIRED si falta esto"),
   scheduledFor: z.iso
     .datetime({ offset: true })
     .optional()
@@ -888,10 +896,14 @@ export const orderRoutes: FastifyPluginAsyncZod<{
       schema: {
         tags: ["orders"],
         summary: "Avanzar, rechazar o cancelar un pedido",
-        description: "Solo las acciones de `merchantOrderActions` (@pedilo/domain). Rechazar/cancelar exigen motivo.",
+        description: "Solo las acciones de `merchantOrderActions` (@pedilo/domain). Rechazar/cancelar exigen motivo. Entregar algo +18 exige `ageCheck` (409 AGE_CHECK_REQUIRED).",
         security,
         params: merchantParams.extend({ orderId: z.uuid() }),
-        body: z.object({ to: statusSchema, reason: z.string().trim().max(300).nullable().optional() }),
+        body: z.object({
+          to: statusSchema,
+          reason: z.string().trim().max(300).nullable().optional(),
+          ageCheck: z.enum(AGE_CHECK_RESULTS).nullable().optional().describe("Qué pasó con el DNI al entregar lo +18"),
+        }),
         response: { 200: merchantOrderSchema, ...errorResponses },
       },
     },
@@ -904,6 +916,7 @@ export const orderRoutes: FastifyPluginAsyncZod<{
         request.body.to,
         request.body.reason ?? null,
         authOf(request).userId,
+        request.body.ageCheck ?? null,
       );
     },
   );

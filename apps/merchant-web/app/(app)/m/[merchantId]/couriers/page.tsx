@@ -98,7 +98,7 @@ async function Couriers({ params }: Pick<Props, "params">) {
             ) : (
               <div className="flex items-center justify-between gap-3 text-sm">
                 <span className="font-medium">Lo llevás vos</span>
-                <TransitionButton merchantId={merchantId} orderId={o.id} to="DELIVERED" label="Entregado" />
+                <TransitionButton merchantId={merchantId} orderId={o.id} to="DELIVERED" label="Entregado" adult={o.adult} />
               </div>
             )}
           </DeliveryRow>

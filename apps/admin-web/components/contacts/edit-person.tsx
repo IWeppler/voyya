@@ -45,6 +45,12 @@ function EditForm({
           Es una cuenta de prueba
         </label>
       )}
+      {isTest !== undefined && (
+        <label className="flex items-center gap-2">
+          <input type="checkbox" name="resetBirthDate" className="size-4 accent-(--primary)" />
+          Borrar su fecha de nacimiento, para que la cargue bien en la app
+        </label>
+      )}
       {state.message && (
         <p role="alert" className="text-destructive">
           {state.message}

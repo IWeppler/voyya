@@ -1,4 +1,5 @@
 import {
+  isAlcoholicProduct,
   bestPromotion,
   type DiscountLine,
   DiscountType,
@@ -16,7 +17,7 @@ import { badRequest, conflict, notFound } from "../../lib/errors";
 import { mediaUrl } from "../../lib/media";
 import { type Actor, recordAudit } from "../audit/service";
 import { products } from "../menu/schema";
-import { productIdsOfMerchant } from "../menu/service";
+import { adultProductIds, productIdsOfMerchant } from "../menu/service";
 import { getMerchantAccess } from "../merchants/service";
 import type { EventChannel } from "../../lib/event-channel";
 import { platformPromotions, type PromotionImageStatus, type PromotionRow, promotionOfferStats, promotionProducts, promotionRedemptions, promotions } from "./schema";
@@ -79,6 +80,8 @@ export interface PublicOfferDto {
   endsAt: string | null;
   /** Imagen propia del comercio, solo si Voyya la aprobó (ADR 0103). */
   imageUrl: string | null;
+  /** Alcanza a algo +18 o lo nombra: solo la ven mayores (spec 001). */
+  ageRestricted: boolean;
 }
 
 const isLive = (p: PromotionRow, now: Date) =>
@@ -285,7 +288,7 @@ export async function updatePromotion(db: Db, merchantId: string, promotionId: s
 // Público: ofertas vigentes (los cupones no se publican)
 // ---------------------------------------------------------------------------
 
-type LiveOffer = { row: PromotionRow; productIds: string[] | null; productNames: string[] | null };
+type LiveOffer = { row: PromotionRow; productIds: string[] | null; productNames: string[] | null; ageRestricted: boolean };
 
 /** Vigentes y con algo para pedir: si todos sus productos están sin stock, no se muestra (ADR 0128). */
 async function visibleOffers(db: DbOrTx, by: { merchantIds: string[] } | { ids: string[] }, now: Date): Promise<LiveOffer[]> {
@@ -330,12 +333,14 @@ async function liveOffers(db: DbOrTx, by: { merchantIds: string[] } | { ids: str
           (p) => [p.id, p.name] as const,
         ),
   );
+  const adultIds = await adultProductIds(db, { ids });
   return rows.map((row) => {
     const productIds = row.allProducts ? null : (prods.get(row.id) ?? []);
     const productNames = productIds
       ? productIds.flatMap((id) => (names.has(id) ? [names.get(id)!] : [])).sort((a, b) => a.localeCompare(b, "es"))
       : null;
-    return { row, productIds, productNames };
+    const ageRestricted = isAlcoholicProduct(row.title) || (productIds ?? []).some((id) => adultIds.has(id));
+    return { row, productIds, productNames, ageRestricted };
   });
 }
 
@@ -352,6 +357,7 @@ const toPublic = (o: LiveOffer): PublicOfferDto => ({
   maxDiscountMinor: o.row.maxDiscountMinor,
   endsAt: o.row.endsAt?.toISOString() ?? null,
   imageUrl: o.row.imageStatus === "APPROVED" ? mediaUrl(o.row.imagePath) : null,
+  ageRestricted: o.ageRestricted,
 });
 
 /** Ofertas vigentes de un comercio (menú público). */
@@ -363,8 +369,8 @@ export async function listPublicOffers(db: DbOrTx, merchantId: string, now = new
  * La oferta más llamativa de cada comercio, para el listado y el banner del inicio: el mayor
  * porcentaje, o el mayor monto si no hay porcentajes.
  */
-export async function headlineOffers(db: DbOrTx, merchantIds: string[], now = new Date()): Promise<Map<string, PublicOfferDto>> {
-  const offers = await visibleOffers(db, { merchantIds }, now);
+export async function headlineOffers(db: DbOrTx, merchantIds: string[], adult = false, now = new Date()): Promise<Map<string, PublicOfferDto>> {
+  const offers = (await visibleOffers(db, { merchantIds }, now)).filter((o) => adult || !o.ageRestricted);
   // Porcentajes y N×M (un 2x1 cuenta como 50%) antes que los montos fijos.
   const score = (p: PromotionRow) =>
     p.discountType === DiscountType.PERCENT

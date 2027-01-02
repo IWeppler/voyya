@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
 
-import { fromPriceMinor, isAlcoholicProduct, isProhibitedProduct, MenuLimits, MerchantStatus, needsPrice, PROHIBITED_PRODUCT_MESSAGE, validateMenuProduct } from "@pedilo/domain";
+import { ALCOHOL_CATEGORY_SLUGS, fromPriceMinor, isAdultProduct, isAlcoholicProduct, isProhibitedProduct, MenuLimits, MerchantStatus, needsPrice, PROHIBITED_PRODUCT_MESSAGE, validateMenuProduct } from "@pedilo/domain";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, not, notInArray, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { groupBy } from "../../lib/group-by";
 import { AppError, badRequest, conflict, ErrorCode, notFound } from "../../lib/errors";
 import { media, mediaUrl, photoPath, processPhoto } from "../../lib/media";
 import { type Actor, recordAudit } from "../audit/service";
+import { categories } from "../catalog/schema";
 import { categoryBranchIds, getCategory } from "../catalog/service";
 import { findApprovedMerchantBySlug, getMerchantAccess, type PublicMerchantDto } from "../merchants/service";
 import {
@@ -70,7 +72,7 @@ export interface ProductDto {
   /** Precio "desde" para listados (variante disponible más barata o precio del producto). */
   fromPriceMinor: number;
   available: boolean;
-  /** Solo mayores de 18 (alcohol, ADR 0037). */
+  /** Solo mayores de 18 (alcohol, ADR 0037): marcado por el comercio o detectado, también en lo que trae un combo (spec 001). */
   ageRestricted: boolean;
   active: boolean;
   sortOrder: number;
@@ -104,6 +106,8 @@ export interface PublicMenuSectionDto {
 export interface PublicMerchantMenuDto {
   merchant: PublicMerchantDto;
   sections: PublicMenuSectionDto[];
+  /** Vende algo +18, aunque no venga en `sections` (spec 001). */
+  hasAdultProducts: boolean;
 }
 
 const toSectionDto = (s: MenuSectionRow): SectionDto => ({
@@ -118,6 +122,7 @@ function assemble(
   variants: ProductVariantRow[],
   groups: ModifierGroupRow[],
   mods: ModifierRow[],
+  alcoholCategories: ReadonlySet<string>,
 ): ProductDto[] {
   const bySort = <T extends { sortOrder: number }>(a: T, b: T) => a.sortOrder - b.sortOrder;
   return rows.map((p) => {
@@ -153,7 +158,7 @@ function assemble(
       priceMinor: p.priceMinor,
       fromPriceMinor: fromPriceMinor({ priceMinor: p.priceMinor, variants: vs }),
       available: p.available,
-      ageRestricted: p.ageRestricted,
+      ageRestricted: adultRow(p, alcoholCategories),
       active: p.active,
       sortOrder: p.sortOrder,
       imageUrl: mediaUrl(p.imagePath),
@@ -165,6 +170,18 @@ function assemble(
       updatedAt: p.updatedAt.toISOString(),
     };
   });
+}
+
+/** Se calcula al leer: vale para lo ya cargado y no depende de lo que tilde el comercio (spec 001). */
+const adultRow = (p: Pick<ProductRow, "ageRestricted" | "name" | "categoryId">, alcoholCategories: ReadonlySet<string>) =>
+  isAdultProduct({ marked: p.ageRestricted, name: p.name, alcoholCategory: p.categoryId !== null && alcoholCategories.has(p.categoryId) });
+
+async function alcoholCategoryIds(db: DbOrTx): Promise<ReadonlySet<string>> {
+  const rows = await db
+    .select({ id: categories.id })
+    .from(categories)
+    .where(and(eq(categories.kind, "PRODUCT"), inArray(categories.slug, [...ALCOHOL_CATEGORY_SLUGS])));
+  return new Set(rows.map((r) => r.id));
 }
 
 async function loadProducts(db: DbOrTx, merchantId: string, productIds?: string[]): Promise<ProductDto[]> {
@@ -179,18 +196,26 @@ async function loadProducts(db: DbOrTx, merchantId: string, productIds?: string[
     .orderBy(asc(products.sortOrder), asc(products.name));
   const ids = rows.map((r) => r.id);
   if (ids.length === 0) return [];
-  const [variants, groups] = await Promise.all([
+  const [variants, groups, alcoholCategories] = await Promise.all([
     db.select().from(productVariants).where(inArray(productVariants.productId, ids)),
     db.select().from(modifierGroups).where(inArray(modifierGroups.productId, ids)),
+    alcoholCategoryIds(db),
   ]);
   const mods = groups.length
     ? await db.select().from(modifiers).where(inArray(modifiers.groupId, groups.map((g) => g.id)))
     : [];
-  const list = assemble(rows, variants, groups, mods);
+  const list = assemble(rows, variants, groups, mods, alcoholCategories);
   const combos = await db.select().from(comboItems).where(inArray(comboItems.comboProductId, ids)).orderBy(asc(comboItems.sortOrder));
   if (combos.length === 0) return list;
   const parts = await db
-    .select({ id: products.id, name: products.name, active: products.active, available: products.available })
+    .select({
+      id: products.id,
+      name: products.name,
+      active: products.active,
+      available: products.available,
+      ageRestricted: products.ageRestricted,
+      categoryId: products.categoryId,
+    })
     .from(products)
     .where(inArray(products.id, [...new Set(combos.map((c) => c.componentProductId))]));
   const byId = new Map(parts.map((p) => [p.id, p]));
@@ -201,8 +226,47 @@ async function loadProducts(db: DbOrTx, merchantId: string, productIds?: string[
         const part = byId.get(c.componentProductId)!;
         return { productId: part.id, name: part.name, quantity: c.quantity, available: part.active && part.available };
       });
-    return items.length ? { ...p, comboItems: items } : p;
+    if (!items.length) return p;
+    return { ...p, comboItems: items, ageRestricted: p.ageRestricted || items.some((i) => adultRow(byId.get(i.productId)!, alcoholCategories)) };
   });
+}
+
+/**
+ * El producto como lo ve quien no dijo ser mayor (spec 001): null si es +18; si solo lo son algunas
+ * opciones, sin ellas; y null también si sin ellas no queda qué elegir. Sin cambios, devuelve el mismo objeto.
+ */
+function withoutAlcohol(p: ProductDto): ProductDto | null {
+  if (p.ageRestricted) return null;
+  const variants = p.variants.filter((v) => !isAlcoholicProduct(v.name));
+  const groups = p.modifierGroups.map((g) => ({ ...g, modifiers: g.modifiers.filter((m) => !isAlcoholicProduct(m.name)) }));
+  const same = variants.length === p.variants.length && groups.every((g, i) => g.modifiers.length === p.modifierGroups[i]!.modifiers.length);
+  if (same) return p;
+  if (p.variants.length > 0 && variants.length === 0) return null;
+  if (groups.some((g) => g.modifiers.reduce((n, m) => n + m.maxQuantity, 0) < g.minSelect)) return null;
+  return { ...p, variants, modifierGroups: groups.filter((g) => g.modifiers.length > 0), fromPriceMinor: fromPriceMinor({ priceMinor: p.priceMinor, variants }) };
+}
+
+/** Cuáles de esos productos son +18, también por lo que trae el combo. */
+export async function adultProductIds(db: DbOrTx, by: { ids: string[] } | { merchantIds: string[] }): Promise<Set<string>> {
+  const target = "ids" in by ? by.ids : by.merchantIds;
+  if (target.length === 0) return new Set();
+  const condition = inArray("ids" in by ? products.id : products.merchantId, target);
+  const fields = { id: products.id, name: products.name, ageRestricted: products.ageRestricted, categoryId: products.categoryId };
+  const part = alias(products, "part");
+  const [rows, parts, alcoholCategories] = await Promise.all([
+    db.select(fields).from(products).where(condition),
+    db
+      .select({ comboId: comboItems.comboProductId, name: part.name, ageRestricted: part.ageRestricted, categoryId: part.categoryId })
+      .from(comboItems)
+      .innerJoin(products, eq(products.id, comboItems.comboProductId))
+      .innerJoin(part, eq(part.id, comboItems.componentProductId))
+      .where(condition),
+    alcoholCategoryIds(db),
+  ]);
+  return new Set([
+    ...rows.filter((r) => adultRow(r, alcoholCategories)).map((r) => r.id),
+    ...parts.filter((r) => adultRow(r, alcoholCategories)).map((r) => r.comboId),
+  ]);
 }
 
 /** Un combo se vende solo si él y todo lo que trae están disponibles (ADR 0046). */
@@ -277,7 +341,7 @@ export async function getMerchantMenu(db: Db, merchantId: string, userId: string
  * Menú público de un comercio aprobado: secciones activas con sus productos activos
  * (los pausados aparecen con `available: false`). Sin sección → "Otros", al final.
  */
-export async function getPublicMerchantMenu(db: Db, slug: string): Promise<PublicMerchantMenuDto> {
+export async function getPublicMerchantMenu(db: Db, slug: string, adult = false): Promise<PublicMerchantMenuDto> {
   const merchant = await findApprovedMerchantBySlug(db, slug);
   if (!merchant) throw notFound("Comercio");
 
@@ -289,8 +353,10 @@ export async function getPublicMerchantMenu(db: Db, slug: string): Promise<Publi
       .orderBy(asc(menuSections.sortOrder), asc(menuSections.name)),
     loadProducts(db, merchant.id),
   ]);
-  const visible = productList
-    .filter((p) => p.active && !(needsPrice(p) && !p.available))
+  const listed = productList.filter((p) => p.active && !(needsPrice(p) && !p.available));
+  const forAll = listed.flatMap((p) => withoutAlcohol(p) ?? []);
+  const hasAdultProducts = forAll.length !== listed.length || forAll.some((p, i) => p !== listed[i]);
+  const visible = (adult ? listed : forAll)
     .map(sellable)
     .map(({ active: _a, sortOrder: _s, barcode: _b, createdAt: _c, updatedAt: _u, ...rest }) => rest);
 
@@ -300,7 +366,7 @@ export async function getPublicMerchantMenu(db: Db, slug: string): Promise<Publi
   // Los productos de secciones desactivadas se ocultan; los que no tienen sección van a "Otros".
   const unsectioned = visible.filter((p) => p.sectionId === null);
   if (unsectioned.length > 0) result.push({ id: null, name: "Otros", products: unsectioned });
-  return { merchant, sections: result };
+  return { merchant, sections: result, hasAdultProducts };
 }
 
 /**
@@ -740,8 +806,9 @@ export async function countAvailableProducts(db: DbOrTx, merchantId: string): Pr
   return rows.length;
 }
 
-export async function merchantIdsSellingCategory(db: DbOrTx, ...categoryIds: string[]): Promise<string[]> {
-  const branch = await categoryBranchIds(db, ...categoryIds);
+export async function merchantIdsSellingCategory(db: DbOrTx, categoryIds: string[], adult = false): Promise<string[]> {
+  const hidden = adult ? new Set<string>() : await alcoholCategoryIds(db);
+  const branch = (await categoryBranchIds(db, ...categoryIds)).filter((id) => !hidden.has(id));
   if (branch.length === 0) return [];
   const rows = await db
     .selectDistinct({ merchantId: products.merchantId })
@@ -751,7 +818,7 @@ export async function merchantIdsSellingCategory(db: DbOrTx, ...categoryIds: str
 }
 
 /** Tipos de producto que vende hoy cada comercio, para las subcategorías del inicio (ADR 0130). */
-export async function productCategoriesByMerchant(db: DbOrTx, merchantIds: string[]): Promise<Map<string, string[]>> {
+export async function productCategoriesByMerchant(db: DbOrTx, merchantIds: string[], adult = false): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   if (merchantIds.length === 0) return out;
   const rows = await db
@@ -759,7 +826,8 @@ export async function productCategoriesByMerchant(db: DbOrTx, merchantIds: strin
     .from(products)
     .where(and(inArray(products.merchantId, merchantIds), isNotNull(products.categoryId), eq(products.active, true), eq(products.available, true)))
     .orderBy(asc(products.merchantId), asc(products.categoryId));
-  for (const { merchantId, categoryId } of rows) out.set(merchantId, [...(out.get(merchantId) ?? []), categoryId!]);
+  const hidden = adult ? new Set<string>() : await alcoholCategoryIds(db);
+  for (const { merchantId, categoryId } of rows) if (!hidden.has(categoryId!)) out.set(merchantId, [...(out.get(merchantId) ?? []), categoryId!]);
   return out;
 }
 
@@ -780,13 +848,15 @@ export interface CityDishDto {
 export interface CityProductDto extends Omit<CityDishDto, "imageUrl"> {
   imageUrl: string | null;
   categoryId: string | null;
+  ageRestricted: boolean;
 }
 
-/** De esos productos, los que hoy se pueden pedir en la ciudad, tengan o no foto. */
+/** De esos productos, los que hoy se pueden pedir en la ciudad, tengan o no foto. Sin `adult`, lo +18 no viene (spec 001). */
 export async function listCityOrderableProducts(
   db: DbOrTx,
   cityMerchants: Array<{ id: string; slug: string; displayName: string; openNow: boolean }>,
   productIds: string[],
+  adult = false,
 ): Promise<CityProductDto[]> {
   if (!cityMerchants.length || !productIds.length) return [];
   const rows = await db.select({ product: products }).from(products)
@@ -794,28 +864,36 @@ export async function listCityOrderableProducts(
     .where(and(inArray(products.id, productIds), inArray(products.merchantId, cityMerchants.map((merchant) => merchant.id)),
       eq(products.active, true), eq(products.available, true), or(isNull(products.sectionId), eq(menuSections.active, true))));
   if (!rows.length) return [];
-  const variants = await db.select({ productId: productVariants.productId, name: productVariants.name,
-    priceMinor: productVariants.priceMinor, available: productVariants.available }).from(productVariants)
-    .where(inArray(productVariants.productId, rows.map(({ product }) => product.id)));
+  const ids = rows.map(({ product }) => product.id);
+  const [variants, adultIds] = await Promise.all([
+    db.select({ productId: productVariants.productId, name: productVariants.name,
+      priceMinor: productVariants.priceMinor, available: productVariants.available }).from(productVariants)
+      .where(inArray(productVariants.productId, ids)),
+    adultProductIds(db, { ids }),
+  ]);
   const byProduct = new Map<string, typeof variants>();
+  const hasVariants = new Set(variants.map((variant) => variant.productId));
   for (const variant of variants) {
+    if (!adult && isAlcoholicProduct(variant.name)) continue;
     const list = byProduct.get(variant.productId) ?? [];
     list.push(variant);
     byProduct.set(variant.productId, list);
   }
   const byMerchant = new Map(cityMerchants.map((merchant) => [merchant.id, merchant]));
   return rows.flatMap(({ product }) => {
+    const ageRestricted = adultIds.has(product.id);
+    if (ageRestricted && !adult) return [];
     const choices = byProduct.get(product.id) ?? [];
-    if (choices.length && !choices.some((variant) => variant.available)) return [];
+    if (hasVariants.has(product.id) && !choices.some((variant) => variant.available)) return [];
     const merchant = byMerchant.get(product.merchantId)!;
     const prices = new Set(choices.filter((variant) => variant.available).map((variant) => variant.priceMinor));
-    return [{ priceFrom: prices.size > 1, productId: product.id, name: product.name, imageUrl: mediaUrl(product.imagePath), categoryId: product.categoryId,
+    return [{ priceFrom: prices.size > 1, productId: product.id, name: product.name, imageUrl: mediaUrl(product.imagePath), categoryId: product.categoryId, ageRestricted,
       fromPriceMinor: fromPriceMinor({ priceMinor: product.priceMinor, variants: choices }),
       merchant: { slug: merchant.slug, name: merchant.displayName, openNow: merchant.openNow } }];
   });
 }
 
-/** Los primeros productos con foto de cada comercio, para la tarjeta de los potenciados (ADR 0140). */
+/** Los primeros productos con foto de cada comercio, para la tarjeta de los potenciados (ADR 0140). Nunca alcohol: es publicidad y ahí no entra la leyenda (spec 001). */
 export async function showcaseProducts(
   db: DbOrTx,
   cityMerchants: Array<{ id: string; slug: string; displayName: string; openNow: boolean }>,
@@ -851,6 +929,7 @@ export async function listCityProductIndex(
   db: DbOrTx,
   cityMerchants: Array<{ id: string; slug: string; displayName: string; openNow: boolean }>,
   limit = CITY_PRODUCT_INDEX_LIMIT,
+  adult = false,
 ): Promise<CityProductDto[]> {
   if (cityMerchants.length === 0) return [];
   const ordered = [...cityMerchants].sort((a, b) => Number(b.openNow) - Number(a.openNow));
@@ -867,7 +946,7 @@ export async function listCityProductIndex(
       ),
     )
     .limit(limit * 2);
-  const found = await listCityOrderableProducts(db, ordered, rows.map((r) => r.id));
+  const found = await listCityOrderableProducts(db, ordered, rows.map((r) => r.id), adult);
   const rank = new Map(ordered.map((m, index) => [m.slug, index]));
   return found.sort((a, b) => (rank.get(a.merchant.slug) ?? 0) - (rank.get(b.merchant.slug) ?? 0)).slice(0, limit);
 }
@@ -900,8 +979,11 @@ export async function listCityDishes(
   cityMerchants: Array<{ id: string; slug: string; displayName: string; openNow: boolean }>,
   limit = 12,
   ratings: ReadonlyMap<string, { average: number }> = new Map(),
+  adult = false,
 ): Promise<CityDishDto[]> {
   if (cityMerchants.length === 0) return [];
+  // Antes de elegir, para que lo +18 no le saque el lugar a otro plato.
+  const hidden = adult ? [] : [...(await adultProductIds(db, { merchantIds: cityMerchants.map((m) => m.id) }))];
   // Como mucho `limit` por comercio: con uno solo en la ciudad alcanzan para llenar la lista.
   const ranked = db
     .select({
@@ -919,6 +1001,7 @@ export async function listCityDishes(
         eq(products.active, true),
         eq(products.available, true),
         isNotNull(products.imagePath),
+        hidden.length ? notInArray(products.id, hidden) : undefined,
       ),
     )
     .as("ranked");

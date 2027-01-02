@@ -29,7 +29,7 @@ export async function updateCustomer(userId: string, _prev: FormState, formData:
     await adminCall((api) =>
       api.PATCH("/v1/admin/customers/{userId}", {
         params: { path: { userId } },
-        body: { name: text(formData, "name"), phone: text(formData, "phone"), isTest: formData.has("isTest") },
+        body: { name: text(formData, "name"), phone: text(formData, "phone"), isTest: formData.has("isTest"), resetBirthDate: formData.has("resetBirthDate") },
       }),
     );
   } catch (err) {

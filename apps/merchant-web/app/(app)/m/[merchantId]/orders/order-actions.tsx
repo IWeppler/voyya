@@ -1,7 +1,7 @@
 "use client";
 
 import type { OrderStatus } from "@pedilo/api-client";
-import { type FulfillmentType, type MerchantOrderAction, orderStatusAfterAction } from "@pedilo/domain";
+import { type AdultPart, type FulfillmentType, type MerchantOrderAction, orderStatusAfterAction } from "@pedilo/domain";
 import { MoreH as Ellipsis, Loader as LoaderCircle } from "reicon-react";
 import { posthog } from "@/lib/posthog";
 import { type ReactNode, useState } from "react";
@@ -13,10 +13,13 @@ import { printOrder, readPrintSettings } from "@/lib/print";
 
 import { useBoardAction, useRunAction } from "../order-alerts";
 import { transitionOrder } from "./actions";
+import { AgeCheckForm } from "./age-check";
 import { useOrderMoves } from "./board";
 
 /** Destinos raros y destructivos: van al menú «⋯», no al lado de la acción de todos los días. */
 const IN_MENU: string[] = ["CANCELLED", "DELIVERY_FAILED"];
+/** Entregarlo en mano: con algo +18 hay que contestar por el DNI. */
+const HANDS_OVER: string[] = ["PICKED_UP", "DELIVERED"];
 
 /**
  * Acciones de un pedido. Una sola principal, de ancho completo, para lo que sigue; abajo las
@@ -34,6 +37,7 @@ export function OrderActions({
   cancelLockedHint,
   extra,
   printOn,
+  adult,
 }: {
   merchantId: string;
   orderId: string;
@@ -41,6 +45,8 @@ export function OrderActions({
   fulfillment: FulfillmentType;
   scheduled: boolean;
   actions: MerchantOrderAction[];
+  /** Lo +18 del pedido; null si no tiene. */
+  adult: AdultPart | null;
   /** Al pasar a este estado sale lo que el equipo eligió imprimir (aceptar, o empezar un programado). */
   printOn?: OrderStatus;
   /** Otra cosa de la tarjeta es lo principal (pedir repartidor): la acción pasa a secundaria con este texto. */
@@ -51,6 +57,7 @@ export function OrderActions({
   extra?: ReactNode;
 }) {
   const [withReason, setWithReason] = useState<MerchantOrderAction | null>(null);
+  const [handingOver, setHandingOver] = useState<OrderStatus | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const { move, movingTo, errorFor } = useOrderMoves();
   const runAction = useRunAction();
@@ -67,6 +74,10 @@ export function OrderActions({
   /** La acción de todos los días: la tarjeta se mueve ya y se guarda de fondo. */
   const advance = (action: MerchantOrderAction) => {
     const to = action.to;
+    if (adult && HANDS_OVER.includes(to)) {
+      setHandingOver(to);
+      return;
+    }
     move({ orderId, from: status, to: orderStatusAfterAction(to, fulfillment, scheduled) }, async () => {
       const result = await runAction(() => transitionOrder(merchantId, orderId, to, {}, new FormData()));
       if ("saved" in result && result.saved) {
@@ -85,6 +96,10 @@ export function OrderActions({
 
   if (withReason) {
     return <ReasonForm merchantId={merchantId} orderId={orderId} action={withReason} onCancel={() => setWithReason(null)} />;
+  }
+
+  if (adult && handingOver && actions.some((a) => a.to === handingOver)) {
+    return <AgeCheckForm merchantId={merchantId} orderId={orderId} to={handingOver} adult={adult} onCancel={() => setHandingOver(null)} />;
   }
 
   const primary = actions.find((a) => a.tone === "primary");

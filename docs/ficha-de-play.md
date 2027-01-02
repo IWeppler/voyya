@@ -57,7 +57,7 @@ TAMBIÉN PODÉS
 
 Podés mirar los comercios sin registrarte. Para pedir necesitás una cuenta, que se puede eliminar desde la app.
 
-Algunos comercios venden productos para mayores de 18 años. Al pedirlos hay que confirmar la edad, y te pueden pedir el DNI en la entrega.
+Algunos comercios venden productos para mayores de 18 años. Se ven solo si cargaste tu fecha de nacimiento y sos mayor. Quien recibe tiene que mostrar el DNI: si no, esos productos no se entregan.
 ```
 
 ## Voyya Repartidor
@@ -152,7 +152,7 @@ Las preguntas cambian según lo que se va contestando. Los hechos para responder
 | ¿Los usuarios interactúan? | Sí: chat del pedido, con denuncia y bloqueo | Sí: chat del envío, con denuncia y bloqueo |
 | ¿Se comparte la ubicación con otros usuarios? | Sí: la dirección de entrega, con el comercio y el repartidor | Sí: durante un envío, con el comercio y el cliente |
 | ¿Se venden productos digitales? | No: solo productos físicos | No |
-| ¿Alcohol u otros productos con edad mínima? | Sí: algunos comercios los venden, con aviso +18 y confirmación | Puede transportarlos; se avisa que hay que pedir el DNI |
+| ¿Alcohol u otros productos con edad mínima? | Sí: algunos comercios los venden. Ocultos hasta cargar la fecha de nacimiento de un mayor; se controla el DNI al entregar | Puede transportarlos; la app pide confirmar que se vio el DNI |
 
 ## Falta de tu lado
 

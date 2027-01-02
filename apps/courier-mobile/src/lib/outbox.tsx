@@ -1,5 +1,5 @@
 import { ApiError, unwrap } from "@pedilo/api-client";
-import { type DeliveryStatus, isRetryableStatus, queueAfterRejection } from "@pedilo/domain";
+import { type AgeCheckResult, type DeliveryStatus, isRetryableStatus, queueAfterRejection } from "@pedilo/domain";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
@@ -25,6 +25,8 @@ export interface PendingAction {
   reason: string | null;
   /** PIN de entrega que dio el cliente (solo para «entregado»). */
   pin?: string | null;
+  /** Qué pasó con el DNI, si lleva algo +18. Nunca datos del documento. */
+  ageCheck?: AgeCheckResult | null;
   createdAt: string;
 }
 
@@ -32,7 +34,7 @@ interface OutboxValue {
   pending: PendingAction[];
   /** Último rechazo del servidor (PIN mal, reparto cancelado…). Queda hasta cerrarlo o volver a intentar. */
   rejected: { action: PendingAction; message: string } | null;
-  enqueue: (deliveryId: string, to: DeliveryStatus, reason?: string | null, pin?: string | null) => Promise<void>;
+  enqueue: (deliveryId: string, to: DeliveryStatus, reason?: string | null, pin?: string | null, ageCheck?: AgeCheckResult | null) => Promise<void>;
   flush: () => Promise<void>;
   dismissRejected: () => void;
 }
@@ -80,7 +82,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
           await unwrap(
             api.POST("/v1/courier/deliveries/{deliveryId}/status", {
               params: { path: { deliveryId: action.deliveryId } },
-              body: { to: action.to, reason: action.reason, eventId: action.eventId, ...(action.pin && { pin: action.pin }) },
+              body: { to: action.to, reason: action.reason, eventId: action.eventId, ...(action.pin && { pin: action.pin }), ...(action.ageCheck && { ageCheck: action.ageCheck }) },
             }),
           );
           track("courier_delivery_status_changed", {
@@ -146,10 +148,10 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   }, [pending.length, flush]);
 
   const enqueue = useCallback(
-    async (deliveryId: string, to: DeliveryStatus, reason: string | null = null, pin: string | null = null) => {
+    async (deliveryId: string, to: DeliveryStatus, reason: string | null = null, pin: string | null = null, ageCheck: AgeCheckResult | null = null) => {
       // Un nuevo intento reemplaza el aviso del anterior (p. ej. un PIN mal escrito).
       setRejected((r) => (r?.action.deliveryId === deliveryId ? null : r));
-      await persist([...queue.current, { eventId: newEventId(), deliveryId, to, reason, pin, createdAt: new Date().toISOString() }]);
+      await persist([...queue.current, { eventId: newEventId(), deliveryId, to, reason, pin, ageCheck, createdAt: new Date().toISOString() }]);
       await flush();
     },
     [persist, flush],

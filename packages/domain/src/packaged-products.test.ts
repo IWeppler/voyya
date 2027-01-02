@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isAlcoholicProduct, isDrinkKind, packagedKind } from "./packaged-products";
+import { isAdultProduct, isAdultSelection, isAlcoholicProduct, isDrinkKind, packagedKind } from "./packaged-products";
 
 // Nombres tal como vienen del catálogo maestro.
 describe("tipo de un producto envasado por su nombre (ADR 0133)", () => {
@@ -36,4 +36,23 @@ describe("tipo de un producto envasado por su nombre (ADR 0133)", () => {
     "%s la puede comprar cualquiera",
     (name) => expect(isAlcoholicProduct(name)).toBe(false),
   );
+});
+
+describe("mayores de 18 (spec 001)", () => {
+  const product = { marked: false, name: "Pizza muzzarella", alcoholCategory: false };
+
+  it("destildarlo no alcanza si el nombre o el tipo dicen que es alcohol", () => {
+    expect(isAdultProduct(product)).toBe(false);
+    expect(isAdultProduct({ ...product, marked: true })).toBe(true);
+    expect(isAdultProduct({ ...product, name: "Fernet 750" })).toBe(true);
+    expect(isAdultProduct({ ...product, name: "Andes rubia 473", alcoholCategory: true })).toBe(true);
+    expect(isAdultProduct({ ...product, name: "Quilmes sin alcohol", alcoholCategory: true })).toBe(false);
+  });
+
+  it("depende de lo que se elija, no de lo que se podría elegir", () => {
+    expect(isAdultSelection(false, ["Grande", "Coca-Cola"])).toBe(false);
+    expect(isAdultSelection(false, [null, "Cerveza"])).toBe(true);
+    expect(isAdultSelection(false, ["Cerveza sin alcohol"])).toBe(false);
+    expect(isAdultSelection(true, [])).toBe(true);
+  });
 });

@@ -83,7 +83,7 @@ export async function listAdSubjects(db: Db, merchantId: string, userId: string,
     offerImages(db, offers),
     productsOf(db, offers.map((o) => o.id)),
     publicOffersByMerchant(db, [merchantId], now),
-    listCityOrderableProducts(db, [shop], items.map((p) => p.id)),
+    listCityOrderableProducts(db, [shop], items.map((p) => p.id), true),
   ]);
   const byId = new Map(orderable.map((p) => [p.productId, p]));
   const merchantName = merchant!.name;

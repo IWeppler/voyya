@@ -10,7 +10,7 @@ import { Photo } from "@/components/photo";
 import { categoryIcon, Icon, type IconName } from "@/components/icon";
 import { OfferTicket } from "@/components/offer-ticket";
 import { Badge, ErrorState, Loading } from "@/components/ui";
-import { trackCampaign, useMerchantCategories, useMerchantMenu } from "@/lib/api";
+import { trackCampaign, useAge, useMerchantCategories, useMerchantMenu } from "@/lib/api";
 import { type CartLine, useCart } from "@/lib/cart";
 import { addedDiscount, productTicket, type ProductOffer } from "@/lib/product-offer";
 import { useDesktop } from "@/lib/screen-width";
@@ -31,6 +31,7 @@ export default function ProductScreen() {
   const { cart } = useCart();
   const editing = lineKey ? cart?.lines.find((l) => l.key === lineKey) : undefined;
   const menu = useMerchantMenu(slug);
+  const age = useAge();
   const categories = useMerchantCategories();
   const product = useMemo(
     () => menu.data?.sections.flatMap((s) => s.products).find((p) => p.id === productId),
@@ -45,9 +46,13 @@ export default function ProductScreen() {
   if (!product) {
     // Un corte no es lo mismo que un producto o un comercio que ya no está (404).
     const gone = menu.error instanceof ApiError && menu.error.status === 404;
+    // Un link a algo +18 sin haber indicado la edad: se dice, sin nombrar qué es (spec 001).
+    const mayBeAdult = Boolean(menu.data?.hasAdultProducts) && age === "unknown";
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: t.background }}>
-        {menu.data || gone ? (
+        {mayBeAdult ? (
+          <ErrorState message="Este producto ya no está disponible o es solo para mayores de 18." onRetry={() => router.push("/age")} retryLabel="Indicar mi edad" />
+        ) : menu.data || gone ? (
           <ErrorState message="Este producto ya no está disponible." onRetry={gone ? () => router.replace("/") : close} retryLabel={gone ? "Ver comercios" : "Ver el comercio"} />
         ) : (
           <ErrorState message="No pudimos cargar este producto. Revisá tu conexión." onRetry={() => void menu.refetch()} />
@@ -236,7 +241,7 @@ function ProductDetail({
             {product.ageRestricted && (
               <View style={styles.ageNote}>
                 <Badge label="+18" />
-                <Text style={[styles.description, { color: t.muted, flex: 1 }]}>Solo para mayores de 18. Al recibirlo te pueden pedir el DNI.</Text>
+                <Text style={[styles.description, { color: t.muted, flex: 1 }]}>Solo para mayores de 18. Al recibirlo te van a pedir el DNI.</Text>
               </View>
             )}
             {!product.available && <Badge label="Sin stock por ahora" tone="danger" />}

@@ -231,7 +231,7 @@ export async function enqueueNotification(
 /** Alerta a los navegadores del admin. Con `orderId` y `merchantId` si es de un pedido. */
 export async function enqueueAdminAlert(
   tx: DbOrTx,
-  n: { kind: "REFUND_BLOCKED" | "PAYMENT_REVERSED" | "PUSH_FAILING"; merchantId?: string; orderId?: string; payload: PushPayload },
+  n: { kind: "REFUND_BLOCKED" | "PAYMENT_REVERSED" | "PUSH_FAILING" | "AGE_CHECK_REFUSED"; merchantId?: string; orderId?: string; payload: PushPayload },
 ): Promise<void> {
   await tx.insert(notificationOutbox).values({ ...n, audience: NotificationAudience.ADMIN });
 }

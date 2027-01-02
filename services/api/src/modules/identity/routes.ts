@@ -12,6 +12,7 @@ import {
   deleteCustomerAddress,
   getCustomerProfile,
   saveCustomerProfile,
+  setCustomerBirthDate,
   setCustomerAnalyticsOptOut,
   updateCustomerAddress,
 } from "./service";
@@ -48,6 +49,7 @@ const customerProfileSchema = z.object({
   displayName: z.string(),
   phone: z.string(),
   email: z.string().nullable().describe("El de la cuenta (Google, Apple o email)"),
+  birthDate: z.string().nullable().describe("AAAA-MM-DD. null = no la cargó: no ve productos para mayores de 18"),
   analyticsOptOut: z.boolean().describe("«No compartir datos de uso» (backlog 19.7)"),
   addresses: z.array(customerAddressSchema).describe("Direcciones guardadas (ADR 0034): Casa, Trabajo y otras, hasta 5"),
 });
@@ -122,6 +124,22 @@ export const identityRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: Ac
       },
     },
     (request) => saveCustomerProfile(db, authOf(request), request.body),
+  );
+
+  app.put(
+    "/customer/me/birth-date",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["customers"],
+        summary: "Cargar mi fecha de nacimiento",
+        description: "Para ver y pedir productos para mayores de 18. Se carga una vez: 409 BIRTH_DATE_SET si ya hay otra (la corrige soporte). 404 sin perfil.",
+        security,
+        body: z.object({ birthDate: z.iso.date() }),
+        response: { 200: customerProfileSchema, ...errorResponses },
+      },
+    },
+    (request) => setCustomerBirthDate(db, authOf(request), request.body.birthDate),
   );
 
   app.put(

@@ -1,4 +1,5 @@
 import {
+  isAlcoholicProduct,
   type CampaignPhase,
   campaignPhase,
   campaignShowsNow,
@@ -413,13 +414,15 @@ export interface MomentDto {
   subtitle: string | null;
   imageUrl: string | null;
   sponsorName: string | null;
+  /** Campaña con algo +18: se muestra con la leyenda (spec 001). */
+  ageRestricted: boolean;
   products: Awaited<ReturnType<typeof listCityOrderableProducts>>;
   merchants: MomentMerchant[];
 }
 
 /** Productos en el orden pedido, solo si se pueden pedir ahora (comercio abierto, con stock). */
-async function orderable(db: DbOrTx, open: CityMerchantDto[], ids: string[]) {
-  const list = await listCityOrderableProducts(db, open, ids);
+async function orderable(db: DbOrTx, open: CityMerchantDto[], ids: string[], adult: boolean) {
+  const list = await listCityOrderableProducts(db, open, ids, adult);
   const byId = new Map(list.map((p) => [p.productId, p]));
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
@@ -430,7 +433,7 @@ async function orderable(db: DbOrTx, open: CityMerchantDto[], ids: string[]) {
  * o el clima lo piden (ADR 0120). Solo comercios abiertos: nada de lo que
  * se muestra queda sin poder pedirse. null si no hay nada que mostrar.
  */
-export async function cityMoment(db: Db, citySlug: string, now = new Date(), weather: Weather | null = currentWeather(citySlug, now)): Promise<MomentDto | null | undefined> {
+export async function cityMoment(db: Db, citySlug: string, now = new Date(), weather: Weather | null = currentWeather(citySlug, now), adult = false): Promise<MomentDto | null | undefined> {
   // Lo que no depende de otra respuesta se pide junto: es lo primero que se espera al abrir la app.
   const [[city], all] = await Promise.all([
     db.select({ id: cities.id, timezone: cities.timezone }).from(cities).where(and(eq(cities.slug, citySlug), eq(cities.active, true))),
@@ -451,7 +454,10 @@ export async function cityMoment(db: Db, citySlug: string, now = new Date(), wea
     const pool = c.merchantIds.length ? participants : open.filter((m) => m.food);
     const typed = c.foodTypeIds.length || c.merchantIds.length ? await productIdsByFoodType(db, pool.map((m) => m.id), c.foodTypeIds, PRODUCTS_LIMIT) : [];
     const ids = [...new Set([...c.productIds, ...typed])].slice(0, PRODUCTS_LIMIT);
-    const list = await orderable(db, open, ids);
+    const everything = await orderable(db, open, ids, true);
+    const list = adult ? everything : await orderable(db, open, ids, false);
+    // Una campaña de alcohol no se muestra a quien no dijo ser mayor, aunque le quede la imagen (spec 001).
+    if (!adult && (isAlcoholicProduct(c.title) || isAlcoholicProduct(c.subtitle ?? "") || (everything.length > 0 && list.length === 0))) continue;
     if (list.length === 0 && participants.length === 0 && !c.imagePath) continue;
     return {
       kind: "CAMPAIGN",
@@ -461,6 +467,7 @@ export async function cityMoment(db: Db, citySlug: string, now = new Date(), wea
       subtitle: c.subtitle,
       imageUrl: mediaUrl(c.imagePath),
       sponsorName: c.sponsorName,
+      ageRestricted: list.some((p) => p.ageRestricted) || isAlcoholicProduct(c.title) || isAlcoholicProduct(c.subtitle ?? ""),
       products: list,
       merchants: participants.map((m) => ({ slug: m.slug, name: m.displayName, logoUrl: m.logoUrl, coverUrl: m.coverUrl })),
     };
@@ -469,32 +476,32 @@ export async function cityMoment(db: Db, citySlug: string, now = new Date(), wea
   const part = currentDaypart(local);
   if (!part) return null;
   const food = open.filter((m) => m.food);
-  const collection = (title: string, list: MomentDto["products"]): MomentDto => ({ kind: "DAYPART", campaignId: null, daypart: part.key, title, subtitle: null, imageUrl: null, sponsorName: null, products: list, merchants: [] });
+  const collection = (title: string, list: MomentDto["products"]): MomentDto => ({ kind: "DAYPART", campaignId: null, daypart: part.key, title, subtitle: null, imageUrl: null, sponsorName: null, ageRestricted: false, products: list, merchants: [] });
 
   // La cena de pasada la medianoche es de la noche anterior.
   const evening = new Date(now.getTime() - (part.key === "DINNER" && local.minute < 6 * 60 ? 6 * 3_600_000 : 0));
   const [month, day] = new Intl.DateTimeFormat("en-US", { timeZone: city.timezone, month: "numeric", day: "numeric" }).format(evening).split("/").map(Number);
   for (const occasion of occasionsFor(part.key, { month: month!, day: day! }, weather)) {
-    const list = await occasionProducts(db, open, food.map((m) => m.id), occasion);
+    const list = await occasionProducts(db, open, food.map((m) => m.id), occasion, adult);
     if (list) return collection(occasion.title, list);
   }
 
   const config = (await getDayparts(db)).find((d) => d.key === part.key)!;
   if (config.foodTypeIds.length === 0) return null;
-  const list = await orderable(db, open, await productIdsByFoodType(db, food.map((m) => m.id), config.foodTypeIds, PRODUCTS_LIMIT));
+  const list = await orderable(db, open, await productIdsByFoodType(db, food.map((m) => m.id), config.foodTypeIds, PRODUCTS_LIMIT), adult);
   if (list.length < DAYPART_MIN) return null;
   return collection(part.title, list);
 }
 
 /** Los platos de una ocasión, primero los que se piden por nombre. null si no alcanzan para sostener el título. */
-async function occasionProducts(db: DbOrTx, open: CityMerchantDto[], merchantIds: string[], occasion: Occasion) {
-  const byName = async () => (occasion.dishes ? orderable(db, open, await productIdsByFoodType(db, merchantIds, [], PRODUCTS_LIMIT, occasion.dishes)) : []);
+async function occasionProducts(db: DbOrTx, open: CityMerchantDto[], merchantIds: string[], occasion: Occasion, adult: boolean) {
+  const byName = async () => (occasion.dishes ? orderable(db, open, await productIdsByFoodType(db, merchantIds, [], PRODUCTS_LIMIT, occasion.dishes), adult) : []);
   const byType = async () => {
     const types = await db
       .select({ id: categories.id })
       .from(categories)
       .where(and(eq(categories.kind, CategoryKind.PRODUCT), inArray(categories.slug, [...occasion.foodTypes])));
-    return types.length ? orderable(db, open, await productIdsByFoodType(db, merchantIds, types.map((t) => t.id), PRODUCTS_LIMIT)) : [];
+    return types.length ? orderable(db, open, await productIdsByFoodType(db, merchantIds, types.map((t) => t.id), PRODUCTS_LIMIT), adult) : [];
   };
   const [named, typed] = await Promise.all([byName(), byType()]);
   if (occasion.needsDish && named.length === 0) return null;

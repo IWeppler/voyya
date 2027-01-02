@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 /** Cambiarla cada vez que cambie el texto. */
-const UPDATED = "29 de diciembre de 2026";
+const UPDATED = "1 de enero de 2027";
 
 /**
  * Política de privacidad de las apps y los paneles (ADR 0078). Describe lo que hace el código: si
@@ -44,6 +44,15 @@ export default function PrivacyPage() {
         <List>
           <li>Nombre, teléfono y email: para tu cuenta, tus pedidos y los avisos. Si entrás con Google o Apple, recibimos los datos de la cuenta que autorizás.</li>
           <li>Direcciones de entrega y, si cargás otra persona, el nombre y el teléfono de quien recibe: para entregar el pedido.</li>
+          <li>
+            Tu fecha de nacimiento, solo si querés ver o comprar productos para mayores de 18: para comprobar tu edad. El
+            comercio y el repartidor no la ven. Si no ingresaste a tu cuenta, queda guardada en tu celular. En tu cuenta se
+            borra cuando la eliminás; para corregirla antes, escribinos a {contact}.
+          </li>
+          <li>
+            Si tu pedido tiene alcohol: si se controló el DNI al entregarlo, el resultado, quién lo hizo y cuándo. No guardamos el
+            número ni una foto del documento.
+          </li>
           <li>Tu ubicación, solo si das permiso y con la app abierta: para marcar tu dirección y mostrarte en el mapa del envío.</li>
           <li>Tus pedidos, calificaciones, favoritos, mensajes del chat, reclamos y las fotos o comprobantes que subas: para cumplir el pedido y resolver problemas.</li>
         </List>
@@ -111,6 +120,15 @@ export default function PrivacyPage() {
         <p>Algunos de estos proveedores guardan o procesan datos fuera de la Argentina, por ejemplo en Estados Unidos y Brasil.</p>
       </Section>
 
+      <Section title="Cómo protegemos tus datos">
+        <p>
+          Usamos HTTPS para cifrar los datos mientras viajan entre las apps o la web de Voyya y nuestros servidores.
+          Para ver los datos de una cuenta hay que iniciar sesión y tener permiso. Cada pedido tiene, además, una clave
+          propia: quien tenga su enlace de seguimiento puede verlo, así que compartilo solo con personas de confianza.
+        </p>
+        <p>Si detectás un posible problema de seguridad relacionado con tus datos, escribinos a {contact}.</p>
+      </Section>
+
       <Section title="Cuánto tiempo los guardamos">
         <p>
           Mientras tengas la cuenta. Lo que dejes en un formulario de la web, hasta que nos pidas borrarlo. Después conservamos lo necesario para cumplir obligaciones legales, resolver reclamos y
@@ -136,6 +154,24 @@ export default function PrivacyPage() {
           <li>
             Comercios, o si ya no tenés la app: escribinos a {contact} desde el email de tu cuenta. Puede que debamos
             conservar los registros de ventas y cobros.
+          </li>
+        </List>
+      </Section>
+
+      <Section title="Cómo eliminar algunos datos sin eliminar tu cuenta" id="eliminar-datos">
+        <p>En las apps Voyya y Voyya Repartidor podés pedir que borremos parte de tus datos y seguir usando tu cuenta.</p>
+        <List>
+          <li>Desde la app Voyya: borrá una dirección en «Cuenta» → «Tus direcciones» o quitá comercios de «Favoritos».</li>
+          <li>
+            Para otros datos, en cualquiera de las dos apps: escribinos a {contact} desde el email de tu cuenta, con el
+            asunto «Eliminar datos», y contanos qué querés borrar. Por ejemplo, mensajes del chat, fotos, comentarios de
+            calificaciones o datos de uso. Si tu cuenta no tiene email, indicanos el celular con el que entrás. Podemos
+            pedirte que confirmes que la cuenta es tuya.
+          </li>
+          <li>
+            Podemos conservar lo necesario para mantener tu cuenta, terminar un pedido o un envío en curso, resolver un
+            reclamo abierto o cumplir obligaciones legales, como los registros de pedidos y cobros. Si no podemos borrar
+            algo, te explicamos por qué.
           </li>
         </List>
       </Section>

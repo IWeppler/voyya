@@ -65,6 +65,7 @@ export const publicOfferSchema = z.object({
   maxDiscountMinor: z.number().int().nullable(),
   endsAt: z.string().nullable(),
   imageUrl: z.string().nullable().describe("Imagen propia del comercio, 2:1, aprobada por Voyya (ADR 0103). El descuento va encima, abajo"),
+  ageRestricted: z.boolean().describe("Promociona algo para mayores de 18: solo viene con `adult`, y se muestra con la leyenda"),
 });
 
 const promotionBody = z.object({

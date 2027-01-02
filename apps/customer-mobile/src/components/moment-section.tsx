@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
+import { AlcoholLegend } from "@/components/age-notice";
 import { CollectionToggle, ProductCollection } from "@/components/product-collection";
 import { DishCard } from "@/components/dish-card";
 import { Photo } from "@/components/photo";
@@ -54,6 +55,7 @@ export function MomentSection({ moment, offers, dishWidth, openCount, cityName }
           {moment.products.length >= 4 && <CollectionToggle expanded={expanded} onToggle={() => setExpanded(!expanded)} color={campaign ? ink.text : undefined} />}
         </View>
         {moment.sponsorName && <Text style={[styles.lede, { color: ink.muted }]}>Con {moment.sponsorName}</Text>}
+        {moment.ageRestricted && <AlcoholLegend style={{ color: ink.muted }} />}
       </View>
       {moment.products.length > 0 && (
         <ProductCollection expanded={expanded}>

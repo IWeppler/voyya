@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 /** Cambiarla cada vez que cambie el texto. */
-const UPDATED = "29 de diciembre de 2026";
+const UPDATED = "1 de enero de 2027";
 
 /**
  * Términos de la app de repartidores (ADR 0126), que se aceptan al registrarse. Describen lo que hace el
@@ -90,7 +90,8 @@ export default function CourierTermsPage() {
           <li>Si el pedido está listo y no lo retirás en {COURIER_RELEASE_MINUTES} minutos, el comercio puede buscar a otro repartidor.</li>
           <li>Cuidá el pedido desde que lo retirás y no lo abras.</li>
           <li>Cuando la app lo pida, confirmá la entrega con el PIN del cliente. No lo marques como entregado si no lo entregaste.</li>
-          <li>Si el pedido tiene alcohol, pedí el DNI. No se lo entregues a menores.</li>
+          <li>Si el pedido tiene alcohol, pedí el DNI y contestá en la app si lo viste. No le saques fotos ni anotes el número.</li>
+          <li>Si quien recibe es menor, no muestra el DNI o no hay un mayor, no entregues el alcohol. Dejá el resto, cobrá lo que indica la app y devolvé el alcohol al comercio.</li>
         </List>
       </Section>
 

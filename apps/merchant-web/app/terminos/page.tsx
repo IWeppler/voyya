@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 /** Cambiarla cada vez que cambie el texto. */
-const UPDATED = "29 de diciembre de 2026";
+const UPDATED = "1 de enero de 2027";
 
 /**
  * Términos de uso de las apps y los paneles (ADR 0123). Describen lo que hace el código: si cambia una
@@ -70,7 +70,13 @@ export default function TermsPage() {
       </Section>
 
       <Section title="Productos para mayores de 18">
-        <p>Las bebidas con alcohol se venden solo a mayores de 18 años. Hay que confirmar la edad al pedir y te pueden pedir el DNI en la entrega. Sin él, el pedido puede no entregarse.</p>
+        <List>
+          <li>Las bebidas con alcohol se venden solo a mayores de 18 años. Para verlas y pedirlas tenés que cargar tu fecha de nacimiento real.</li>
+          <li>Quien recibe o retira el pedido, seas vos u otra persona, tiene que ser mayor de 18 y mostrar el DNI.</li>
+          <li>Si es menor, no muestra el DNI o no hay un mayor, esos productos no se entregan y vuelven al comercio. El resto del pedido se entrega igual.</li>
+          <li>Lo que no se entregó no se cobra. Si ya lo pagaste, el comercio te devuelve ese importe.</li>
+          <li>Guardamos si se controló el DNI, quién lo hizo y cuándo. No guardamos el número ni una foto.</li>
+        </List>
       </Section>
 
       <Section title="Qué no se puede vender" id="productos-prohibidos">
@@ -101,6 +107,7 @@ export default function TermsPage() {
           <li>Cargá información verdadera y mantené al día precios, horarios y disponibilidad.</li>
           <li>Tenés que contar con las habilitaciones que exija tu actividad y cumplir las normas de higiene y de defensa del consumidor.</li>
           <li>Los cargos se ven en tu panel. Si hay un pago atrasado, el comercio se puede pausar.</li>
+          <li>Si vendés alcohol, marcalo como +18 y pedí el DNI cuando lo entregás vos. No se lo des a menores.</li>
           <li>Usá los datos de los clientes solo para cumplir sus pedidos.</li>
         </List>
       </Section>
@@ -110,7 +117,7 @@ export default function TermsPage() {
           <li>Elegís cuándo estar disponible y qué envíos aceptar. Ves lo que cobrás antes de aceptar.</li>
           <li>Necesitás la documentación y el seguro que correspondan a tu vehículo.</li>
           <li>Usá los datos de la entrega solo para hacerla.</li>
-          <li>Si el pedido tiene alcohol, pedí el DNI y no se lo entregues a menores.</li>
+          <li>Si el pedido tiene alcohol, pedí el DNI, contestá en la app si lo viste y no se lo entregues a menores.</li>
         </List>
         <p>
           Quién te paga, el efectivo, los pedidos sin entregar y los accidentes están en los{" "}

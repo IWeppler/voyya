@@ -1,6 +1,8 @@
 import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 
 import {
+  isAdult,
+  isAdultSelection,
   canTransitionOrder,
   customerCanCancel,
   type EtaStage,
@@ -28,6 +30,13 @@ import {
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  adultPart,
+  type AdultPart,
+  type AgeCheckResult,
+  ageRefundText,
+  type AgeRefusal,
+  ageRefusalReason,
+  isAgeRefusal,
   type PricedProduct,
   priceSelection,
   splitMerchantDiscount,
@@ -44,7 +53,7 @@ import { media, mediaPath, mediaUrl, processImage } from "../../lib/media";
 import { getProductsForOrder } from "../menu/service";
 import { trackOrderStatus } from "./analytics";
 import { enqueueOrderEmail, type OrderEmailKind } from "../notifications/email";
-import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken, skipPendingNotifications, unansweredTag } from "../notifications/service";
+import { enqueueAdminAlert, enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken, skipPendingNotifications, unansweredTag } from "../notifications/service";
 import { isMerchantBanner } from "../ads/service";
 import { isCampaign } from "../campaigns/service";
 import { type Actor, recordAudit } from "../audit/service";
@@ -133,6 +142,10 @@ export interface OrderDto {
   cashPaysWithMinor: number | null;
   /** El cliente confirmó ser mayor de 18 (pedido con productos +18). */
   ageConfirmed: boolean;
+  /** Cuánto del pedido es +18 (spec 001); null si no tiene. */
+  adult: AdultPart | null;
+  /** Qué pasó con el DNI al entregarlo; null si todavía no se entregó o nadie lo contestó. */
+  ageCheck: { result: AgeCheckResult; by: "COURIER" | "MERCHANT"; at: string } | null;
   /**
    * Control de fugas (ADR 0038): solo si el comercio canceló o rechazó. `askableUntil` = hasta cuándo
    * el cliente puede contestar si se lo entregaron igual (null si ya contestó o pasó el plazo).
@@ -224,6 +237,9 @@ function toOrderDto(
     notes: o.notes,
     cashPaysWithMinor: o.cashPaysWithMinor,
     ageConfirmed: o.ageConfirmed,
+    adult: orderAdultPart(o, items.filter((i) => i.orderId === o.id)),
+    ageCheck:
+      o.ageCheckResult && o.ageCheckBy && o.ageCheckAt ? { result: o.ageCheckResult, by: o.ageCheckBy, at: o.ageCheckAt.toISOString() } : null,
     items: items
       .filter((i) => i.orderId === o.id)
       .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -463,6 +479,13 @@ export interface CreateOrderResult {
   replayed: boolean;
 }
 
+/** La edad sale de la cuenta, no de lo que mande la app (spec 001). */
+async function assertAdult(db: Db, customerUserId: string, now: Date): Promise<void> {
+  const [profile] = await db.select({ birthDate: customerProfiles.birthDate }).from(customerProfiles).where(eq(customerProfiles.userId, customerUserId));
+  if (!profile?.birthDate) throw conflict("Indicá tu fecha de nacimiento para pedir estos productos", { reason: "BIRTH_DATE_REQUIRED" });
+  if (!isAdult(profile.birthDate, now)) throw conflict("Este pedido tiene productos que solo pueden comprar mayores de 18", { reason: "UNDERAGE" });
+}
+
 /**
  * Crea el pedido recalculando todo en el servidor: el comercio tiene que estar aprobado, la
  * sucursal abierta (o la franja programada válida y con cupo), la forma de entrega y el medio de
@@ -562,7 +585,9 @@ export async function createOrder(
   }
 
   const lines = await priceLines(db, merchant.id, input.items);
-  if (lines.some((l) => l.ageRestricted) && input.ageConfirmed !== true) {
+  const needsAge = lines.some((l) => l.ageRestricted);
+  if (needsAge && opts.customerUserId) await assertAdult(db, opts.customerUserId, now);
+  if (needsAge && input.ageConfirmed !== true) {
     throw conflict("Este pedido tiene productos para mayores de 18: confirmá tu edad", { reason: "AGE_CONFIRMATION_REQUIRED" });
   }
 
@@ -685,7 +710,8 @@ export async function createOrder(
           deliveryLng: zone ? (input.deliveryAddress?.location?.lng ?? null) : null,
           notes: input.notes?.trim() || null,
           cashPaysWithMinor: paymentMethod === PaymentMethod.CASH ? (input.cashPaysWithMinor ?? null) : null,
-          ageConfirmed: input.ageConfirmed === true,
+          // Con esto se pide el DNI al entregar: solo si hay algo +18, aunque el cliente mande la confirmación de más.
+          ageConfirmed: needsAge,
           subtotalMinor,
           discountMinor,
           promotionId: promo?.promotionId ?? null,
@@ -721,7 +747,7 @@ export async function createOrder(
       if (promo) await redeemPromotion(tx, promo, id, opts.customerUserId ?? null, input.customer.phone);
       if (platformPromo) await redeemPlatformPromotion(tx, platformPromo, id, opts.customerUserId ?? null, input.customer.phone);
 
-      const items = lines.map(({ options, ageRestricted: _ageRestricted, ...rest }, i) => ({ options, row: { id: randomUUID(), orderId: id, ...rest, sortOrder: i } }));
+      const items = lines.map(({ options, ...rest }, i) => ({ options, row: { id: randomUUID(), orderId: id, ...rest, sortOrder: i } }));
       await tx.insert(orderItems).values(items.map((i) => i.row));
       const itemOptions = items.flatMap((i) => i.options.map((o) => ({ orderItemId: i.row.id, ...o })));
       if (itemOptions.length) await tx.insert(orderItemOptions).values(itemOptions);
@@ -797,7 +823,7 @@ async function priceLines(db: DbOrTx, merchantId: string, items: CreateOrderInpu
       notes: item.notes?.trim() || null,
       comboItems: product.comboItems.length ? product.comboItems.map((c) => ({ name: c.name, quantity: c.quantity })) : null,
       options,
-      ageRestricted: product.ageRestricted,
+      ageRestricted: isAdultSelection(product.ageRestricted, [variant?.name, ...options.map((m) => m.name)]),
     };
   });
 }
@@ -1379,6 +1405,8 @@ export async function transitionMerchantOrder(
   to: OrderStatus,
   reason: string | null,
   actorUserId: string,
+  /** Obligatorio al entregar en mano un pedido con algo +18 (spec 001). */
+  ageCheck: AgeCheckResult | null = null,
 ): Promise<MerchantView<OrderDto>> {
   await getMerchantAccess(db, merchantId, actorUserId);
   await db.transaction(async (tx) => {
@@ -1418,12 +1446,24 @@ export async function transitionMerchantOrder(
         );
       }
     }
+    const handsOver = to === OrderStatus.PICKED_UP || to === OrderStatus.DELIVERED;
+    if (handsOver && row.ageConfirmed && !ageCheck) {
+      throw conflict("Tiene productos +18: confirmá si viste el DNI. Si no te lo pregunta, recargá la página.", { reason: "AGE_CHECK_REQUIRED" });
+    }
+    const checked = handsOver && row.ageConfirmed ? ageCheck : null;
+    const refused = isAgeRefusal(checked) ? checked : null;
+    const adult = refused ? await loadAdultPart(tx, row) : null;
+    // Todo era +18 y no se pudo entregar: el pedido no se entrega.
+    const target = !adult?.everything ? to : to === OrderStatus.PICKED_UP ? OrderStatus.CANCELLED : OrderStatus.DELIVERY_FAILED;
+    if (checked) await recordAgeCheck(tx, row.id, { result: checked, by: "MERCHANT", userId: actorUserId });
     if (to === OrderStatus.CANCELLED || to === OrderStatus.REJECTED) await cancelDeliveriesForOrder(tx, row.id, reason?.trim() || null);
 
     // Aceptar o rechazar también cuenta como "visto": apaga la alarma.
     if (!row.acknowledgedAt) await tx.update(orders).set({ acknowledgedAt: new Date() }).where(eq(orders.id, row.id));
 
-    const updated = await applyTransition(tx, row, to, { actorType: "MERCHANT", actorUserId, reason: reason?.trim() || null });
+    const why = refused ? ageRefusalReason(refused) : reason?.trim() || null;
+    const updated = await applyTransition(tx, row, target, { actorType: "MERCHANT", actorUserId, reason: why });
+    if (refused) await notifyAgeRefusal(tx, row, refused, adult, { by: "MERCHANT", partial: target === to });
     if (to === OrderStatus.ACCEPTED) {
       if (row.scheduledFor) {
         await enqueueScheduledReminder(tx, row, row.scheduledFor);
@@ -1452,6 +1492,75 @@ export async function transitionMerchantOrder(
     }
   });
   return merchantOrder(db, await loadOrder(db, orderId));
+}
+
+/** Lo +18 del pedido, con su parte de los descuentos sobre productos (el envío gratis no cuenta). */
+function orderAdultPart(row: OrderRow, items: OrderItemRow[]): AdultPart | null {
+  if (!row.ageConfirmed) return null;
+  const onProducts = (amount: number, label: string | null) => (label === FREE_DELIVERY_LABEL ? 0 : amount);
+  return adultPart(items, onProducts(row.discountMinor, row.promotionLabel) + onProducts(row.platformDiscountMinor, row.platformPromotionLabel));
+}
+
+const loadAdultPart = async (tx: DbOrTx, row: OrderRow): Promise<AdultPart | null> =>
+  row.ageConfirmed ? orderAdultPart(row, await tx.select().from(orderItems).where(eq(orderItems.orderId, row.id))) : null;
+
+/** Quién controló el DNI, cuándo y con qué resultado. Nunca datos del documento. */
+async function recordAgeCheck(tx: Tx, orderId: string, check: { result: AgeCheckResult; by: "COURIER" | "MERCHANT"; userId: string }): Promise<void> {
+  await tx
+    .update(orders)
+    .set({ ageCheckResult: check.result, ageCheckBy: check.by, ageCheckUserId: check.userId, ageCheckAt: new Date() })
+    .where(eq(orders.id, orderId));
+}
+
+/**
+ * Lo +18 no se entregó (spec 001): se enteran el admin y, si el resto sí llegó, el cliente y el
+ * comercio. Si no se entregó nada, al cliente y al comercio ya les avisa el cambio de estado.
+ */
+async function notifyAgeRefusal(
+  tx: Tx,
+  row: OrderRow,
+  refusal: AgeRefusal,
+  adult: AdultPart | null,
+  how: { by: "COURIER" | "MERCHANT"; partial: boolean },
+): Promise<void> {
+  const reason = ageRefusalReason(refusal);
+  const amount = ageRefundText(adult?.amountMinor ?? 0);
+  // En efectivo ya se cobró de menos; con lo demás hay que devolver esa parte.
+  const paid = row.paymentStatus === PaymentStatus.APPROVED || row.paymentMethod !== PaymentMethod.CASH;
+  const tag = `age-check-${row.id}`;
+  await enqueueAdminAlert(tx, {
+    kind: "AGE_CHECK_REFUSED",
+    merchantId: row.merchantId,
+    orderId: row.id,
+    payload: { title: `+18 sin entregar: ${row.code}`, body: `${row.merchantName}. ${reason}.`, url: `/orders/${row.id}`, tag: `admin-${tag}` },
+  });
+  if (!how.partial) return;
+  await skipPendingNotifications(tx, orderPushTag(row.id), "El pedido cambió de nuevo");
+  await enqueueNotification(tx, {
+    kind: "ORDER_STATUS",
+    audience: "CUSTOMER",
+    merchantId: row.merchantId,
+    orderId: row.id,
+    payload: {
+      title: "Te entregamos el pedido sin lo +18",
+      body: `${reason}. ${amount} ${paid ? `Si ya lo pagaste, ${row.merchantName} te lo tiene que devolver.` : "No lo tenés que pagar."}`.replace(/ +/g, " "),
+      url: `/order/${row.id}`,
+      tag: orderPushTag(row.id),
+    },
+  });
+  if (how.by !== "COURIER") return;
+  await enqueueNotification(tx, {
+    kind: "AGE_CHECK_REFUSED",
+    audience: "MERCHANT",
+    merchantId: row.merchantId,
+    orderId: row.id,
+    payload: {
+      title: `Vuelve lo +18 de ${row.code}`,
+      body: `${reason}. ${amount} ${paid ? "Si ya te lo pagaron, devolvéselo al cliente." : "El repartidor cobró el resto."}`.replace(/ +/g, " "),
+      url: `/m/${row.merchantId}/orders`,
+      tag,
+    },
+  });
 }
 
 /** Cuánto antes del horario de un programado se le recuerda al comercio que lo empiece. */
@@ -1756,6 +1865,7 @@ async function offerToCouriers(
       // Efectivo sin cobrar: lo cobra el repartidor al entregar y se lo debe al comercio (SPEC §8.3).
       cashToCollectMinor:
         row.paymentMethod === PaymentMethod.CASH && row.paymentStatus === PaymentStatus.PENDING ? row.totalMinor : 0,
+      adult: orderAdultPart(row, items),
       pickupReady: row.status === OrderStatus.READY,
     },
     {
@@ -1808,10 +1918,15 @@ export async function applyDeliveryEvent(tx: Tx, event: DeliveryStatusEvent): Pr
     }
   }
   if (canTransitionOrder(current.status, target, current.fulfillmentType)) {
+    const check = row.ageConfirmed ? event.ageCheck : null;
+    if (check) await recordAgeCheck(tx, row.id, { ...check, by: "COURIER" });
     await applyTransition(tx, current, target, {
       ...system,
       reason: target === OrderStatus.DELIVERY_FAILED ? (event.reason ?? "El repartidor no pudo entregarlo") : null,
     });
+    if (isAgeRefusal(check?.result)) {
+      await notifyAgeRefusal(tx, row, check.result, await loadAdultPart(tx, row), { by: "COURIER", partial: target === OrderStatus.DELIVERED });
+    }
   }
 }
 

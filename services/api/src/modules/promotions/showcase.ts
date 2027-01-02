@@ -14,9 +14,10 @@ export async function offerShowcase(
   db: DbOrTx,
   merchants: Array<{ id: string; slug: string; displayName: string; openNow: boolean }>,
   offers: PublicOfferDto[],
+  adult = false,
 ): Promise<Map<string, OfferShowcase>> {
   const found = new Map(
-    (await listCityOrderableProducts(db, merchants, [...new Set(offers.flatMap((o) => o.productIds ?? []))])).map((p) => [p.productId, p]),
+    (await listCityOrderableProducts(db, merchants, [...new Set(offers.flatMap((o) => o.productIds ?? []))], adult)).map((p) => [p.productId, p]),
   );
   return new Map(
     offers.map((o) => {
