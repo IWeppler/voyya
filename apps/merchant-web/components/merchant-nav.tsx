@@ -32,6 +32,13 @@ const ITEMS: { key: NavKey; label: string; icon: LucideIcon; path: string; group
 ];
 
 /**
+ * En qué sección está una ruta. Las páginas de «Mi comercio» (/local, /horarios, /cobros…) no tienen
+ * sección propia acá (están en `StoreNav`): lo que no es de otra sección es de ella.
+ */
+export const sectionOf = (pathname: string, base: string): NavKey =>
+  ITEMS.find((i) => i.path && (pathname === base + i.path || pathname.startsWith(`${base}${i.path}/`)))?.key ?? "store";
+
+/**
  * Navegación del panel de un comercio. `enabled` dice qué secciones tiene según su estado
  * (por ejemplo, sin aprobar no hay pedidos ni repartidores). «Mi comercio» agrupa datos, local y entregas,
  * perfil, avisos y plan y comisiones, así que queda activo en todas las rutas que no
@@ -51,11 +58,10 @@ export function MerchantNav({
   const pathname = usePathname();
   const base = `/m/${merchantId}`;
   const items = ITEMS.filter((i) => enabled.includes(i.key));
-  // Las páginas de «Mi comercio» (/local, /horarios, /cobros…) no tienen sección propia acá: están en `StoreNav`.
-  const sectionActive = items.find((i) => i.path && (pathname === base + i.path || pathname.startsWith(`${base}${i.path}/`)));
+  const section = sectionOf(pathname, base);
 
   const link = (item: (typeof items)[number]) => {
-    const active = item.key === "store" ? !sectionActive : sectionActive?.key === item.key;
+    const active = section === item.key;
     const Icon = item.icon;
     return (
       <Link

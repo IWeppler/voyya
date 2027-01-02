@@ -22,6 +22,7 @@ import {
   useTransition,
 } from "react";
 
+import { InstallCard } from "@/components/pwa";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -133,6 +134,17 @@ function useAlerts(): AlertsState {
   const ctx = useContext(AlertsContext);
   if (!ctx) throw new Error("Falta OrderAlertsProvider en el layout del comercio");
   return ctx;
+}
+
+/** Lo que cuenta la barra de abajo del celular. */
+export function usePanelCounts() {
+  const { unseen, activeCount, claims } = useAlerts();
+  return { unseen: unseen.length, active: activeCount, claims: claims.length };
+}
+
+/** Invitación a instalar, en Pedidos: con un pedido sin ver no está, para no correrlo hacia abajo. */
+export function InstallInvite() {
+  return useAlerts().unseen.length === 0 && <InstallCard />;
 }
 
 /** Avisos de este dispositivo, para la guía «Poné tu comercio en marcha» (ADR 0101). */
@@ -381,6 +393,12 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
       document.title = BASE_TITLE;
     };
   }, [unseenKey, unseenClaimsKey, alertsOn, pulse, connection]);
+
+  // El número sobre el ícono de la app instalada, donde el teléfono lo permite.
+  const waitingCount = unseen.length + unseenClaims.length;
+  useEffect(() => {
+    if (pulse && "setAppBadge" in navigator) void navigator.setAppBadge(waitingCount).catch(() => undefined);
+  }, [pulse, waitingCount]);
 
   // Reclamos: un aviso por novedad, distinto del de los pedidos y sin repetirse.
   useEffect(() => {
