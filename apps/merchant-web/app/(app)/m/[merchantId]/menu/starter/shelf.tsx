@@ -166,7 +166,7 @@ export function Shelf({ rows, setRows, importing, onLoad, pricesAt }: { rows: Dr
         )}
       </fieldset>
 
-      <div className="sticky bottom-0 z-10 -mx-4 grid gap-2 border-t bg-background px-4 py-3 sm:flex sm:flex-wrap sm:items-center sm:gap-x-4 md:mx-0 md:px-0">
+      <div className="sticky bottom-[var(--tabs,0px)] z-10 -mx-4 grid gap-2 border-t bg-background px-4 py-3 sm:flex sm:flex-wrap sm:items-center sm:gap-x-4 md:mx-0 md:px-0">
         <div className="flex gap-2">
           {next && (
             <Button size="lg" onClick={() => goTo(next.name)} disabled={importing} className="max-sm:flex-1">

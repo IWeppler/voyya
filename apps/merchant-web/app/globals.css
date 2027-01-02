@@ -125,6 +125,30 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* Curva de entrada: arranca rápido y frena suave. */
+:root {
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Alto de la barra de abajo del celular, con el borde del teléfono. Lo fijo abajo se apoya sobre ella. */
+@media (width < 48rem) {
+  [data-tabs-shell] {
+    --tabs: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Con el teclado abierto, la barra de abajo taparía lo que se está escribiendo. */
+@media (pointer: coarse) {
+  body:has(main :is(textarea, input:not([type="checkbox"], [type="radio"], [type="file"])):focus) {
+    [data-mobile-tabs] {
+      display: none;
+    }
+    [data-tabs-shell] {
+      --tabs: 0px;
+    }
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

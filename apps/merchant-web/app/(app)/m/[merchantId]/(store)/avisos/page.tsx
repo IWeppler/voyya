@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/page-header";
+import { InstallCard } from "@/components/pwa";
 import { SettingsSection } from "@/components/settings-section";
 
 import { AlertPreferences } from "../../order-alerts";
@@ -9,7 +10,8 @@ export default function AlertsPage() {
     <>
       <PageHeader title="Avisos" />
       <SettingsSection>
-        <div className="max-w-xl">
+        <div className="grid max-w-xl gap-5">
+          <InstallCard always />
           <AlertPreferences />
         </div>
       </SettingsSection>

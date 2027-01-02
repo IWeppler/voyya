@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { BillingNotice } from "@/components/billing-notice";
 import { MerchantNav, type NavKey } from "@/components/merchant-nav";
 import { MerchantStatusBadge } from "@/components/merchant-status-badge";
+import { MobileTabs } from "@/components/mobile-tabs";
 import { NAVBAR_TITLE_ID } from "@/components/page-header";
 import { SidebarFrame, SidebarProvider, SidebarToggle } from "@/components/sidebar";
 import { StrikesNotice } from "@/components/strikes-notice";
@@ -24,14 +25,15 @@ type Params = LayoutProps<"/m/[merchantId]">["params"];
 /**
  * Panel de un comercio: sidebar con las secciones (Pedidos primero, colapsable a íconos) y la
  * cuenta al pie; a la derecha, el navbar con el título de la página (lo pone `PageHeader`) y la
- * campana de avisos. En celular el sidebar ocupa toda la pantalla.
+ * campana de avisos. En celular están a mano las secciones de todos los días (`MobileTabs`) y el
+ * sidebar es el menú completo, que sube desde «Más».
  * El aviso de pedidos nuevos queda visible en todas las páginas (SPEC §10).
  */
 export default function MerchantLayout({ children, params }: LayoutProps<"/m/[merchantId]">) {
   return (
     <OrderAlertsProvider>
       <SidebarProvider>
-        <div className="flex min-h-svh flex-1">
+        <div data-tabs-shell className="flex min-h-svh flex-1">
           <SidebarFrame>
             <Suspense fallback={<SidebarSkeleton />}>
               <Sidebar params={params} />
@@ -39,7 +41,7 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
           </SidebarFrame>
 
           <div className="flex min-w-0 flex-1 flex-col has-data-strip:[--strip:2.75rem]">
-            <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-4">
+            <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur max-md:pl-4 md:px-4">
               <SidebarToggle />
               <div id={NAVBAR_TITLE_ID} className="min-w-0 flex-1" />
               <Suspense fallback={null}>
@@ -51,7 +53,7 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
             <Suspense fallback={null}>
               <Billing params={params} />
             </Suspense>
-            <main data-panel="true" className="group/panel mx-auto grid w-full grid-cols-1 max-w-[90rem] content-start gap-6 px-4 py-6 has-[[data-wide]]:max-w-[120rem] md:px-8 has-[[data-wide]]:md:px-5">
+            <main data-panel="true" className="group/panel mx-auto grid w-full grid-cols-1 max-w-[90rem] content-start gap-6 px-4 py-6 max-md:pb-[calc(var(--tabs)+1.5rem)] has-[[data-wide]]:max-w-[120rem] md:px-8 has-[[data-wide]]:md:px-5">
               <SessionNotice />
               <AlertBanner />
               <Suspense fallback={null}>
@@ -60,6 +62,9 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
               {children}
             </main>
           </div>
+          <Suspense fallback={null}>
+            <Tabs params={params} />
+          </Suspense>
         </div>
       </SidebarProvider>
     </OrderAlertsProvider>
@@ -72,6 +77,25 @@ async function Availability({ params }: { params: Params }) {
   const merchant = await getMyMerchant(merchantId);
   if (merchant.status !== "APPROVED") return null;
   return <AvailabilityControl merchantId={merchant.id} availability={merchant.availability} />;
+}
+
+/** Qué secciones tiene el comercio según su estado: sin aprobar no hay pedidos ni repartidores. */
+function enabledSections(status: string): NavKey[] {
+  const approved = status === "APPROVED";
+  return [
+    ...(approved ? (["orders"] as const) : []),
+    "menu",
+    "promotions",
+    ...(approved ? (["banners", "couriers", "reports", "ratings"] as const) : []),
+    ...(status !== "DRAFT" ? (["claims"] as const) : []),
+    "store",
+  ];
+}
+
+async function Tabs({ params }: { params: Params }) {
+  const { merchantId } = await params;
+  const merchant = await getMyMerchant(merchantId);
+  return <MobileTabs merchantId={merchant.id} enabled={enabledSections(merchant.status)} />;
 }
 
 async function Strikes({ params }: { params: Params }) {
@@ -90,15 +114,6 @@ async function Sidebar({ params }: { params: Params }) {
   const approved = merchant.status === "APPROVED";
   // Pasos que faltan para ponerse en marcha (ADR 0101). Si algo falla, el menú sale igual, sin contador.
   const launch = approved ? await getLaunchSteps(merchant).catch(() => null) : null;
-  const enabled: NavKey[] = [
-    ...(approved ? (["orders"] as const) : []),
-    "menu",
-    "promotions",
-    ...(approved ? (["banners"] as const) : []),
-    ...(approved ? (["couriers", "reports", "ratings"] as const) : []),
-    ...(merchant.status !== "DRAFT" ? (["claims"] as const) : []),
-    "store",
-  ];
 
   return (
     <>
@@ -136,7 +151,7 @@ async function Sidebar({ params }: { params: Params }) {
       <div className="flex-1 overflow-y-auto px-3 py-3 md:group-data-[collapsed=true]/sidebar:px-2">
         <MerchantNav
           merchantId={merchant.id}
-          enabled={enabled}
+          enabled={enabledSections(merchant.status)}
           badges={{ claims: <ClaimsNavCount />, ...(launch && { store: <LaunchNavCount serverPending={serverPending(launch)} /> }) }}
         />
       </div>

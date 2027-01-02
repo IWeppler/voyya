@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Sin conexión · Voyya Comercios</title>
+    <style>
+      body { margin: 0; min-height: 100svh; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; box-sizing: border-box; font: 16px/1.5 system-ui, sans-serif; color: #151515; background: #fff; text-align: center; }
+      img { width: 64px; height: 64px; margin-bottom: 12px; }
+      h1 { margin: 0; font-size: 20px; }
+      p { margin: 0; max-width: 30ch; color: #666; }
+      button { margin-top: 16px; height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #151515; color: #fff; font: inherit; font-weight: 500; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+      button:active { transform: scale(0.97); }
+    </style>
+  </head>
+  <body>
+    <img src="/icons/icon-192.png" alt="" />
+    <h1>No hay internet</h1>
+    <p>Hasta que vuelva no ves los pedidos nuevos. Esta pantalla se actualiza sola.</p>
+    <button type="button" onclick="location.reload()">Probar de nuevo</button>
+    <script>
+      addEventListener("online", () => location.reload());
+    </script>
+  </body>
+</html>
