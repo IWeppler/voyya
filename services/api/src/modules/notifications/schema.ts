@@ -62,7 +62,7 @@ export const NotificationKind = {
   DELIVERY_OFFERED: "DELIVERY_OFFERED",
   /** Control de fugas (ADR 0038): al cliente, un rato después de que el comercio canceló. */
   LEAK_CHECK: "LEAK_CHECK",
-  /** Al comercio: tiene un programado sin responder (ADR 0122). */
+  /** Al comercio: tiene un pedido sin responder (ADR 0122 y 0143), o se le venció uno. */
   ORDER_UNANSWERED: "ORDER_UNANSWERED",
   /** Pedido programado: al comercio, el día anterior y una hora antes (se descarta si ya avanzó). */
   SCHEDULED_REMINDER: "SCHEDULED_REMINDER",
@@ -208,6 +208,8 @@ export interface PushPayload {
   channelId?: string;
   /** Pasada esta hora el aviso ya no sirve (p. ej. la oferta venció): no se manda. */
   expiresAt?: string;
+  /** Web Push: con el celular sin señal queda en espera solo el último de cada grupo. Hasta 32 letras, números, - o _. */
+  topic?: string;
 }
 
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;

@@ -33,7 +33,7 @@ export function SchedulingForm({
       <OrderModeFields scheduling={scheduling} errors={state.fieldErrors} limits disabled={disabled ?? false} />
 
       <p className="text-xs text-muted-foreground">
-        Los encargos te avisan al instante. Respondé lo antes posible: si pasan 12 horas sin respuesta, el pedido se cancela solo.
+        Los encargos te avisan al instante. Respondé lo antes posible: si pasan 12 horas sin respuesta, el pedido se cancela solo. Si estabas cerrado, tenés al menos 2 horas desde que abrís.
       </p>
 
       {!disabled && (

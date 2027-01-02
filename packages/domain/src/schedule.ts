@@ -140,27 +140,85 @@ export function scheduleLeavesRoom(leadMinutes: number, maxDays: number): boolea
   return maxDays * MINUTES_PER_DAY > leadMinutes && (leadMinutes < MINUTES_PER_DAY || maxDays * MINUTES_PER_DAY >= leadMinutes + MINUTES_PER_DAY);
 }
 
-/** Cuánto tiene el comercio, como mucho, para responder un programado (ADR 0122). */
+/** Cuánto tiene el comercio para responder un programado (ADR 0122). Se estira si estuvo cerrado. */
 export const SCHEDULED_ACCEPT_MAX_MINUTES = 12 * 60;
 
+/** Un programado no vence antes de que el local haya estado abierto todo esto (ADR 0143). */
+export const SCHEDULED_ACCEPT_OPEN_MINUTES = 2 * 60;
+/** Aunque esté cerrado varios días, el cliente no espera más que esto. */
+export const SCHEDULED_ACCEPT_LIMIT_MINUTES = 48 * 60;
+
+/** Horario y cierres de una sucursal. */
+export interface BranchCalendar {
+  ranges: readonly OpeningRange[];
+  closures: readonly ClosurePeriod[];
+  timeZone: string;
+}
+
+const CALENDAR_STEP_MS = 15 * 60_000;
+
+/** El momento en que el local lleva `minutes` abierto, contando desde `from`. null si no llega antes de `until`. */
+export function afterOpenMinutes(calendar: BranchCalendar, from: Date, minutes: number, until: Date): Date | null {
+  let open = 0;
+  // En cuartos de hora en punto: los horarios se cargan así.
+  for (let t = Math.ceil(from.getTime() / CALENDAR_STEP_MS) * CALENDAR_STEP_MS; t < until.getTime(); t += CALENDAR_STEP_MS) {
+    if (!isOpenAtInstant(calendar.ranges, calendar.closures, calendar.timeZone, new Date(t))) continue;
+    open += CALENDAR_STEP_MS / 60_000;
+    if (open >= minutes) return new Date(t + CALENDAR_STEP_MS);
+  }
+  return null;
+}
+
+/**
+ * Hasta cuándo se puede responder un programado: 12 horas, o las que hagan falta para que el local haya
+ * estado abierto 2, sin pasar de 48. Así uno que entra a la noche, o antes de un día cerrado, no vence sin que nadie lo vea.
+ * El tope es `latest` (un rato antes de la franja).
+ */
+export function scheduledAcceptDeadline(calendar: BranchCalendar, now: Date, latest: Date): Date {
+  const base = now.getTime() + SCHEDULED_ACCEPT_MAX_MINUTES * 60_000;
+  const limit = new Date(Math.min(latest.getTime(), now.getTime() + SCHEDULED_ACCEPT_LIMIT_MINUTES * 60_000));
+  const seen = afterOpenMinutes(calendar, now, SCHEDULED_ACCEPT_OPEN_MINUTES, limit) ?? limit;
+  return new Date(Math.min(limit.getTime(), Math.max(base, seen.getTime())));
+}
+
+const URGENT_EVERY_MS = 2 * 60_000;
+
+/** Cuándo insistir con un pedido del momento sin responder (ADR 0143): cada 2 minutos, hasta 2 antes de que venza. */
+export function urgentReminders(now: Date, deadline: Date): Date[] {
+  const count = Math.max(0, Math.floor((deadline.getTime() - now.getTime()) / URGENT_EVERY_MS) - 1);
+  return Array.from({ length: count }, (_, i) => new Date(now.getTime() + (i + 1) * URGENT_EVERY_MS));
+}
+
 const REMINDER_OFFSETS = [30, 120, 360];
+/** El último aviso, con tiempo para responder. */
+const LAST_CALL_MINUTES = 60;
 const QUIET_FROM = 22 * 60;
 const QUIET_TO = 8 * 60;
 
 /**
  * Cuándo insistirle al comercio con un programado sin responder: a los 30 minutos, a las 2 y a las 6
- * horas. Los que caen de noche (22 a 8, hora local) pasan a las 8. Nunca después del plazo.
+ * horas, al abrir si estaba cerrado y una hora antes de que venza. Los que caen de noche (22 a 8, hora
+ * local) con el local cerrado pasan a las 8. Nunca después del plazo.
  */
-export function unansweredReminders(now: Date, deadline: Date, timeZone: string): Date[] {
-  const times = REMINDER_OFFSETS.map((offset) => {
-    const at = new Date(now.getTime() + offset * 60_000);
+export function unansweredReminders(now: Date, deadline: Date, calendar: BranchCalendar): Date[] {
+  const { ranges, closures, timeZone } = calendar;
+  const isOpen = (at: Date) => isOpenAtInstant(ranges, closures, timeZone, at);
+  const daytime = (time: number) => {
+    const at = new Date(time);
     const { minute } = localWeekdayMinute(at, timeZone);
-    const quiet = minute >= QUIET_FROM || minute < QUIET_TO;
-    return at.getTime() + (quiet ? (QUIET_TO - minute + MINUTES_PER_DAY) % MINUTES_PER_DAY : 0) * 60_000;
-  });
-  // Dos que pasan a las 8 quedan a menos de un minuto: es un solo aviso.
-  const unique = times.filter((t, i) => times.findIndex((u) => Math.abs(u - t) < 60_000) === i);
-  return unique.filter((t) => t <= deadline.getTime() - 10 * 60_000).map((t) => new Date(t));
+    const quiet = (minute >= QUIET_FROM || minute < QUIET_TO) && !isOpen(at);
+    return time + (quiet ? (QUIET_TO - minute + MINUTES_PER_DAY) % MINUTES_PER_DAY : 0) * 60_000;
+  };
+  const opening = isOpen(now) ? null : afterOpenMinutes(calendar, now, 1, deadline);
+  const times = [
+    ...REMINDER_OFFSETS.map((offset) => daytime(now.getTime() + offset * 60_000)),
+    ...(opening ? [opening.getTime() - CALENDAR_STEP_MS] : []),
+    daytime(deadline.getTime() - LAST_CALL_MINUTES * 60_000),
+  ]
+    .filter((t) => t > now.getTime() && t <= deadline.getTime() - 10 * 60_000)
+    .sort((a, b) => a - b);
+  // Dos casi juntos (los de la noche que pasan a las 8, o el de apertura) son un solo aviso.
+  return times.filter((t, i) => i === 0 || t - times[i - 1]! >= 20 * 60_000).map((t) => new Date(t));
 }
 
 export interface SchedulingRules {

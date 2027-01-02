@@ -8,6 +8,7 @@ import Link from "next/link";
 import { posthog } from "@/lib/posthog";
 import { startTransition, useActionState, useRef, useState } from "react";
 
+import { focusOnDesktop } from "@/lib/focus";
 import { CatalogPicker, type KnownProduct, type SearchFn } from "@/components/catalog-picker";
 import { NativeSelect } from "@/components/native-select";
 import { ProductTypeCombobox } from "@/components/product-type-combobox";
@@ -348,7 +349,7 @@ export function ProductEditor({
           )}
           <div className="grid gap-1.5">
             <Label htmlFor="name">Nombre</Label>
-            <Input id="name" value={draft.name} onChange={(e) => set({ name: e.target.value })} required minLength={2} maxLength={80} placeholder="Pizza muzzarella" autoFocus={!product && (!catalog || catalog.drinksOnly)} />
+            <Input id="name" value={draft.name} onChange={(e) => set({ name: e.target.value })} required minLength={2} maxLength={80} placeholder="Pizza muzzarella" ref={!product && (!catalog || catalog.drinksOnly) ? focusOnDesktop : undefined} />
           </div>
           {!product && (
             <div className="grid gap-1.5">

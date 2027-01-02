@@ -11,8 +11,14 @@ export function createWebPushSender(vapid: { publicKey: string; privateKey: stri
         await sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
           JSON.stringify(payload),
-          // Un aviso de pedido viejo no sirve: el servicio de push lo descarta pasada 1 h. Urgencia alta: despierta el teléfono.
-          { TTL: 60 * 60, urgency: "high", timeout: 10_000 },
+          // Con el celular apagado o sin señal espera hasta que el aviso deja de servir (1 h si no se sabe).
+          // Urgencia alta: despierta el teléfono.
+          {
+            TTL: payload.expiresAt ? Math.max(0, Math.round((Date.parse(payload.expiresAt) - Date.now()) / 1000)) : 60 * 60,
+            urgency: "high",
+            timeout: 10_000,
+            ...(payload.topic ? { topic: payload.topic } : {}),
+          },
         );
         return { ok: true };
       } catch (err) {

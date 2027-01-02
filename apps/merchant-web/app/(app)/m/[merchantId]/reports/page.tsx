@@ -71,13 +71,13 @@ async function Reports({ params, searchParams }: Pick<Props, "params" | "searchP
 
   return (
     <div className="grid gap-6">
-      <nav className="flex flex-wrap gap-1 rounded-lg bg-muted p-1 sm:w-fit" aria-label="Sección del reporte">
+      <nav className="flex gap-1 rounded-lg bg-muted p-1 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:rounded-none max-sm:px-4 max-sm:[scrollbar-width:none] sm:w-fit sm:flex-wrap" aria-label="Sección del reporte">
         {(Object.keys(TABS) as Tab[]).map((t) => (
           <Link
             key={t}
             href={href(t)}
             aria-current={t === tab ? "page" : undefined}
-            className={cn("rounded-md px-3 py-1 text-sm font-medium", t === tab ? "bg-background" : "text-muted-foreground hover:text-foreground")}
+            className={cn("shrink-0 rounded-md px-3 py-1 text-sm font-medium pointer-coarse:py-2.5", t === tab ? "bg-background" : "text-muted-foreground hover:text-foreground")}
           >
             {TABS[t]}
           </Link>

@@ -462,7 +462,7 @@ function ProductRow({
         </Link>
       </td>
       <td className="min-w-0 grow basis-[calc(100%-10rem)] md:max-w-72 md:px-2 md:py-2">
-        <Link href={editHref} className="text-base font-medium hover:underline md:text-sm">
+        <Link href={editHref} className="text-base font-medium hover:underline md:text-sm pointer-coarse:-my-2 pointer-coarse:py-2">
           {p.name}
         </Link>
         <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">

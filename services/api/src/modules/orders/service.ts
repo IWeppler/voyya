@@ -24,7 +24,9 @@ import {
   localDateKey,
   parseTime,
   paymentStateMachine,
-  SCHEDULED_ACCEPT_MAX_MINUTES,
+  scheduledAcceptDeadline,
+  formatARS,
+  type BranchCalendar,
   scheduleSlots,
   merchantOrderActions,
   OrderStatus,
@@ -83,6 +85,7 @@ import { branches, merchants } from "../merchants/schema";
 import {
   activeDelayMinutes,
   findApprovedMerchantBySlug,
+  getBranchCalendar,
   getBranchSummary,
   getMerchantAccess,
   activeStrikes,
@@ -403,20 +406,20 @@ export function assertTrackingToken(secret: string, orderId: string, token: stri
 }
 
 /** Plazo por defecto para que el comercio acepte un pedido (configurable con ORDER_ACCEPT_TIMEOUT_MINUTES). */
-export const DEFAULT_ACCEPT_TIMEOUT_MS = 15 * 60 * 1000;
+export const DEFAULT_ACCEPT_TIMEOUT_MS = 30 * 60 * 1000;
 
 /** Programados: nunca queda sin responder a menos de 30 min de la franja (ADR 0011). */
 export const SCHEDULED_ACCEPT_MARGIN_MS = 30 * 60 * 1000;
 
 /**
- * Plazo para aceptar. Inmediato: ahora + timeout. Programado: hasta 12 horas (ADR 0122) o 30 min
- * antes de la franja, lo que pase primero; nunca menos que el timeout normal ni después de la franja.
+ * Plazo para aceptar. Inmediato: ahora + timeout. Programado: 12 horas, o más si el local estuvo cerrado
+ * (ADR 0143), y como tarde 30 min antes de la franja; nunca menos que el timeout normal ni después de la franja.
  */
-function acceptDeadline(now: Date, timeoutMs: number, scheduledFor: Date | null): Date {
+function acceptDeadline(now: Date, timeoutMs: number, scheduledFor: Date | null, calendar: BranchCalendar): Date {
   const normal = now.getTime() + timeoutMs;
   if (!scheduledFor) return new Date(normal);
   const slot = scheduledFor.getTime();
-  const latest = Math.min(slot - SCHEDULED_ACCEPT_MARGIN_MS, now.getTime() + SCHEDULED_ACCEPT_MAX_MINUTES * 60_000);
+  const latest = scheduledAcceptDeadline(calendar, now, new Date(slot - SCHEDULED_ACCEPT_MARGIN_MS)).getTime();
   return new Date(Math.min(slot, Math.max(normal, latest)));
 }
 
@@ -677,7 +680,8 @@ export async function createOrder(
           throw conflict("Ese horario se llenó. Elegí otro.", { reason: "SLOT_FULL" });
         }
       }
-      const acceptDeadlineAt = digital ? null : acceptDeadline(now, opts.acceptTimeoutMs ?? DEFAULT_ACCEPT_TIMEOUT_MS, scheduledFor);
+      const calendar: BranchCalendar = { ranges: branchRanges(branch), closures: branch.closures, timeZone: branch.timezone };
+      const acceptDeadlineAt = digital ? null : acceptDeadline(now, opts.acceptTimeoutMs ?? DEFAULT_ACCEPT_TIMEOUT_MS, scheduledFor, calendar);
       const [row] = await tx
         .insert(orders)
         .values({
@@ -771,7 +775,7 @@ export async function createOrder(
         fulfillmentType: input.fulfillmentType,
         totalMinor,
         scheduledFor,
-        timezone: branch.timezone,
+        calendar,
         acceptDeadlineAt,
       }, now);
       return { id, replayed: false };
@@ -1623,7 +1627,7 @@ async function applyTransition(
   const dropCash =
     RELEASES_SLOT.includes(to) && row.paymentMethod === PaymentMethod.CASH && row.paymentStatus === PaymentStatus.PENDING;
   // Respondido (o vencido): ya no hay que insistirle al comercio (ADR 0122).
-  if (row.status === OrderStatus.PLACED && row.scheduledFor) await skipPendingNotifications(tx, unansweredTag(row.id), `Pasó a ${to}`);
+  if (row.status === OrderStatus.PLACED) await skipPendingNotifications(tx, unansweredTag(row.id), `Pasó a ${to}`);
   const stage = ETA_STAGE[to];
   // El tiempo de preparación cuenta desde que se acepta; listo y en camino solo miran el viaje.
   const eta = stage ? etaColumns(row, stage, stage === "KITCHEN" ? await prepMinutesNow(tx, row.merchantId, at) : null, at) : null;
@@ -1676,6 +1680,21 @@ async function applyTransition(
   }
   await enqueueStatusEmail(tx, row, to, actor, refundDigital);
   await enqueueStatusPush(tx, row, to, actor, refundDigital);
+  // Perder una venta sin enterarse es lo peor que le puede pasar al comercio (ADR 0143).
+  if (to === OrderStatus.EXPIRED && row.status === OrderStatus.PLACED) {
+    await enqueueNotification(tx, {
+      kind: "ORDER_UNANSWERED",
+      audience: "MERCHANT",
+      merchantId: row.merchantId,
+      orderId: row.id,
+      payload: {
+        title: `Se venció un pedido de ${formatARS(row.totalMinor)} · ${row.code}`,
+        body: "Nadie lo respondió a tiempo. Si ahora no podés atender, pausá el comercio.",
+        url: `/m/${row.merchantId}/orders?scope=done`,
+        tag: `expired-${row.id}`,
+      },
+    });
+  }
   // Control de fugas (ADR 0038): un rato después, se le pregunta al cliente si se lo entregaron igual.
   if (actor.actorType === "MERCHANT" && (to === OrderStatus.REJECTED || to === OrderStatus.CANCELLED) && row.status !== OrderStatus.PENDING_PAYMENT) {
     await enqueueNotification(tx, {
@@ -2250,7 +2269,8 @@ export async function markOrderPaid(tx: Tx, orderId: string, opts: { acceptTimeo
   const [row] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("update");
   if (!row || row.status !== OrderStatus.PENDING_PAYMENT) return false;
   const now = opts.now ?? new Date();
-  const acceptDeadlineAt = acceptDeadline(now, opts.acceptTimeoutMs ?? DEFAULT_ACCEPT_TIMEOUT_MS, row.scheduledFor);
+  const calendar = await getBranchCalendar(tx, row.branchId);
+  const acceptDeadlineAt = acceptDeadline(now, opts.acceptTimeoutMs ?? DEFAULT_ACCEPT_TIMEOUT_MS, row.scheduledFor, calendar);
   await tx
     .update(orders)
     .set({
@@ -2270,6 +2290,7 @@ export async function markOrderPaid(tx: Tx, orderId: string, opts: { acceptTimeo
     fulfillmentType: row.fulfillmentType,
     totalMinor: row.totalMinor,
     scheduledFor: row.scheduledFor,
+    calendar,
     acceptDeadlineAt,
   }, now);
   return true;
