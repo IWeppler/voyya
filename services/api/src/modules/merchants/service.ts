@@ -1,4 +1,5 @@
 import {
+  type BranchCalendar,
   canEditFullProfile,
   closureOn,
   type DeliveryCouriers,
@@ -1151,6 +1152,16 @@ export async function getBranchSummary(db: DbOrTx, branchId: string): Promise<{ 
     .where(eq(branches.id, branchId));
   if (!row) throw notFound("Sucursal");
   return row;
+}
+
+/** Horario y cierres de una sucursal, para calcular plazos y avisos (ADR 0143). */
+export async function getBranchCalendar(db: DbOrTx, branchId: string): Promise<BranchCalendar> {
+  const [{ timezone: timeZone }, ranges, closures] = await Promise.all([
+    getBranchSummary(db, branchId),
+    db.select().from(businessHours).where(eq(businessHours.branchId, branchId)),
+    db.select().from(branchClosures).where(eq(branchClosures.branchId, branchId)),
+  ]);
+  return { timeZone, ranges, closures };
 }
 
 // ---------------------------------------------------------------------------

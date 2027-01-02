@@ -59,8 +59,8 @@ type Status = Order["status"];
 /** Todas las sucursales están hoy en Argentina; el pedido no trae la zona horaria. */
 const ORDER_TIMEZONE = "America/Argentina/Buenos_Aires";
 
-// Barra de progreso (ADR 0057): cuatro pasos con ícono. Sin un paso «Aceptado»: el cliente ve el
-// pedido confirmado desde que llega al comercio (ADR 0008).
+// Barra de progreso (ADR 0057): cuatro pasos con ícono. El primero dice «Enviado» hasta que el
+// comercio lo acepta (ADR 0143).
 const PROGRESS: Record<"PICKUP" | "DELIVERY", { icon: IconName; label: string }[]> = {
   DELIVERY: [
     { icon: "check", label: "Confirmado" },
@@ -98,7 +98,6 @@ const CELEBRATION_OPENING_MS = 1_100;
 export default function OrderScreen() {
   const t = useTheme();
   const { id, celebrate } = useLocalSearchParams<{ id: string; celebrate?: string }>();
-  const merchantName = useMyOrders().orders.find((o) => o.id === id)?.merchantName;
   const [justPlaced] = useState(() => celebrate === "1" && !celebrated.has(id));
   const [celebrating, setCelebrating] = useState(justPlaced);
   const [showOrder, setShowOrder] = useState(!justPlaced);
@@ -121,7 +120,7 @@ export default function OrderScreen() {
     <View style={{ flex: 1, backgroundColor: t.background }}>
       {showOrder && <OrderTracking onLoaded={onLoaded} onPaid={onPaid} />}
       {celebrating && (
-        <OrderCelebration merchantName={merchantName} instant={justPlaced} ready={loaded} onDone={() => setCelebrating(false)} />
+        <OrderCelebration instant={justPlaced} ready={loaded} onDone={() => setCelebrating(false)} />
       )}
     </View>
   );
@@ -680,6 +679,7 @@ function headline(o: Order): string {
     case "PENDING_PAYMENT":
       return "Falta el pago";
     case "PLACED":
+      return "Pedido enviado";
     case "ACCEPTED":
       return o.scheduledFor ? "Pedido programado" : "Pedido confirmado";
     case "PREPARING":
@@ -713,7 +713,7 @@ function Progress({ o, t }: { o: Order; t: Theme }) {
       style={styles.progress}
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={`Paso ${current + 1} de ${steps.length}: ${steps[current]!.label}`}
+      accessibilityLabel={`Paso ${current + 1} de ${steps.length}: ${o.status === "PLACED" ? "Enviado" : steps[current]!.label}`}
     >
       {steps.map((step, i) => {
         const reached = i <= current;
@@ -803,8 +803,8 @@ function statusMessage(o: Order): string | null {
     case "PENDING_PAYMENT":
       return `Falta pagar con tarjeta. ${o.merchant.name} recibe el pedido cuando se aprueba el pago (tenés 30 minutos).`;
     case "PLACED":
-      if (o.scheduledFor) return `Para ${describeSlot(o.scheduledFor, ORDER_TIMEZONE)}. Falta que ${o.merchant.name} lo confirme.`;
-      return `${o.merchant.name} ya tiene tu pedido.`;
+      if (o.scheduledFor) return `Para ${describeSlot(o.scheduledFor, ORDER_TIMEZONE)}. Falta que ${o.merchant.name} lo acepte.`;
+      return "Te avisamos cuando lo acepten.";
     case "ACCEPTED":
       return o.scheduledFor
         ? `Pedido programado para ${describeSlot(o.scheduledFor, ORDER_TIMEZONE)}. ${o.merchant.name} ya lo tiene.`

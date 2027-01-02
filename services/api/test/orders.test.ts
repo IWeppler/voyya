@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { inArray, and, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -431,6 +431,12 @@ describe("avisos al comercio y vencimiento", () => {
     const accepted = (await placeOrder(pickupBody())).json().order;
     await req("POST", `/v1/merchants/${merchantId}/orders/${accepted.id}/transition`, { token: owner, payload: { to: "ACCEPTED" } });
 
+    // Del momento: se insiste mientras no responde, y responder lo corta (ADR 0143).
+    const reminders = async (orderId: string) =>
+      (await ctx.db.select().from(notificationOutbox).where(and(eq(notificationOutbox.orderId, orderId), eq(notificationOutbox.kind, "ORDER_UNANSWERED")))).filter((n) => n.payload.tag.startsWith("unanswered-"));
+    expect(await reminders(res.order.id)).toHaveLength(14);
+    expect((await reminders(accepted.id)).every((n) => n.status === "SKIPPED")).toBe(true);
+
     // Antes del plazo no vence.
     expect(await expireOverdueOrders(ctx.db, new Date(Date.now() + 60_000))).toBe(0);
 
@@ -443,6 +449,11 @@ describe("avisos al comercio y vencimiento", () => {
     ).json();
     expect(seen).toMatchObject({ status: "EXPIRED", statusReason: EXPIRED_REASON });
     expect(seen.events.at(-1)).toMatchObject({ fromStatus: "PLACED", toStatus: "EXPIRED", actorType: "SYSTEM" });
+
+    // El comercio se entera de que lo perdió.
+    const [missed] = (await ctx.db.select().from(notificationOutbox).where(eq(notificationOutbox.orderId, res.order.id))).filter((n) => n.payload.tag === `expired-${res.order.id}`);
+    expect(missed).toMatchObject({ audience: "MERCHANT", kind: "ORDER_UNANSWERED" });
+    expect((await reminders(res.order.id)).every((n) => n.status === "SKIPPED")).toBe(true);
 
     const stillAccepted = (await req("GET", `/v1/merchants/${merchantId}/orders`, { token: owner })).json();
     expect(stillAccepted.find((o: { id: string }) => o.id === accepted.id)).toMatchObject({ status: "PREPARING" });
@@ -531,7 +542,8 @@ describe("avisos push (outbox)", () => {
     const { order } = (await placeOrder(pickupBody())).json();
     const { sender, sent } = fakeSender(() => ({ ok: false, gone: false, error: "HTTP 503" }));
     // Las alertas al admin (ADR 0060) saldrían en el medio al avanzar el reloj: este test es del aviso al comercio.
-    await ctx.db.update(notificationOutbox).set({ status: "SKIPPED" }).where(and(eq(notificationOutbox.kind, "ORDER_UNSEEN"), eq(notificationOutbox.status, "PENDING")));
+    // Tampoco los recordatorios al comercio (ADR 0143).
+    await ctx.db.update(notificationOutbox).set({ status: "SKIPPED" }).where(and(inArray(notificationOutbox.kind, ["ORDER_UNSEEN", "ORDER_UNANSWERED"]), eq(notificationOutbox.status, "PENDING")));
 
     let now = new Date();
     for (let i = 1; i <= MAX_ATTEMPTS; i++) {
@@ -774,7 +786,7 @@ describe("pedidos programados (ADR 0011)", () => {
       const { order } = await createOrder(ctx.db, input({ scheduledFor: slot }), newKey(), { secret, now });
       expect(order.acceptDeadlineAt).toBe("2026-12-01T01:00:00.000Z");
       const pending = await outbox(order.id, "ORDER_UNANSWERED");
-      expect(pending.map((n) => n.nextAttemptAt.toISOString())).toEqual(["2026-11-30T13:30:00.000Z", "2026-11-30T15:00:00.000Z", "2026-11-30T19:00:00.000Z"]);
+      expect(pending.map((n) => n.nextAttemptAt.toISOString())).toEqual(["2026-11-30T13:30:00.000Z", "2026-11-30T15:00:00.000Z", "2026-11-30T19:00:00.000Z", "2026-12-01T00:00:00.000Z"]);
 
       // Otra franja del mismo día: ese día ya está lleno.
       await expect(createOrder(ctx.db, input({ scheduledFor: other }), newKey(), { secret, now })).rejects.toMatchObject({ details: { reason: "SLOT_FULL" } });

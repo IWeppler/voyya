@@ -46,19 +46,17 @@ const BADGE_PATH = (() => {
 })();
 
 /**
- * Pantalla de «¡Pedido confirmado!» al terminar la compra: sello que aparece con un rebote corto,
+ * Pantalla de «¡Pedido enviado!» al terminar la compra: sello que aparece con un rebote corto,
  * confeti que sale del centro, dos notas y vibración (si los sonidos están prendidos). Dura un
  * par de segundos; un toque la cierra antes. Con «reducir movimiento» solo aparece y se va.
  * `instant`: el fondo está entero desde el primer cuadro (recién pedido: no hay nada que mostrar
  * debajo). No se cierra hasta que `ready`, así nunca deja ver el seguimiento a medio cargar.
  */
 export function OrderCelebration({
-  merchantName,
   instant,
   ready,
   onDone,
 }: {
-  merchantName: string | undefined;
   instant: boolean;
   ready: boolean;
   onDone: () => void;
@@ -81,7 +79,7 @@ export function OrderCelebration({
 
   useEffect(() => {
     playOrderConfirmed();
-    AccessibilityInfo.announceForAccessibility(`Pedido confirmado. ${merchantName ?? "El comercio"} ya lo recibió.`);
+    AccessibilityInfo.announceForAccessibility("Pedido enviado. Te avisamos cuando lo acepten.");
     const ease = Easing.bezier(0.23, 1, 0.32, 1);
     if (reduceMotion) {
       badge.setValue(1);
@@ -113,7 +111,7 @@ export function OrderCelebration({
         style={styles.fill}
         onPress={close}
         accessibilityRole="button"
-        accessibilityLabel="Pedido confirmado. Tocá para ver el seguimiento."
+        accessibilityLabel="Pedido enviado. Tocá para ver el seguimiento."
       >
         <View style={styles.center}>
           {PIECES.map((p, i) => {
@@ -161,8 +159,8 @@ export function OrderCelebration({
             { opacity: title, transform: [{ translateY: title.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] },
           ]}
         >
-          <Text style={styles.title}>¡Pedido confirmado!</Text>
-          <Text style={styles.subtitle}>{merchantName ?? "El comercio"} ya lo recibió. Te avisamos cada paso.</Text>
+          <Text style={styles.title}>¡Pedido enviado!</Text>
+          <Text style={styles.subtitle}>Te avisamos cuando lo acepten.</Text>
         </Animated.View>
       </Pressable>
     </Animated.View>

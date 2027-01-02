@@ -1,4 +1,4 @@
-import { formatARS, type MerchantAlertTopic, merchantAlertTopic, OrderStatus, unansweredReminders } from "@pedilo/domain";
+import { type BranchCalendar, formatARS, type MerchantAlertTopic, merchantAlertTopic, OrderStatus, unansweredReminders, urgentReminders } from "@pedilo/domain";
 import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
@@ -59,14 +59,14 @@ export async function enqueueOrderPlaced(
     fulfillmentType: "PICKUP" | "DELIVERY";
     totalMinor: number;
     scheduledFor?: Date | null;
-    timezone?: string;
-    acceptDeadlineAt?: Date | null;
+    calendar: BranchCalendar;
+    acceptDeadlineAt: Date | null;
   },
   now = new Date(),
 ): Promise<void> {
   const when = order.scheduledFor
     ? ` · Programado ${new Intl.DateTimeFormat("es-AR", {
-        timeZone: order.timezone ?? "America/Argentina/Buenos_Aires",
+        timeZone: order.calendar.timeZone,
         weekday: "short",
         day: "numeric",
         hour: "2-digit",
@@ -82,6 +82,7 @@ export async function enqueueOrderPlaced(
       body: `${order.customerName} · ${order.fulfillmentType === "PICKUP" ? "Retiro" : "Envío"} · ${formatARS(order.totalMinor)}${when}`,
       url: `/m/${order.merchantId}/orders`,
       tag: `order-${order.id}`,
+      ...(order.acceptDeadlineAt && { expiresAt: order.acceptDeadlineAt.toISOString() }),
     },
   });
   // Alerta al admin a los 3 minutos (ADR 0060). Se descarta al mandarse si el comercio ya lo vio.
@@ -98,10 +99,10 @@ export async function enqueueOrderPlaced(
       tag: `unseen-${order.id}`,
     },
   });
-  // Un programado espera horas: si no lo responden, se insiste (ADR 0122). Responderlo los descarta.
-  if (order.scheduledFor && order.acceptDeadlineAt) {
+  // Mientras no lo respondan, se insiste (ADR 0122 y 0143). Responderlo los descarta.
+  if (order.acceptDeadlineAt) {
     const deadline = order.acceptDeadlineAt;
-    const reminders = unansweredReminders(now, deadline, order.timezone ?? "America/Argentina/Buenos_Aires");
+    const reminders = order.scheduledFor ? unansweredReminders(now, deadline, order.calendar) : urgentReminders(now, deadline);
     if (reminders.length) {
       await tx.insert(notificationOutbox).values(
         reminders.map((at) => ({
@@ -111,9 +112,12 @@ export async function enqueueOrderPlaced(
           nextAttemptAt: at,
           payload: {
             title: `${order.customerName} espera tu respuesta · ${order.code}`,
-            body: `¿Lo podés hacer?${when}. Aceptalo o rechazalo cuanto antes.`,
+            body: order.scheduledFor
+              ? `¿Lo podés hacer?${when}. Aceptalo o rechazalo cuanto antes.`
+              : `${formatARS(order.totalMinor)}. Te quedan ${Math.round((deadline.getTime() - at.getTime()) / 60_000)} minutos para aceptarlo.`,
             url: `/m/${order.merchantId}/orders`,
             tag: unansweredTag(order.id),
+            topic: order.id.replaceAll("-", ""),
             expiresAt: deadline.toISOString(),
           },
         })),

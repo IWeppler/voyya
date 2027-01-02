@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { focusOnDesktop } from "@/lib/focus";
 
 export type SearchFn = (q: string) => Promise<{ items: MasterCatalogItem[] } | { error: string }>;
 
@@ -119,7 +120,9 @@ export function CatalogPicker({
         <Input
           id="catalog-search"
           value={query}
-          autoFocus
+          // En «¿Es una bebida?» recién tocó para buscar: ahí el teclado sí se abre.
+          autoFocus={drinksOnly}
+          ref={focusOnDesktop}
           autoComplete="off"
           placeholder={drinksOnly ? "Coca-Cola 1,5 L, cerveza Quilmes…" : "Nombre o código de barras (podés escanearlo)"}
           className="pl-8"

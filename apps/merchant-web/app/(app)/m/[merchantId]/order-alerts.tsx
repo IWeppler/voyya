@@ -125,6 +125,7 @@ const PULSE_TIMEOUT_MS = 10_000;
 /** Con el canal en vivo abierto, el pulso queda de respaldo. */
 const PULSE_LIVE_MS = 60_000;
 const BEEP_EVERY_MS = 4_000;
+const LAST_CALL_MS = 10 * 60_000;
 const SOUND_KEY = "pedilo.alerts.sound";
 const BASE_TITLE = "Voyya Comercios";
 
@@ -140,6 +141,58 @@ function useAlerts(): AlertsState {
 export function usePanelCounts() {
   const { unseen, activeCount, claims } = useAlerts();
   return { unseen: unseen.length, active: activeCount, claims: claims.length };
+}
+
+const HIDDEN_KEY = "pedilo.alerts.notice-hidden";
+
+/**
+ * En Pedidos, mientras este dispositivo no pueda avisar con el panel cerrado (ADR 0143): es la forma más
+ * común de perder una venta. Se puede cerrar, y vuelve la próxima vez que se abre el panel.
+ */
+export function AlertsOffNotice() {
+  const { alertsChosen, alertsOn, push, enableAlerts, unseen } = useAlerts();
+  const hidden = useSyncExternalStore(subscribePrefs, () => sessionStorage.getItem(HIDDEN_KEY) === "1", () => true);
+  // Con un pedido esperando, lo primero es el pedido.
+  if (!alertsChosen || hidden || push.state === "loading" || unseen.length > 0) return null;
+  const problem = !alertsOn
+    ? { text: "Si entra un pedido con el panel cerrado, no te vas a enterar.", action: { label: "Prender avisos", run: enableAlerts } }
+    : push.state === "off"
+      ? { text: "Las notificaciones no quedaron activadas: con el panel cerrado no te vas a enterar de un pedido.", action: { label: "Activar", run: push.enable } }
+      : push.state === "denied"
+        ? { text: "El navegador bloquea las notificaciones. Permitilas en los ajustes del sitio y volvé a abrir el panel.", action: null }
+        : push.state === "unsupported"
+          ? { text: "Este navegador no avisa con el panel cerrado. En iPhone, instalá el panel y abrilo desde su ícono.", action: null }
+          : null;
+  if (!problem) return null;
+  return (
+    <div role="status" className="grid gap-3 rounded-xl bg-amber-50 p-3 pl-4 text-sm text-amber-950 dark:bg-amber-950/50 dark:text-amber-100">
+      <div className="flex items-start gap-3">
+        <BellOff className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <div className="grid flex-1 gap-0.5">
+          <p className="font-medium">Podés perder ventas</p>
+          <p>{problem.text}</p>
+        </div>
+      </div>
+      <div className="flex gap-2 sm:justify-end">
+        {problem.action && (
+          <Button type="button" onClick={problem.action.run} disabled={push.pending} className="max-sm:flex-1">
+            {problem.action.label}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            sessionStorage.setItem(HIDDEN_KEY, "1");
+            window.dispatchEvent(new Event(PREFS_EVENT));
+          }}
+        >
+          Ahora no
+        </Button>
+      </div>
+      {push.message && <p>{push.message}</p>}
+    </div>
+  );
 }
 
 /** Invitación a instalar, en Pedidos: con un pedido sin ver no está, para no correrlo hacia abajo. */
@@ -195,7 +248,15 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
   const rung = useRef(new Set<string>());
   const audio = useRef<AudioContext | null>(null);
 
-  const unseen = pulse?.waiting.filter((w) => !w.acknowledged) ?? [];
+  // «Visto» apaga la alarma, pero a punto de vencer vuelve a sonar una vez más: puede haberse olvidado (ADR 0143).
+  const clock = useSyncExternalStore(subscribeClock, clockSnapshot, () => null);
+  const [lastCallSeen, setLastCallSeen] = useState<string[]>([]);
+  const lastCall = (w: Waiting) =>
+    clock !== null && w.acceptDeadlineAt !== null && new Date(w.acceptDeadlineAt).getTime() - clock <= LAST_CALL_MS && !lastCallSeen.includes(w.id);
+  const unseen = (pulse?.waiting ?? [])
+    .filter((w) => !w.acknowledged || lastCall(w))
+    // El que vence primero, primero.
+    .sort((a, b) => (a.acceptDeadlineAt ?? "9").localeCompare(b.acceptDeadlineAt ?? "9"));
   const unseenKey = unseen.map((w) => w.id).join(",");
 
   const claims = pulse?.claims ?? NO_CLAIMS;
@@ -460,6 +521,7 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
   };
   const acknowledge = () => {
     const ids = unseen.map((w) => w.id);
+    setLastCallSeen((seen) => [...seen, ...unseen.filter(lastCall).map((w) => w.id)]);
     startAck(async () => {
       const result = await runAction(() => acknowledgeOrders(merchantId, ids));
       if ("ok" in result && result.ok) {
@@ -688,7 +750,13 @@ function NewOrdersBanner() {
         <BellRing className={cn("size-5 shrink-0 animate-pulse motion-reduce:animate-none", !onBoard && "max-sm:hidden")} aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="leading-snug font-semibold">
-            {count === 1 ? "Pedido nuevo" : `${count} pedidos nuevos`}
+            {unseen.every((w) => w.acknowledged)
+              ? count === 1
+                ? "Te falta responder un pedido"
+                : `Te falta responder ${count} pedidos`
+              : count === 1
+                ? "Pedido nuevo"
+                : `${count} pedidos nuevos`}
             {count <= CODES_SHOWN && (
               <span className="hidden font-mono sm:inline">: {unseen.map((w) => w.code).join(", ")}</span>
             )}

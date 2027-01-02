@@ -38,7 +38,7 @@ export function useSoundsEnabled(): boolean {
 
 let audioModeSet = false;
 
-/** «¡Pedido confirmado!»: dos notas ascendentes (~700 ms) y una vibración de éxito. */
+/** «¡Pedido enviado!»: dos notas ascendentes (~700 ms) y una vibración de éxito. */
 export function playOrderConfirmed() {
   if (!enabled) return;
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});

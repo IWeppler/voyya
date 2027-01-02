@@ -22,7 +22,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getMyMerchant, merchantCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-import { AlertsIntro, InstallInvite } from "../order-alerts";
+import { AlertsIntro, AlertsOffNotice, InstallInvite } from "../order-alerts";
 import { OrderBoard, OrderMovesProvider } from "./board";
 import { TONE, toneOf } from "./columns";
 import { CourierRating } from "./courier-rating";
@@ -49,6 +49,8 @@ export default function OrdersPage({ params, searchParams }: Props) {
 const waitingSchedule = (o: Order) => o.status === "ACCEPTED" && o.scheduledFor !== null;
 /** Minutos hasta una hora (negativo si ya pasó). */
 const minutesUntil = (iso: string) => Math.round((new Date(iso).getTime() - Date.now()) / 60_000);
+/** Entre los que faltan responder, primero el que vence antes. */
+const soonestDeadline = (a: Order, b: Order) => (a.acceptDeadlineAt ?? "9").localeCompare(b.acceptDeadlineAt ?? "9");
 /** Con menos de una hora para el horario, el programado se avisa: hay que empezarlo. */
 const SCHEDULE_ALERT_MINUTES = 60;
 const scheduleDue = (o: Order) => waitingSchedule(o) && minutesUntil(o.scheduledFor!) <= SCHEDULE_ALERT_MINUTES;
@@ -114,6 +116,7 @@ async function Orders({
       {scope === "active" && (
         <>
           <AlertsIntro />
+          <AlertsOffNotice />
           <InstallInvite />
         </>
       )}
@@ -205,8 +208,12 @@ async function Orders({
       {scope === "active" ? (
         orders.length > 0 && (
           <OrderBoard
-            // Los programados que esperan, por horario; el resto, del más viejo al más nuevo.
-            orders={[...scheduled, ...oldestFirst.filter((o) => !waitingSchedule(o))].map((o) => ({
+            // Los programados que esperan, por horario; los nuevos, primero el que antes vence; el resto, del más viejo al más nuevo.
+            orders={[
+              ...scheduled,
+              ...oldestFirst.filter((o) => o.status === "PLACED").sort(soonestDeadline),
+              ...oldestFirst.filter((o) => !waitingSchedule(o) && o.status !== "PLACED"),
+            ].map((o) => ({
               id: o.id,
               status: o.status,
               scheduled: o.scheduledFor !== null,
@@ -602,7 +609,7 @@ function OrderCard({
                     href={`https://www.google.com/maps/search/?api=1&query=${o.delivery.location.lat},${o.delivery.location.lng}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="underline-offset-2 hover:underline"
+                    className="underline-offset-2 hover:underline pointer-coarse:py-2"
                   >
                     {o.delivery.addressLine}
                   </a>

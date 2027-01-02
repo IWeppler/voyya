@@ -98,7 +98,7 @@ async function Promotions({ params }: { params: Props["params"] }) {
                   return (
                     <TableRow key={p.id}>
                       <TableCell>
-                        <Link href={`${base}/${p.id}`} className="font-medium underline-offset-4 hover:underline">
+                        <Link href={`${base}/${p.id}`} className="font-medium underline-offset-4 hover:underline pointer-coarse:py-2">
                           {p.title}
                         </Link>
                         <p className="text-xs text-muted-foreground">

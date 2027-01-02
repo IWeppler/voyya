@@ -16,7 +16,7 @@ const envSchema = z
     /** Firma de los tokens de seguimiento de pedidos (ADR 0007). Obligatorio en producción. */
     ORDER_TOKEN_SECRET: z.string().min(16).optional(),
     /** Minutos que tiene el comercio para aceptar un pedido antes de que venza solo (SPEC §7.1). */
-    ORDER_ACCEPT_TIMEOUT_MINUTES: z.coerce.number().int().min(1).max(240).default(15),
+    ORDER_ACCEPT_TIMEOUT_MINUTES: z.coerce.number().int().min(1).max(240).default(30),
     /** «true» cuando la app del repartidor que pregunta por el DNI ya está publicada (spec 001). */
     COURIER_AGE_CHECK_REQUIRED: z.enum(["true", "false"]).default("false"),
     /** Cada cuántos segundos el worker busca pedidos vencidos. 0 lo desactiva (p. ej. si corre en otro proceso). */

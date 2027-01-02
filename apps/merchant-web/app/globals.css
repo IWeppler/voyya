@@ -137,6 +137,15 @@
   }
 }
 
+/* El iPhone agranda toda la página al tocar un campo con letra de menos de 16 px. */
+@media (pointer: coarse) and (width < 48rem) {
+  input:not([type="checkbox"], [type="radio"], [type="file"]),
+  textarea,
+  select {
+    font-size: 1rem;
+  }
+}
+
 /* Con el teclado abierto, la barra de abajo taparía lo que se está escribiendo. */
 @media (pointer: coarse) {
   body:has(main :is(textarea, input:not([type="checkbox"], [type="radio"], [type="file"])):focus) {

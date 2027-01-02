@@ -103,13 +103,12 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 };
 
 /**
- * Lo que ve el cliente. La aceptación sigue siendo manual (ADR 0008), pero el cliente no ve la
- * espera: desde que el pedido llega al comercio dice «Pedido confirmado». Si el comercio lo
- * rechaza o no responde, pasa a rechazado o vencido como siempre.
+ * Lo que ve el cliente: «Pedido enviado» hasta que el comercio lo acepta, y recién ahí confirmado
+ * (ADR 0143). Si lo rechaza o no responde, pasa a rechazado o vencido.
  */
 export const CUSTOMER_ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   ...ORDER_STATUS_LABELS,
-  PLACED: "Pedido confirmado",
+  PLACED: "Pedido enviado",
   ACCEPTED: "Pedido confirmado",
   EXPIRED: "No se pudo tomar",
 };

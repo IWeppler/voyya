@@ -129,7 +129,7 @@ function DeliveryRow({ merchantId, order: o, children }: { merchantId: string; o
     <li className="grid gap-x-6 gap-y-2 px-3 py-2.5 md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] md:items-center md:px-4">
       <div className="grid min-w-0 gap-0.5 text-sm">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <Link href={`/m/${merchantId}/orders`} className="font-mono text-base font-semibold underline-offset-4 hover:underline">
+          <Link href={`/m/${merchantId}/orders`} className="font-mono text-base font-semibold underline-offset-4 hover:underline pointer-coarse:py-2">
             {o.code}
           </Link>
           <span className="min-w-0 truncate">{o.customer.name}</span>
